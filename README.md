@@ -1,56 +1,54 @@
-# Welcome to your Expo app 👋
+# TaleBrim Audio App
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
+![Platform: Mobile](https://img.shields.io/badge/Platform-iOS%20%7C%20Android-green.svg)
+![Status: Active Development](https://img.shields.io/badge/Status-Active%20Development-success.svg)
 
-## Get started
+An immersive mobile audio storytelling application engineered to deliver seamless narrative experiences. Built with a focus on high-fidelity audio playback, responsive chapter navigation, and intuitive content discovery across modern mobile devices.
 
-1. Install dependencies
+---
 
-   ```bash
-   npm install
-   ```
+## 🔗 Live Demo
+- **Demo / Build Link:** [Insert TestFlight / APK / Expo Preview URL]
+- **Deployment Platform:** [Expo Application Services (EAS) / Google Play / App Store]
 
-2. Start the app
+---
 
-   ```bash
-   npx expo start
-   ```
+## 📌 Project Overview
+This repository contains the complete source code, layout systems, and asset configurations for TaleBrim Audio. The application bridges creative episodic storytelling with reliable streaming architecture, providing users with a fluid listening interface and robust progress synchronization.
 
-In the output, you'll find options to open the app in a
+### Key Highlights
+- **Persistent Audio Engine:** Background audio support with lock screen media playback controls and notification actions.
+- **Dynamic Story Navigation:** Chapter-based scrubbing, playback speed adjustment, and bookmarking.
+- **Adaptive UI Architecture:** Mobile-first layout with smooth transitions, dark mode contrast, and responsive audio cards.
+- **State Synchronization:** Reliable local cache management ensuring offline availability and progress recovery.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+---
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+## 🛠 Tech Stack
 
-## Get a fresh project
+| Category | Technology |
+| :--- | :--- |
+| **Framework** | React Native / Expo |
+| **Routing / Navigation** | Expo Router |
+| **Styling** | NativeWind / Tailwind CSS |
+| **Audio & Media** | Expo AV / React Native Track Player |
+| **State & Storage** | Zustand / React Context, AsyncStorage |
+| **Backend & Services** | Supabase (or RESTful API) |
+| **Language** | TypeScript / JavaScript |
 
-When you're ready, run:
+---
 
-```bash
-npm run reset-project
-```
+## 📁 Repository Structure
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
-
-### Other setup steps
-
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+```text
+├── app/                  # Application routing, screens, and layout slots (Expo Router)
+├── assets/               # Audio icons, cover art placeholders, and typography
+├── components/           # Reusable UI modules (PlayerBar, StoryCard, AudioScrubber)
+├── constants/            # Audio configurations, theme palettes, and app settings
+├── hooks/                # Custom audio state, device orientation, and player hooks
+├── services/             # Audio playback drivers, network API clients, and auth adapters
+├── .env.example          # Template for required environment variables (no secret keys)
+├── app.json              # Expo application configuration manifest
+├── package.json          # Dependency tree and executable script definitions
+└── README.md             # Project documentation and developer setup guide
