@@ -1267,6 +1267,148 @@ New entries go under a dated heading after the last one. A Decisions entry dated
     (this entry, the regenerated types and D04's revised prompt), and one on the
     dashboard's `dev` (the two migrations, the verify script, its regenerated types and its
     AGENTS.md bullet).
+- **D05 as built.** Run on 2026-12-02 at the owner's "Implement it with 30 days and 15%",
+  as reviewed the same day (`prompts/drama/D05 — Money and the lock rule.md`). Dashboard
+  repository only; in this repository only `src/types/database.ts` was regenerated.
+  - **The owner's two values:** `earned_coin_expiry_days` 30 and
+    `rest_of_series_discount_pct` 15, as the columns' defaults and the row's values.
+  - **The files,** pushed with the owner's yes: `20261202120324_drama_money_tables.sql`,
+    `20261202120332_drama_money_functions.sql` and
+    `20261202120338_drama_expire_earned_coins_schedule.sql` (the proposed names), with
+    `supabase/verify/drama_coins.sql` and `supabase/verify/drama_playback_grants.sql`. The
+    history is 35 migrations, local and remote alike.
+  - **The tables,** RLS on all six, `anon` holding nothing, `service_role` keeping ALL:
+    - `coin_packs`: `product_id` key (`^[a-z0-9][a-z0-9_.]{0,99}$`), `coins` above 0,
+      `bonus_coins`, `is_first_top_up`, `badge` (null or `best_value`), `sort`,
+      `is_active`, times; `coin_packs_one_active_first_top_up_idx` allows one active first
+      top-up. No price. Empty. `authenticated` selects `is_active or is_admin()` and writes
+      only as an admin.
+    - `coin_accounts`: `user_id` key (`^user_[A-Za-z0-9]+$`), `auto_unlock`, `debt` (at
+      least 0), `first_top_up_at`, D06's `reward_timezone` and `last_timezone_change_at`.
+    - `coin_lots`: `bucket` (`purchased`, `earned`), `original_amount`, `remaining`,
+      `expires_at` (bought never, earned always), `source`, `source_ref`, unique
+      `(source, source_ref)`; `created_at` is `clock_timestamp()`. Indexes
+      `(user_id, bucket, expires_at) where remaining > 0`,
+      `(expires_at) where bucket = 'earned' and remaining > 0` and
+      `(user_id, created_at desc)`.
+    - `coin_transactions`: `kind` (`credit`, `spend`, `expire`, `refund`, `adjust`),
+      `amount` signed by kind, `balance_after` (at least 0), `episode_id`, `series_id` and
+      `lot_id` without foreign keys, `note`; `created_at` is `clock_timestamp()`.
+    - `episode_unlocks`: key `(user_id, episode_id)`, `source` (`coins`, `rest_of_series`,
+      `wait`, `ad`, `gift`, `admin`), `coins_spent`; the pair key to
+      `episodes (id, series_id)` restricts a delete and cascades an update.
+    - `coin_pending_refunds`: `source_ref` key, `user_id`, `received_at`. No grant, no
+      policy.
+    - Viewers select their own rows of the four ledger tables (no admin branch) and write
+      none. `app_config` gained the two columns (discount 0 to 50, expiry above 0);
+      `reader_config()` and `has_active_plan()` are unchanged.
+  - **For D06, D08, D09, D13 and D26, exactly as built:**
+    - **The viewer's lock:** `pg_advisory_xact_lock(hashtextextended('viewer:' || <Clerk
+      id>, 0))`, first in every function that writes money or an unlock, then everything
+      re-read. `unlock_episode()` takes it before any answer, `already_open` included.
+    - **Answers** carry `status`. `balance` is always
+      `{"available", "purchased", "earned", "debt"}`: available is
+      `greatest(0, purchased + earned - debt)`, and earned counts only lots ending after
+      `now()`. Without a caller a viewer function answers `{"status": "unavailable"}` and
+      `coin_history()` no rows.
+    - **Internal,** executed by nobody but the functions: `episode_watch_state(p_episode_id,
+      p_user_id)`; `coin_balance(p_user_id)`; `credit_coins(p_user_id, p_bucket, p_amount,
+      p_source, p_source_ref, p_expires_at)` returns the lot's id, or null when that
+      `(source, source_ref)` exists, makes the account, repays debt from bought coins only
+      and writes no transaction (D06 calls it and writes its own `credit`, with
+      `balance_after` from `coin_balance()`); `spend_coins(p_user_id, p_amount, p_bucket)`
+      takes earned coins by soonest expiry, then bought oldest first, and raises P0001 when
+      short.
+    - **The lock rule:** `can_watch_episode(p_episode_id)` answers `unavailable`, `free`,
+      `unlocked`, `member` or `locked`, in that order. `playback_grants(p_user_id,
+      p_episode_ids)` (`service_role`) returns `episode_id, access, video_asset_id,
+      provider, provider_asset_id, thumbnail_seconds, caption_languages`, one row per
+      distinct id in the order first asked (null ids skipped), the five video columns from
+      the current video only for `free`, `unlocked` or `member`; over 10 distinct ids is
+      22023.
+    - **Viewers:** `unlock_quote(p_episode_id)` answers `{"status"}`, and when `locked`
+      also `episode_id`, `series_id`, `episode_number`, `price`, `balance`, `rest`
+      (`{"episodes", "full_price", "price"}`, null with one left), `wait` (null, at
+      `-- TODO(wait)` for D06), `first_top_up_eligible`, `auto_unlock` and `packs`
+      (`product_id`, `coins`, `bonus_coins`, `is_first_top_up`, `badge`, `sort`; the first
+      top-up first, only when eligible). `unlock_episode(p_episode_id, p_expected_price)`:
+      `unavailable`, `already_open` with `access`, `price_changed` with `price`,
+      `insufficient` with `balance` and `price`, `unlocked` with `balance`.
+      `unlock_rest_of_series(p_series_id, p_expected_price)`: `unavailable` (not published,
+      or one left), `already_open` (a member, or none left), `price_changed` with `price`
+      and `episodes`, `insufficient` with `balance`, `price` and `episodes`, `unlocked` with
+      `episodes` and `balance`; one `spend` noted with the count. `set_auto_unlock(p_on)`:
+      `saved` with `auto_unlock`; null is 22023. `coin_summary()`: `status` `ok`,
+      `balance`, `expiring` (the next 5 earned lots' `coins` and `expires_at`),
+      `auto_unlock`, `first_top_up_eligible`. `coin_history(p_before, p_limit)`: `id, kind,
+      amount, balance_after, episode_id, series_id, note, created_at`, newest first, 1 to
+      100 rows (30 by default).
+    - **The server:** `credit_coin_purchase(p_user_id, p_product_id, p_transaction_id)`:
+      `invalid`, `unknown_product`, `already_credited`, `credited` or `refunded`, all but
+      `invalid` with `balance`; a pack that is off still credits; any purchase sets
+      `first_top_up_at` if empty; the `credit` is noted with the product id.
+      `refund_coin_purchase(p_user_id, p_transaction_id)`: `invalid`, `pending`,
+      `already_refunded` or `refunded`, the last two with the lot owner's `balance`.
+      `expire_earned_coins()`: `{"viewers", "lots", "coins", "skipped"}`, at most 500
+      viewers a run, oldest expiry first, run by `expire-earned-coins` at `15 * * * *` as
+      `postgres`.
+    - **Admins** (42501 for anyone else): `admin_viewer_summary(p_user_id)`: `status` `ok`,
+      `user_id`, `account` (`auto_unlock`, `debt`, `first_top_up_at`, or null), `balance`,
+      `lots` (200), `transactions` (100), `unlocks` (200: `series_id`, `episode_id`,
+      `source`, `coins_spent`, `created_at`), `plan` (the entitlements row without
+      `user_id`, or null). `admin_adjust_coins(p_user_id, p_amount, p_bucket, p_reason)`:
+      `invalid`, `insufficient` with `coins`, or `adjusted` with `balance`; the reason is
+      the transaction's `note`, and one `activity_log` row by the admin reads
+      "`<Clerk id>` — coins adjusted: +50 earned. Reason: …" (*proposed* copy). It names
+      the viewer by Clerk id only (D08's step 14, D15).
+  - **The verify scripts:** `drama_coins.sql` 339 checks, `drama_playback_grants.sql` 60.
+    Beside the page's list: the structure and every check constraint, `has_active_plan()`'s
+    hash and `reader_config()`'s four keys, the admin's pack writes, the history's paging,
+    an odd split (13% off: 104.4 rounded up to 105, split 18, 18, 18, 17, 17, 17), and the
+    cap, with 501 fake viewers.
+  - **Rehearsed first,** once per script, inside a transaction that rolled back: 339 and 60
+    after one fix to the coins script (its `set_auto_unlock()` lock check used S, whose key
+    S's earlier unlock had taken; a fresh viewer C does it now). Each broken copy failed:
+    `unlock_episode` without the lock (2 failures), bought coins first (13), a refund with
+    no debt (12), `credit_coins` without `on conflict` (2), a locked episode given its
+    video (8). The eight older scripts passed over the three files. Nothing stayed.
+  - **Live:** `drama_coins` 339 of 339, `drama_playback_grants` 60 of 60;
+    `reader_tables_rls` 47, `new_chapter_alerts_rls` 67, `audio_read_policy` 27,
+    `entitlements_rls` 31, `locked_text_rls` 29, `books_published_at` 31,
+    `drama_catalog_rls` 379, `drama_viewer_rows_rls` 240. `has_active_plan()` is
+    byte-identical to its saved copy.
+  - **Types:** the baselines matched both committed files. After the push each gained 312
+    lines and lost none, the same in both: six tables, `app_config`'s two columns and the
+    17 functions (the four internal ones show too). **The generated types mark
+    `playback_grants()`'s five video columns and `coin_history()`'s `episode_id`,
+    `series_id` and `note` non-null:** D09 and D26 treat them as nullable.
+  - **Gates:** the dashboard's `typecheck`, `lint` (0 errors, its 4 warnings) and `build`;
+    this app's `typecheck`, `lint` and 648 tests in 40 suites.
+  - **HTTP proofs, 29 of 29,** with throwaway viewers A, B and S made through Clerk's
+    Backend API, an 18-episode test series and two turned-off packs; afterwards no row,
+    pack, series, video or Clerk user remained. Five unlocks of one episode at once: one
+    `unlocked`, four `already_open`, one row, one spend. B with 20 coins, five episodes at
+    once: one `unlocked`, four `insufficient`. Refusals read from the body (guest 401,
+    viewer 403, both 42501). **Timing,** from this PC on `t3.nano`: `unlock_quote` median
+    355 ms (336–577), `unlock_episode` 352 ms (342–378), within § 5.3's 400 ms and 1.5 s.
+  - **Different from the page:** `playback_grants()` is plpgsql, not sql, because it must
+    raise 22023 (every column qualified); an extra index,
+    `coin_lots_user_id_created_at_idx`, because the page's two lot indexes are partial and
+    the admin summary and D08's cascade read every lot; `coin_summary()` nests its numbers
+    as `balance` (step 7's rule), so D26 reads one shape from either function;
+    `credit_coin_purchase()`'s `invalid` and `refund_coin_purchase()`'s `pending` carry no
+    balance; `expire_earned_coins()` answers without a `status`;
+    `refund_coin_purchase()` takes the owner's lock too if a purchase lands for another
+    viewer between its two reads; the coins script adds callers Z and C.
+  - **Found, not changed:** a purchase refunded before it was credited still sets
+    `first_top_up_at` (the page's order), which stops buy, refund, buy again; and
+    `drama_coins.sql` runs the expiry for real inside its rollback, so real expired lots'
+    owners are locked for the seconds it runs.
+  - **Committed and pushed** on 2026-12-02 at the owner's "commit and push": three commits
+    on `micro-drama` (D05's revised prompt, the regenerated types, this entry) and two on
+    the dashboard's `dev` (the migrations with their verify scripts and types; its
+    AGENTS.md bullet), with Conventional Commits subjects at the owner's request. Both
+    `main`s untouched.
 
 ---
 
