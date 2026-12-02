@@ -791,13 +791,23 @@ the owner has more than one Google account there, and the main one is the addres
 
 ### The iPhone
 
-Until D18's iOS development build (the Apple Developer Program is active since
-2026-12-02), the iPhone runs Expo Go for SDK 57:
-- `expo-dev-client` is installed, so `npx expo start` aims at the development build: use
-  `npx expo start --go` for Expo Go.
-- Expo Go needs the same Expo account in the terminal (`npx expo login`) and in the app.
-- Google and Apple sign-in in Expo Go return to `exp://<the PC's address>:8081/--/sso-callback`,
-  which Clerk's allowlist must hold. The address changes with the network.
+Since 2026-12-02 the iPhone runs **Talebrim's own iOS development build**
+(`com.talebrim.app`, EAS profile `development`; Decisions — 2026-12-02, "The iPhone's
+development build"). Expo Go can't open this project any more: the App Store's Expo Go is
+for SDK 58, and Apple allows only the latest Expo Go on a device.
+- **Metro:** `npx expo start --dev-client` (the development build is the default target).
+  The PC also has a hotspot adapter (192.168.137.1), so pin its Wi-Fi address, or Metro may
+  hand the phone the wrong one. PowerShell:
+  `$env:REACT_NATIVE_PACKAGER_HOSTNAME = "<the PC's Wi-Fi IPv4>"; npx expo start --dev-client`.
+- **On the iPhone:** open Talebrim, allow Local Network, and tap the PC under Development
+  servers (or enter `http://<the PC's Wi-Fi IPv4>:8081`). The phone and the PC must be on
+  the same Wi-Fi.
+- **Rebuild only when native code changes** (D18 is next): the owner runs
+  `$env:EAS_NO_VCS=1; npx eas-cli build --profile development --platform ios` in their own
+  terminal and types the Apple login there. EAS keeps the distribution certificate, the
+  ad hoc profile (the owner's iPhone XR) and the push key. A new device needs
+  `npx eas-cli device:create` and a rebuild.
+- Google sign-in returns to `talebrimapp://sso-callback`, already on Clerk's allowlist.
 
 **Learned on 2026-10-06 (the owner's iPhone, in Expo Go):**
 - **The iPhone's live state can be read.** While Expo Go has the app open, the iPhone is a
@@ -831,6 +841,14 @@ Until D18's iOS development build (the Apple Developer Program is active since
 - **Animation on the UI thread.** CDP can't read Reanimated's frames. A temporary
   `useAnimatedReaction` that sends each value back with `scheduleOnRN` traces every frame;
   remove it afterwards.
+
+**Learned on 2026-12-02 (the first development build on the iPhone):**
+- **The debug target is now `com.talebrim.app (iPhone)`.** A CDP client sending the
+  origin above, on `localhost` and on `127.0.0.1`, was still closed at once (1006): not
+  resolved. Metro's log shows the app's state meanwhile (its own `LOG` lines and
+  RevenueCat's).
+- **Backgrounding drops the connection.** When the app leaves the screen, iOS suspends it
+  and the target disappears from `/json/list`; it returns when the app is opened again.
 
 ### The Android phone
 
@@ -1409,6 +1427,41 @@ New entries go under a dated heading after the last one. A Decisions entry dated
     the dashboard's `dev` (the migrations with their verify scripts and types; its
     AGENTS.md bullet), with Conventional Commits subjects at the owner's request. Both
     `main`s untouched.
+- **The iPhone's development build.** On 2026-12-02 the owner's Expo Go had updated to
+  SDK 58, which refuses this SDK 57 project, and Apple allows only the latest Expo Go on a
+  device. Offered a development build now, a Safari preview, or an SDK 58 upgrade, the
+  owner chose the development build. D18's iOS build was brought forward, without D18's
+  native modules.
+  - **`app.json`:** D18's `ios` block (`bundleIdentifier` `com.talebrim.app`,
+    `supportsTablet` `false`), plus `infoPlist.ITSAppUsesNonExemptEncryption: false`,
+    written by EAS when the owner answered its export-compliance question (only standard
+    encryption: true for Talebrim). D18 had left that declaration for D34; it is now made.
+    EAS also copied `expo-audio`'s three Android permissions into `android.permissions`.
+    They were removed, since the plugin adds them and Android's introspection is identical
+    without them.
+  - **The first build failed** (EAS build `11df4a85…`): Xcode 26.6 called `Pods.xcodeproj`
+    damaged. React Native's `spm.rb`, adding `@clerk/expo` 4.6.8's Swift packages (ClerkKit
+    and ClerkKitUI, clerk-ios 1.5.4), created an object whose sequential UUID collided
+    with the Pods project's root, so Xcode built only the app target ("no such module
+    'Expo'"). expo-modules-autolinking 57.0.14 fixed it (collision-safe UUIDs before the
+    Podfile's `post_install`); the project had 57.0.13.
+  - **The fix:** `npx expo install --fix` moved twelve packages to SDK 57's current
+    patches (`expo` 57.0.34 with autolinking 57.0.18, `expo-router` 57.0.32,
+    `expo-notifications` 57.0.26, `expo-dev-client` 57.0.22, `expo-splash-screen` 57.0.12,
+    `@expo/ui` 57.0.26, and `expo-auth-session`, `expo-crypto`, `expo-glass-effect`,
+    `expo-linking`, `jest-expo`, with `expo-constants` following). React Native 0.86.3 and
+    NativeWind 5.0.0-rc.0 are unchanged. The lock was rewritten with npm 11.12.1.
+    `expo-doctor` passes 20 of 21: its one note, `expo-asset` as a peer of `expo-audio`,
+    is autolinked through `expo`. Typecheck, lint, 648 tests in 40 suites and the iOS
+    export pass.
+  - **The second build** (`aa1c5584…`) finished in about 8
+    minutes on `macos-tahoe-26.5-xcode-26.6`; `ExpoAudio` compiled from source. Installed
+    on the owner's iPhone XR, the app loaded over Metro (2,940 modules), signed in with live
+    data. EAS holds the Nouvrix LLC team's distribution certificate, the ad hoc profile and
+    the push key.
+  - **For D18:** the `ios` block and the credentials exist, so D18 installs its native
+    modules and rebuilds once. **For D32a:** the Android development build predates these
+    patch updates.
 
 ---
 
