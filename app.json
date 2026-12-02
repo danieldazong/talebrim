@@ -6,6 +6,13 @@
     "orientation": "portrait",
     "scheme": "talebrimapp",
     "userInterfaceStyle": "dark",
+    "ios": {
+      "bundleIdentifier": "com.talebrim.app",
+      "supportsTablet": false,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
     "android": {
       "package": "com.talebrim.app",
       "googleServicesFile": "./google-services.json",
