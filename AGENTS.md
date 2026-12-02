@@ -1462,6 +1462,113 @@ New entries go under a dated heading after the last one. A Decisions entry dated
   - **For D18:** the `ios` block and the credentials exist, so D18 installs its native
     modules and rebuilds once. **For D32a:** the Android development build predates these
     patch updates.
+- **D06 as built.** Run on 2026-12-02 at the owner's "Implement it", as reviewed the same
+  day (`prompts/drama/D06 — Rewards and free after a wait.md`). Dashboard repository only;
+  in this repository only `src/types/database.ts` was regenerated.
+  - **The owner's values,** given at the build, all as recommended: the ladder 10, 15, 15,
+    20, 20, 25, 35, one streak saver, the wait on at 24 hours. They are the new columns'
+    defaults and the row's values.
+  - **The files,** pushed with the owner's yes: `20261202155214_drama_rewards.sql` (the
+    proposed name) and `supabase/verify/drama_rewards.sql`. `drama_coins.sql` turns the wait
+    off for its run, its check now reading "wait is null while the wait is off", and keeps
+    its 339 checks. The history is 36 migrations, local and remote alike.
+  - **The tables,** RLS on all three, `anon` holding nothing, `service_role` keeping ALL:
+    - `reward_tasks`: `slug` key (`^[a-z0-9_]{2,40}$`), `label`, `description` (default
+      `''`), `coins` above 0, `cadence` (`once`, `daily`), `rule`, `sort` (0), `is_active`
+      (false). `rule` is exactly `{"type", "count"}`: `follows` or `episodes_finished`, and
+      a whole number above 0 of at most nine digits; a missing, extra or mistyped key is
+      23514. `authenticated` selects `is_active or is_admin()` and writes only as an admin.
+      Nothing is seeded.
+    - `daily_checkins`: key `(user_id, local_date)`, `streak_day` 1 to 7, `coins` at least
+      0, `used_streak_saver`, `created_at`. `task_claims`: key `(user_id, task_slug,
+      period_key)`, `coins`, `created_at`; `task_slug` references `reward_tasks`, restrict on
+      delete and update. Both check the Clerk id's format. Viewers select their own rows, no
+      admin branch; only the functions write.
+    - `app_config` gained `daily_reward_ladder` (seven values from subscript 1, none null or
+      below 0), `streak_saver_per_week`, `wait_unlock_enabled` and `wait_unlock_hours`.
+      `reader_config()` is unchanged.
+  - **For D28, D13 and D26, exactly as built** (every proposed name and word kept):
+    - `daily_reward_status(p_timezone)`: `status` `ok` or `invalid_timezone`, with
+      `claimed_today`, `streak_day`, `coins`, `days_in_a_row`, `savers_left`, `ladder`,
+      `timezone`, `next_reset_at`, `seconds_until_reset` (rounded up) and
+      `earned_coin_expiry_days`; `unavailable`, alone, without a caller.
+    - `claim_daily_reward(p_timezone)`: `claimed` (with `saver_used` too), `already_claimed`
+      or `invalid_timezone`, each with those keys as they stand after the call;
+      `unavailable`.
+    - `task_status()`: rows of `slug, label, description, coins, cadence, target, progress,
+      claimed`, by `sort` then `slug`. `coins` is what it pays: an `episodes_finished` task
+      at most `floor(sum(daily_reward_ladder) / 14)`, 10 today, and 0 while the ladder's sum
+      is below 14. `claim_task(p_slug)`: `unavailable`, `already_claimed`, `not_done` with
+      `progress` and `target`, or `claimed` with `coins`.
+    - `wait_unlock_status(p_series_id)`: whole seconds, rounded up; **null when the wait is
+      off or there is no caller, though the generated type says `number`.**
+      `claim_wait_unlock(p_episode_id)`: `unavailable`, `disabled`, `not_locked`,
+      `subscribed`, `cooldown` with `seconds_left`, or `claimed` with the next wait's
+      `seconds_left`.
+    - `unlock_quote()`'s `wait`: null while the wait is off, else `{"seconds_left",
+      "hours"}`, 0 seconds meaning "Watch free now". Nothing else in the function changed,
+      and its `TODO(wait)` is gone.
+    - The lots: source `daily_reward`, ref `<user id>:<YYYY-MM-DD>`; source `task`, ref
+      `<user id>:<slug>:<period key>`. The credits' notes: `daily_reward`, and the slug.
+  - **Settled at the build,** where the page left room:
+    - an `invalid_timezone` answer is judged in the stored zone, or UTC without one;
+    - the first stored zone is no change (`last_timezone_change_at` stays null), and an
+      accepted zone is stored even when the claim is `already_claimed`;
+    - `days_in_a_row` counts check-ins, so a bridged day isn't one of them;
+    - a task's count stops at its target, so a screen never reads "7 of 3" and a long
+      history isn't checked to its end;
+    - `claim_task()` reads `task_status()`, and `claim_daily_reward()` reads
+      `daily_reward_status()`, under the lock: one rule each.
+  - **The verify script: 385 checks.** The page's list, plus the structure, every check
+    constraint, the saver's setting at 0 and 2, a zone change that moves the date backwards,
+    and a change of `wait_unlock_hours` reaching a running wait. Days pass by moving rows
+    back (`pg_temp` helpers); it won't start in the two minutes before 00:00 or 10:00 UTC,
+    where a finished episode could land on the next day. `set session_replication_role` is
+    refused here (42501), so it stands the progress clock still by replacing
+    `set_progress_clock()` inside its rollback.
+  - **Rehearsed first,** once per script, rolled back: 385, and the ten older scripts passed.
+    Each broken copy failed it (run before its last two checks were added): no cooldown (10
+    failures), `floor` for `ceil` (6), a subscriber not recognised (4), a coin unlock
+    starting the wait (4), no lock (4), the 20-hour rule off (12), the saver's window dropped
+    (2) and its limit ignored (7), a `notifications` task allowed (2), the watching task
+    uncapped (8), a locked episode counted (3). Nothing stayed.
+  - **Live:** `drama_rewards` 385 of 385; `reader_tables_rls` 47, `new_chapter_alerts_rls`
+    67, `audio_read_policy` 27, `entitlements_rls` 31, `locked_text_rls` 29,
+    `books_published_at` 31, `drama_catalog_rls` 379, `drama_viewer_rows_rls` 240,
+    `drama_coins` 339, `drama_playback_grants` 60.
+  - **Types:** the baselines matched both committed files. After the push each gained 125
+    lines and lost none, the same in both: three tables, `app_config`'s four columns and the
+    six functions.
+  - **Gates:** the dashboard's `typecheck`, `lint` (0 errors, its 4 warnings) and `build`;
+    this app's `typecheck`, `lint` and 648 tests in 40 suites.
+  - **HTTP proofs, 29 of 29,** with three throwaway viewers made through Clerk's Backend API,
+    four test series and a turned-off pack; afterwards no row, pack, series, video or Clerk
+    user remained. Five daily claims at once: one `claimed`, four `already_claimed`, one
+    check-in, one lot. Five wait claims on five episodes: one `claimed`, four `cooldown`; on
+    one episode: one `claimed`, four `not_locked`. A coin unlock and a wait claim of one
+    episode at once, three times: one unlock row each, coins charged only in the two the coin
+    unlock won. The guest was refused all six and `reward_tasks` (401, 42501). **Timing,**
+    from this PC on `t3.nano`: `unlock_quote` median 352 ms (335–412), as before the wait;
+    `daily_reward_status` 354 ms (341–383).
+  - **Different from the page,** with the owner's yes at the push: `saver_used` in the
+    `claimed` answer (§ 13.2's `daily_reward_claimed` and D28 read it) and `hours` in the
+    quote's `wait` (D28's "every 24 hours", which may not be in code and which
+    `reader_config()` doesn't carry).
+  - **Found, not changed:**
+    - D28's owner task 2 speaks of rows D06 put in `reward_tasks` and says no dashboard
+      screen edits tasks: D06 seeds none, and D13 edits them. For D28's review.
+    - The watching cap is per task: two active watching tasks pay up to it each. For D13.
+    - A changed cadence opens a task again to those who claimed it, since the period key
+      changes; a changed rule or amount reaches later claims only. For D13.
+    - `pg_timezone_names` takes about 50 ms (500 ms cold), so a viewer with no stored zone
+      pays it on every status call until their first claim.
+    - `wait_unlock_hours` has no upper check, as the page says: above 596,523 hours the
+      seconds don't fit an integer, and the claim and a running wait's quote raise. D13's
+      form should bound it.
+  - **Committed** on 2026-12-02 with the owner's yes, not pushed: three commits on
+    `micro-drama` (D06's revised prompt, the regenerated types, this entry) and two on the
+    dashboard's `dev` (the migration with its verify scripts and types; its AGENTS.md
+    bullet).
 
 ---
 
