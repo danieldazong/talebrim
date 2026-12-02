@@ -609,10 +609,11 @@ verified against Clerk's JWKS with `jose`. Secrets are named here, never shown.
 | `revenuecat-webhook` | RevenueCat | `REVENUECAT_WEBHOOK_AUTH` and the RevenueCat names above |
 | `contact-support` | the app (`hooks/use-contact-support.ts`) | `CLERK_SECRET_KEY`, `CLERK_ISSUER`, `RESEND_API_KEY`, `SUPPORT_EMAIL_TO`, `SUPPORT_EMAIL_FROM` |
 | `notify-new-chapters` | `pg_cron`, every minute (legacy) | `NOTIFY_CRON_SECRET` (also in Vault as `notify_new_chapters_secret`), `EXPO_ACCESS_TOKEN` |
+| `notify-new-episodes` | `pg_cron`, every minute (D07) | The same two, and the same Vault entry, which D35 keeps |
 
-The project's own secret key is injected by Supabase. The micro-drama functions
-(`playback`, `video-admin`, `video-webhook`, `sync-purchases`, `notify-new-episodes`) join
-this table as their prompts deploy them (architecture § 10, § 10.10). **At the production
+The project's own secret key is injected by Supabase. The other micro-drama functions
+(`playback`, `video-admin`, `video-webhook`, `sync-purchases`) join this table as their
+prompts deploy them (architecture § 10, § 10.10). **At the production
 Clerk cutover, change `CLERK_SECRET_KEY` and `CLERK_ISSUER` together** for every function
 that verifies tokens.
 
@@ -843,10 +844,11 @@ for SDK 58, and Apple allows only the latest Expo Go on a device.
   remove it afterwards.
 
 **Learned on 2026-12-02 (the first development build on the iPhone):**
-- **The debug target is now `com.talebrim.app (iPhone)`.** A CDP client sending the
-  origin above, on `localhost` and on `127.0.0.1`, was still closed at once (1006): not
-  resolved. Metro's log shows the app's state meanwhile (its own `LOG` lines and
-  RevenueCat's).
+- **The debug target is now `com.talebrim.app (iPhone)`,** and a CDP client's `Origin` must
+  be Metro's own address. With `REACT_NATIVE_PACKAGER_HOSTNAME` pinned, that is
+  `http://<the PC's Wi-Fi IPv4>:8081`, not `127.0.0.1` or `localhost`, which are closed at
+  once (1006). Found on 2026-12-02 (D07): `ws` with that origin, connecting to `127.0.0.1`,
+  reads and drives the development build; `__r.getModules()` still names modules.
 - **Backgrounding drops the connection.** When the app leaves the screen, iOS suspends it
   and the target disappears from `/json/list`; it returns when the app is opened again.
 
@@ -1569,6 +1571,96 @@ New entries go under a dated heading after the last one. A Decisions entry dated
     `micro-drama` (D06's revised prompt, the regenerated types, this entry) and two on the
     dashboard's `dev` (the migration with its verify scripts and types; its AGENTS.md
     bullet).
+- **D07 as built.** Run on 2026-12-02 at the owner's "implement it", as reviewed the same
+  day (`prompts/drama/D07 — Statistics and new-episode alerts.md`). Dashboard repository
+  only; in this repository only `src/types/database.ts` was regenerated. D06 was committed
+  first, with the owner's yes, as the page asks.
+  - **What went live,** with the owner's one yes after the rehearsal, in this order:
+    `20261202172153_drama_stats_and_alerts.sql`; the Edge Function `notify-new-episodes`
+    (v1, `--no-verify-jwt --use-api`), called by hand before anything scheduled it; and
+    `20261202173601_drama_notify_new_episodes_schedule.sql`. With
+    `supabase/verify/drama_stats_and_alerts.sql` and a `[functions.notify-new-episodes]`
+    entry in `supabase/config.toml`. The history is 38 migrations, local and remote alike.
+  - **The objects** (every *proposed* name kept):
+    - `series_stats`: § 9.6's columns, counts never below 0, ranks above 0. `anon` and
+      `authenticated` hold `select`, and its one policy (`series_stats_select`) shows the
+      rows whose series is in `series_catalog`; nobody but `service_role` and the job writes.
+    - `compute_series_stats()` returns how many rows it wrote. Job `compute-series-stats`,
+      `0 * * * *`, as `postgres`.
+    - `episode_alerts` (`episode_id` key, `series_id`, `found_at`, `sent_at`, the pair key
+      `episode_alerts_episode_id_series_id_fkey` cascading on delete and update) and
+      `series_alerts` (`series_id` key, `last_sent_at`, which nothing reads as a cap). Server
+      only: RLS on, no policy, no grant. Neither holds a viewer's id.
+    - `notify_find_new_episodes()` (how many it recorded; one `catalog_changed` on
+      `drama_catalog`, `episode_ids` null past 100, its send in a block of its own),
+      `notify_due_series()` (`series_id, title, episodes, tokens`) and
+      `notify_mark_episodes_sent(p_series_id, p_episode_ids, p_sent)`. These and
+      `compute_series_stats()` are `service_role`'s alone.
+    - Job `notify-new-episodes`, `* * * * *`: `net.http_post` with the secret read from
+      Vault's `notify_new_chapters_secret`, 60 seconds.
+  - **For D22, exactly as built:** the channel `episode-alerts`; `data` `{"series_id",
+    "episode_id"}`, the episode the alert's lowest-numbered; `priority` high, `sound`
+    default. The words (copy for the owner): "New episode of {series}" with "Episode 8: The
+    Bite" or "Episode 8"; "3 new episodes of {series}" with "Episodes 8–10", or "Episode 3
+    and 2 more" for scattered numbers. A blank title counts as none. The series title is as
+    stored, and on an iPhone only the viewer's own Show Previews setting hides it.
+  - **Settled at the build:** a row made exactly 24 hours (or 7 days) ago is out of the
+    count; the main tag is the first of `series_catalog.tags`; a step marks only the
+    episodes it names, and only in the series it names.
+  - **The verify script: 138 checks.** The page's list, plus the structure, no trigger on
+    `series` or `episodes` but D03's, 101 episodes giving null, and a phone that moves to
+    another follower. Its seeds' progress is written with `set_progress_clock()` standing
+    still (D06's way), and its broadcast checks count only the messages after a mark.
+  - **Rehearsed first,** once per script with both files' SQL, rolled back: 138, and the
+    eleven older scripts passed. Each broken copy failed it: a sent episode due again (2
+    failures), a non-follower's phone (4), a draft's or scheduled episode found (6), no
+    broadcast (2), the ids listed past 100 (1), every unsent episode marked (4), a draft's
+    stats readable (3), a step for viewers (3), shared ranks (1), a viewer counted twice
+    (3), an inactive main tag (1). Nothing stayed.
+  - **Live:** `drama_stats_and_alerts` 138 of 138; `reader_tables_rls` 47,
+    `new_chapter_alerts_rls` 67, `audio_read_policy` 27, `entitlements_rls` 31,
+    `locked_text_rls` 29, `books_published_at` 31, `drama_catalog_rls` 379,
+    `drama_viewer_rows_rls` 240, `drama_coins` 339, `drama_playback_grants` 60,
+    `drama_rewards` 385.
+  - **Types:** the baselines matched both committed files. After the push each gained 138
+    lines and lost none, the same in both: three tables and four functions.
+  - **Gates:** `deno check` (2.9.6, through `npx`); the dashboard's `typecheck`, `lint` (0
+    errors, its 4 warnings) and `build`; this app's `typecheck`, `lint` and 648 tests in 40
+    suites.
+  - **Proofs, 25 of 25,** with a throwaway viewer made through Clerk's Backend API and a test
+    series; afterwards no row, token, ticket, series, video or Clerk user remained.
+    - The function: no secret and a wrong one 403; with the secret, sent by pg_net from
+      Vault, `GET` 405 and `POST` 200 with its ten keys.
+    - A scheduled episode was announced 12 seconds after its time, and the viewer's Realtime
+      client heard of it at 11, with nothing written; Expo refused the test token
+      (`DeviceNotRegistered`, a ticket error) and the job removed it. Two more episodes
+      published together, two minutes later, went out in one alert, with no wait.
+    - The guest read the test series' row (1 viewer, 1 finished, 1 follow, ranked), and not
+      once it was a draft; a viewer's write, the guest's read of `episode_alerts` and a
+      viewer's `notify_due_series()` were refused (42501). The legacy job answered 200 every
+      minute throughout.
+  - **The first hourly run** succeeded at 18:00:00 UTC with 0 rows, as no series is
+    published; by then the alert job had succeeded in all 25 of its runs.
+  - **The real alert on the owner's iPhone** (the development build, over Metro; the
+    owner's separate yes; run as an automated walk-through, reading the app over the
+    inspector). iOS's permission went from "can ask" to granted at the owner's Allow, and
+    `push_tokens` held the phone as `ios`. An episode of a test series went live at 17:59:09
+    UTC; the job sent one message at 18:00:02, with no ticket error; the locked phone got it
+    at 18:00:03. It read "New episode of Talebrim test series" / "Episode 1: The first
+    alert", its sound `default` (the owner heard it), its data `series_id` and `episode_id`.
+    The owner's tap, recorded as the default action, opened nothing, as it should before
+    D22. Expo's receipt was `ok` at 18:10. It is the first alert through Apple's push service
+    with Talebrim's own token. The test series, its follow and its video are gone; alerts
+    stay on for the owner's account on that phone.
+  - **Different from the page:** the function logs codes and ids only, never Expo's error
+    messages or details, which can name a phone's token (the legacy job logs a receipt's
+    message); one more broken copy (an inactive main tag) and one for the 100 limit.
+  - **Found, not changed (for D22's review):** its owner task 1 still says a series alerts at
+    most once in 2 hours, and its STOP 4 and owner task 2 use Expo Go.
+  - **Committed** on 2026-12-02 at the owner's "commit D07", not pushed: three commits on
+    `micro-drama` (D07's revised prompt, the regenerated types, this entry with the
+    inspector note) and two on the dashboard's `dev` (the migrations, the function, its
+    config, the verify script and the types; its AGENTS.md bullet).
 
 ---
 
