@@ -128,6 +128,11 @@ export type Database = {
       }
       app_config: {
         Row: {
+          comment_auto_hide_reports: number
+          comment_blocked_words: string[]
+          comment_limit_per_day: number
+          comment_limit_per_minute: number
+          comments_enabled: boolean
           daily_reward_ladder: number[]
           default_coins_per_episode: number
           default_free_episodes: number
@@ -144,6 +149,11 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          comment_auto_hide_reports?: number
+          comment_blocked_words?: string[]
+          comment_limit_per_day?: number
+          comment_limit_per_minute?: number
+          comments_enabled?: boolean
           daily_reward_ladder?: number[]
           default_coins_per_episode: number
           default_free_episodes: number
@@ -159,6 +169,11 @@ export type Database = {
           wait_unlock_hours?: number
         }
         Update: {
+          comment_auto_hide_reports?: number
+          comment_blocked_words?: string[]
+          comment_limit_per_day?: number
+          comment_limit_per_minute?: number
+          comments_enabled?: boolean
           daily_reward_ladder?: number[]
           default_coins_per_episode?: number
           default_free_episodes?: number
@@ -661,6 +676,179 @@ export type Database = {
           },
         ]
       }
+      comment_likes: {
+        Row: {
+          comment_id: string
+          created_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          comment_id: string
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          comment_id?: string
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "comment_likes_comment_id_fkey"
+            columns: ["comment_id"]
+            isOneToOne: false
+            referencedRelation: "comments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      comment_reports: {
+        Row: {
+          comment_id: string
+          created_at: string
+          handled_at: string | null
+          handled_by: string | null
+          id: string
+          reason: string
+          reporter_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          comment_id: string
+          created_at?: string
+          handled_at?: string | null
+          handled_by?: string | null
+          id?: string
+          reason: string
+          reporter_id: string
+          status?: string
+        }
+        Update: {
+          comment_id?: string
+          created_at?: string
+          handled_at?: string | null
+          handled_by?: string | null
+          id?: string
+          reason?: string
+          reporter_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "comment_reports_comment_id_fkey"
+            columns: ["comment_id"]
+            isOneToOne: false
+            referencedRelation: "comments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      commenters: {
+        Row: {
+          created_at: string
+          display_name: string
+          suspended_until: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          display_name: string
+          suspended_until?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          display_name?: string
+          suspended_until?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      comments: {
+        Row: {
+          body: string
+          created_at: string
+          episode_id: string
+          id: string
+          like_count: number
+          parent_id: string | null
+          reply_count: number
+          report_count: number
+          series_id: string
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          episode_id: string
+          id?: string
+          like_count?: number
+          parent_id?: string | null
+          reply_count?: number
+          report_count?: number
+          series_id: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          episode_id?: string
+          id?: string
+          like_count?: number
+          parent_id?: string | null
+          reply_count?: number
+          report_count?: number
+          series_id?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "comments_episode_id_series_id_fkey"
+            columns: ["episode_id", "series_id"]
+            isOneToOne: false
+            referencedRelation: "episodes"
+            referencedColumns: ["id", "series_id"]
+          },
+          {
+            foreignKeyName: "comments_episode_id_series_id_fkey"
+            columns: ["episode_id", "series_id"]
+            isOneToOne: false
+            referencedRelation: "episodes_catalog"
+            referencedColumns: ["id", "series_id"]
+          },
+          {
+            foreignKeyName: "comments_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "comments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comments_series_id_fkey"
+            columns: ["series_id"]
+            isOneToOne: false
+            referencedRelation: "series"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comments_series_id_fkey"
+            columns: ["series_id"]
+            isOneToOne: false
+            referencedRelation: "series_catalog"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       daily_checkins: {
         Row: {
           coins: number
@@ -754,6 +942,37 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "episodes_catalog"
             referencedColumns: ["id", "series_id"]
+          },
+        ]
+      }
+      episode_comment_counts: {
+        Row: {
+          episode_id: string
+          visible_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          episode_id: string
+          visible_count?: number
+        }
+        Update: {
+          episode_id?: string
+          visible_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "episode_comment_counts_episode_id_fkey"
+            columns: ["episode_id"]
+            isOneToOne: true
+            referencedRelation: "episodes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "episode_comment_counts_episode_id_fkey"
+            columns: ["episode_id"]
+            isOneToOne: true
+            referencedRelation: "episodes_catalog"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -1570,6 +1789,28 @@ export type Database = {
         }
         Relationships: []
       }
+      viewer_blocks: {
+        Row: {
+          blocked_id: string
+          blocker_id: string
+          created_at: string
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          blocked_id: string
+          blocker_id: string
+          created_at?: string
+          id?: string
+        }
+        Update: {
+          blocked_id?: string
+          blocker_id?: string
+          created_at?: string
+          id?: string
+        }
+        Relationships: []
+      }
       viewer_profiles: {
         Row: {
           created_at: string
@@ -1827,6 +2068,7 @@ export type Database = {
       episodes_catalog: {
         Row: {
           access: string | null
+          comment_count: number | null
           duration_seconds: number | null
           has_captions: boolean | null
           id: string | null
@@ -1894,7 +2136,62 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_lift_suspension: { Args: { p_user_id: string }; Returns: Json }
+      admin_moderation_queue: {
+        Args: { p_status?: string }
+        Returns: {
+          author_id: string
+          author_name: string
+          body: string
+          comment_id: string
+          created_at: string
+          decided_at: string
+          episode_id: string
+          episode_number: number
+          reasons: Json
+          report_id: string
+          reported_at: string
+          reports: number
+          series_id: string
+          series_title: string
+          status: string
+          suspended_until: string
+        }[]
+      }
+      admin_resolve_report: {
+        Args: { p_action: string; p_report_id: string; p_suspend_days?: number }
+        Returns: Json
+      }
+      admin_restore_comment: { Args: { p_comment_id: string }; Returns: Json }
+      admin_viewer_comments: {
+        Args: { p_cursor?: string; p_limit?: number; p_user_id: string }
+        Returns: {
+          body: string
+          comment_id: string
+          created_at: string
+          cursor: string
+          display_name: string
+          episode_id: string
+          episode_number: number
+          like_count: number
+          report_count: number
+          series_id: string
+          series_title: string
+          status: string
+          suspended_until: string
+        }[]
+      }
       admin_viewer_summary: { Args: { p_user_id: string }; Returns: Json }
+      block_viewer: { Args: { p_comment_id: string }; Returns: Json }
+      blocked_viewers: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          block_id: string
+          created_at: string
+          display_name: string
+          initials: string
+        }[]
+      }
       can_play_audio: { Args: { object_name: string }; Returns: boolean }
       can_watch_episode: { Args: { p_episode_id: string }; Returns: string }
       claim_daily_reward: { Args: { p_timezone: string }; Returns: Json }
@@ -1916,6 +2213,75 @@ export type Database = {
         }[]
       }
       coin_summary: { Args: Record<PropertyKey, never>; Returns: Json }
+      comment_checked_text: { Args: { p_text: string }; Returns: string }
+      comment_cursor: {
+        Args: { p_created_at: string; p_id: string; p_like_count: number }
+        Returns: string
+      }
+      comment_cursor_parts: {
+        Args: { p_cursor: string }
+        Returns: Record<string, unknown>
+      }
+      comment_initials: { Args: { p_name: string }; Returns: string }
+      comment_open_to: {
+        Args: { p_comment_id: string; p_user_id: string }
+        Returns: boolean
+      }
+      comment_replies: {
+        Args: { p_comment_id: string; p_cursor?: string; p_limit?: number }
+        Returns: {
+          body: string
+          created_at: string
+          cursor: string
+          display_name: string
+          id: string
+          initials: string
+          is_mine: boolean
+          like_count: number
+          liked_by_me: boolean
+          reply_count: number
+        }[]
+      }
+      comment_rows: {
+        Args: { p_ids: string[]; p_user_id: string }
+        Returns: {
+          body: string
+          created_at: string
+          cursor: string
+          display_name: string
+          id: string
+          initials: string
+          is_mine: boolean
+          like_count: number
+          liked_by_me: boolean
+          reply_count: number
+        }[]
+      }
+      comment_text_refused: {
+        Args: { p_is_name: boolean; p_text: string; p_user_id: string }
+        Returns: boolean
+      }
+      commenter_status: { Args: Record<PropertyKey, never>; Returns: Json }
+      comments_feed: {
+        Args: {
+          p_cursor?: string
+          p_episode_id: string
+          p_limit?: number
+          p_sort?: string
+        }
+        Returns: {
+          body: string
+          created_at: string
+          cursor: string
+          display_name: string
+          id: string
+          initials: string
+          is_mine: boolean
+          like_count: number
+          liked_by_me: boolean
+          reply_count: number
+        }[]
+      }
       compute_series_stats: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -1952,6 +2318,8 @@ export type Database = {
         Returns: string
       }
       daily_reward_status: { Args: { p_timezone: string }; Returns: Json }
+      delete_comment: { Args: { p_comment_id: string }; Returns: Json }
+      delete_viewer_rows: { Args: { p_user_id: string }; Returns: Json }
       episode_watch_state: {
         Args: { p_episode_id: string; p_user_id: string }
         Returns: string
@@ -1959,6 +2327,7 @@ export type Database = {
       expire_earned_coins: { Args: Record<PropertyKey, never>; Returns: Json }
       has_active_plan: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      lock_comment: { Args: { p_comment_id: string }; Returns: undefined }
       merge_guest_progress: { Args: { p_rows: Json }; Returns: Json }
       notify_due_books: {
         Args: Record<PropertyKey, never>
@@ -2006,6 +2375,10 @@ export type Database = {
           video_asset_id: string
         }[]
       }
+      post_comment: {
+        Args: { p_body: string; p_episode_id: string; p_parent_id: string }
+        Returns: Json
+      }
       reader_config: { Args: Record<PropertyKey, never>; Returns: Json }
       reader_settings: {
         Args: Record<PropertyKey, never>
@@ -2019,7 +2392,16 @@ export type Database = {
         Args: { p_transaction_id: string; p_user_id: string }
         Returns: Json
       }
+      report_comment: {
+        Args: { p_comment_id: string; p_reason: string }
+        Returns: Json
+      }
       set_auto_unlock: { Args: { p_on: boolean }; Returns: Json }
+      set_comment_like: {
+        Args: { p_comment_id: string; p_on: boolean }
+        Returns: Json
+      }
+      set_display_name: { Args: { p_name: string }; Returns: Json }
       set_push_token: {
         Args: { p_enabled: boolean; p_platform?: string; p_token: string }
         Returns: undefined
@@ -2041,6 +2423,7 @@ export type Database = {
           target: number
         }[]
       }
+      unblock_viewer: { Args: { p_block_id: string }; Returns: Json }
       unlock_episode: {
         Args: { p_episode_id: string; p_expected_price: number }
         Returns: Json
