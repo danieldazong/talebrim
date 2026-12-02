@@ -13,10 +13,14 @@ export function isAlertsFrom(value: unknown): value is AlertsFrom {
 
 /**
  * The system's notification permission, as the sheet needs it: granted, can
- * still be asked, or blocked (denied, and Android won't show its prompt
- * again: only its settings can turn it back on).
+ * still be asked, or blocked (denied, and the system won't show its prompt
+ * again: only the phone's settings can turn it back on. iOS shows its prompt
+ * once, so every refusal there lands here).
  */
 export type AlertsPermission = "granted" | "can_ask" | "blocked";
+
+/** The phone's system, which words where a reader turns alerts back on. */
+export type AlertsSystem = "android" | "ios";
 
 export function permissionFrom(status: { granted: boolean; canAskAgain: boolean }): AlertsPermission {
   if (status.granted) return "granted";
@@ -28,22 +32,33 @@ export type AlertsStatus = "unavailable" | "loading" | "off" | "on" | "blocked";
 
 /**
  * The alerts rows' words, on Updates and M11 (2026-10-01). Nothing while
- * the system's permission is still being read.
+ * the system's permission is still being read. Blocked names the phone's own
+ * settings, in its own words (Decisions — 2026-10-06, "iOS alerts as built").
  */
-export function alertsStatusWords(status: AlertsStatus): string {
+export function alertsStatusWords(status: AlertsStatus, system: AlertsSystem): string {
   switch (status) {
     case "on":
       return "On";
     case "off":
       return "Off";
     case "blocked":
-      return "Off in Android settings";
+      return system === "ios" ? "Off in Settings" : "Off in Android settings";
     case "unavailable":
-      return "In the Talebrim app for Android";
+      return "In the Talebrim mobile app";
     case "loading":
       return "";
   }
 }
+
+/** The alerts sheet's line when the system has blocked alerts: where to turn them back on. */
+export function alertsBlockedLine(system: AlertsSystem): string {
+  return system === "ios"
+    ? "Notifications for Talebrim are turned off in Settings."
+    : "Notifications for Talebrim are turned off in Android's settings.";
+}
+
+/** The alerts sheet's line where push can't run: the web preview and Expo Go. */
+export const ALERTS_UNAVAILABLE_LINE = "New chapter alerts work in the Talebrim mobile app.";
 
 /**
  * Whether the first My List add opens the sheet by itself: only where push

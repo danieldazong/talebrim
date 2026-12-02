@@ -5,6 +5,7 @@ import { AppState, Platform, type AppStateStatus, type NativeEventSubscription }
 
 import { releaseAudio } from "@/lib/audio/player";
 import { freeReaderPreview, setFreeReaderPreview } from "@/lib/dev-preview";
+import { downloadsAvailable } from "@/lib/downloads/files";
 import {
   prepareDownloads,
   reconcileDownloads,
@@ -32,12 +33,17 @@ const mockFs = {
   hold: null as null | { release: () => void; fail: (error: Error) => void },
   holding: false,
   /** Every download task started, in order, with the byte it started from (a Range request's start). */
-  tasks: [] as { state: string; from: number }[],
+  tasks: [] as { state: string; from: number; options: { sessionType?: string } }[],
   /** URLs downloaded, in order. */
   downloads: [] as string[],
   /** When set, a resumed download fails, as a server refusing the Range would. */
   failResume: false,
+  /** iOS: whether a pause yields URLSession resume data (a server with no validator gives none). */
+  iosResumeData: true,
+  /** iOS: what each piece of resume data stands for: bytes the system holds, never on disk. */
+  resumeStore: new Map<string, number>(),
 };
+const mockIsIos = () => Platform.OS === "ios";
 
 jest.mock("expo-file-system", () => {
   const partsToUri = (parts: unknown[]) =>
@@ -81,11 +87,17 @@ jest.mock("expo-file-system", () => {
     }
   }
 
-  type MockTaskOptions = { onProgress?: (progress: { bytesWritten: number; totalBytes: number }) => void };
+  type MockTaskOptions = {
+    onProgress?: (progress: { bytesWritten: number; totalBytes: number }) => void;
+    sessionType?: string;
+  };
 
-  // `DownloadTask` as Android runs it: a pause settles the promise with null
-  // and leaves the bytes so far; a resume sends a Range from `resumeData` and
-  // appends.
+  // `DownloadTask` as each platform runs it. Android: a pause settles the
+  // promise with null and leaves the bytes so far in the destination, and a
+  // resume sends a Range from `resumeData` and appends. iOS: the destination
+  // isn't written until the file is whole; a pause hands back resume data for
+  // bytes the system holds (none, for a server with no validator), and a
+  // resume with data it doesn't know fails.
   class MockDownloadTask {
     state = "idle";
     private settle: ((file: MockFile | null) => void) | null = null;
@@ -93,6 +105,8 @@ jest.mock("expo-file-system", () => {
     destination: MockFile;
     options: MockTaskOptions;
     from: number;
+    resumeData: string | undefined;
+    private heldBytes = 0;
     constructor(url: string, destination: MockFile, options: MockTaskOptions, from: number) {
       this.url = url;
       this.destination = destination;
@@ -100,7 +114,9 @@ jest.mock("expo-file-system", () => {
       this.from = from;
     }
     static fromSavable(saved: { url: string; fileUri: string; resumeData?: string }, options: MockTaskOptions) {
-      const task = new MockDownloadTask(saved.url, new MockFile(saved.fileUri), options ?? {}, Number(saved.resumeData));
+      const from = mockIsIos() ? (mockFs.resumeStore.get(saved.resumeData ?? "") ?? -1) : Number(saved.resumeData);
+      const task = new MockDownloadTask(saved.url, new MockFile(saved.fileUri), options ?? {}, from);
+      task.resumeData = saved.resumeData;
       task.state = "paused";
       return task;
     }
@@ -112,9 +128,17 @@ jest.mock("expo-file-system", () => {
       if (this.state !== "paused") throw new Error(`resumeAsync() in state ${this.state}`);
       return this.run(this.from);
     }
+    savable() {
+      if (this.state !== "paused") throw new Error(`savable() in state ${this.state}`);
+      return { url: this.url, fileUri: this.destination.uri, isDirectory: false, resumeData: this.resumeData };
+    }
     pause() {
       if (this.state !== "active") throw new Error(`pause() in state ${this.state}`);
       this.state = "paused";
+      if (mockIsIos() && mockFs.iosResumeData) {
+        this.resumeData = `resume-${mockFs.resumeStore.size + 1}`;
+        mockFs.resumeStore.set(this.resumeData, this.heldBytes);
+      }
       this.settle?.(null);
     }
     release() {}
@@ -122,11 +146,13 @@ jest.mock("expo-file-system", () => {
       this.state = "active";
       mockFs.downloads.push(this.url);
       mockFs.tasks.push(this);
+      const ios = mockIsIos();
       const uri = this.destination.uri;
       // The "file": as many bytes as the URL asks for.
       const size = Number(/[?&]bytes=(\d+)/.exec(this.url)?.[1] ?? 1000);
       const body = "a".repeat(size);
-      const kept = (mockDisk.get(uri) ?? "").slice(0, from);
+      // Android appends to what the destination holds; iOS never has a partial one.
+      const kept = ios ? "" : (mockDisk.get(uri) ?? "").slice(0, from);
       return new Promise<MockFile | null>((resolve, reject) => {
         this.settle = resolve;
         const fail = (error: Error) => {
@@ -134,22 +160,29 @@ jest.mock("expo-file-system", () => {
           this.state = "error";
           reject(error);
         };
+        if (from < 0) return fail(new Error("Invalid resume data"));
         if (from > 0 && mockFs.failResume) return fail(new Error("HTTP 416"));
         const half = body.slice(0, Math.max(from, Math.floor(size / 2)));
-        // Android streams into the destination: a failure leaves part of it.
         if (mockFs.freeBytes < size - from) {
+          if (ios) {
+            return fail(
+              new Error("Failed to move downloaded file: The file “c1.m4a.part” couldn’t be saved because there isn’t enough space."),
+            );
+          }
+          // Android streams into the destination: a failure leaves part of it.
           mockDisk.set(uri, kept + half.slice(from));
           return fail(new Error("ENOSPC: no space left on device"));
         }
         const finish = () => {
           if (this.state !== "active") return;
-          mockDisk.set(uri, kept + body.slice(from));
+          mockDisk.set(uri, ios ? body : kept + body.slice(from));
           this.options.onProgress?.({ bytesWritten: size, totalBytes: size });
           this.state = "completed";
           resolve(this.destination);
         };
         if (mockFs.holding) {
-          mockDisk.set(uri, kept + half.slice(from));
+          this.heldBytes = half.length;
+          if (!ios) mockDisk.set(uri, kept + half.slice(from));
           this.options.onProgress?.({ bytesWritten: half.length, totalBytes: size });
           mockFs.hold = { release: finish, fail };
         } else {
@@ -185,6 +218,7 @@ jest.mock("expo-file-system", () => {
     DownloadTask: MockDownloadTask,
     Paths: {
       document: new MockDirectory("file:///document"),
+      cache: new MockDirectory("file:///cache"),
       get availableDiskSpace() {
         return mockFs.freeBytes;
       },
@@ -369,6 +403,8 @@ jest.mock("@/lib/query-client", () => {
 const USER = "user_a";
 const DOCUMENT = "file:///document";
 const DOWNLOADS = `${DOCUMENT}/downloads`;
+const CACHE = "file:///cache";
+const CACHE_DOWNLOADS = `${CACHE}/downloads`;
 const DAY = 24 * 60 * 60 * 1000;
 
 function chapter(number: number, overrides: Partial<MockChapter> = {}): MockChapter {
@@ -388,8 +424,14 @@ function chapter(number: number, overrides: Partial<MockChapter> = {}): MockChap
   };
 }
 
+/** Where downloads live: the cache folder on iOS, the document folder on Android. */
+function downloadsRoot(): string {
+  return Platform.OS === "ios" ? CACHE_DOWNLOADS : DOWNLOADS;
+}
+
 function files(): string[] {
-  return [...mockDisk.keys()].filter((uri) => uri.startsWith(`${DOWNLOADS}/`)).map((uri) => uri.slice(DOWNLOADS.length + 1)).sort();
+  const root = downloadsRoot();
+  return [...mockDisk.keys()].filter((uri) => uri.startsWith(`${root}/`)).map((uri) => uri.slice(root.length + 1)).sort();
 }
 
 function index(): Record<string, DownloadEntry> {
@@ -414,8 +456,10 @@ async function downloadBook(chapterId?: string) {
   return plan;
 }
 
+// Android, as the tests above run it; the iOS block at the end switches it and back.
+let platformOs: { replaceValue: (value: typeof Platform.OS) => unknown };
 beforeAll(() => {
-  jest.replaceProperty(Platform, "OS", "android");
+  platformOs = jest.replaceProperty(Platform, "OS", "android");
 });
 
 // Queries fetched with no observer hold TanStack's 5-minute garbage-collection
@@ -431,7 +475,16 @@ beforeEach(async () => {
   // PostHog's own files at the document root: never touched.
   mockDisk.set(`${DOCUMENT}/.posthog-rn.json`, "{}");
   mockDisk.set(`${DOCUMENT}/.posthog-rn-logs.json`, "[]");
-  Object.assign(mockFs, { freeBytes: 10_000_000_000, hold: null, holding: false, tasks: [], downloads: [], failResume: false });
+  Object.assign(mockFs, {
+    freeBytes: 10_000_000_000,
+    hold: null,
+    holding: false,
+    tasks: [],
+    downloads: [],
+    failResume: false,
+    iosResumeData: true,
+    resumeStore: new Map<string, number>(),
+  });
   mockServer.chapters = [1, 2, 3, 4, 5].map((number) => chapter(number));
   mockServer.unlocks = [];
   mockServer.refused = new Set(["book-1/c4/narration.m4a", "book-1/c5/narration.m4a"]);
@@ -835,5 +888,153 @@ describe("sign-out", () => {
     expect(files()).toEqual([]);
     expect(index()).toEqual({});
     expect([...mockDisk.keys()].sort()).toEqual([`${DOCUMENT}/.posthog-rn-logs.json`, `${DOCUMENT}/.posthog-rn.json`]);
+  });
+});
+
+// --- iOS (Decisions — 2026-10-06, "iOS downloads as built") --------------------
+
+describe("on iOS", () => {
+  beforeEach(() => {
+    platformOs.replaceValue("ios");
+    // The app's other cache files: never touched.
+    mockDisk.set(`${CACHE}/image-cache/cover.webp`, "cover");
+  });
+
+  afterEach(() => {
+    platformOs.replaceValue("android");
+  });
+
+  /** Chapter 1, half downloaded, then paused by losing the network. */
+  async function pauseHeldDownload() {
+    mockFs.holding = true;
+    await startHeldDownload();
+    onlineManager.setOnline(false);
+    await settle();
+  }
+
+  it("runs on Android and iOS, and not on the web", () => {
+    for (const [os, expected] of [
+      ["android", true],
+      ["ios", true],
+      ["web", false],
+    ] as const) {
+      platformOs.replaceValue(os);
+      expect(downloadsAvailable()).toBe(expected);
+    }
+  });
+
+  it("keeps downloads in the cache folder, never in documents, and nothing partial is left", async () => {
+    await downloadBook();
+
+    expect(files()).toEqual(["c1.m4a", "c1.txt", "c2.m4a", "c2.txt", "c3.m4a", "c3.txt"]);
+    expect([...mockDisk.keys()].filter((uri) => uri.startsWith(`${DOCUMENT}/downloads`))).toEqual([]);
+    expect(index().c1.audio).toEqual({ ext: "m4a", bytes: 1000, path: "book-1/c1/narration.m4a" });
+  });
+
+  it("asks for the foreground session, since nothing downloads in the background", async () => {
+    await downloadBook("c1");
+    expect(mockFs.tasks.length).toBeGreaterThan(0);
+    expect(mockFs.tasks.every((task) => task.options.sessionType === "foreground")).toBe(true);
+  });
+
+  it("pauses offline and carries on from the resume data, with no partial file to carry on from", async () => {
+    await pauseHeldDownload();
+    // URLSession holds the bytes: nothing is at the destination.
+    expect(files()).toEqual([]);
+    expect(getDownloadQueue()[0].status).toBe("queued");
+    expect(getDownloadQueue()[0].progress).toBeCloseTo(0.5, 1);
+
+    mockFs.holding = false;
+    onlineManager.setOnline(true);
+    await settle();
+    // The second request starts at byte 500, not 0.
+    expect(mockFs.tasks.map((task) => task.from)).toEqual([0, 500]);
+    expect(files()).toEqual(["c1.m4a", "c1.txt"]);
+    expect(mockDisk.get(`${CACHE_DOWNLOADS}/c1.m4a`)).toHaveLength(1000);
+    expect(index().c1.audio?.bytes).toBe(1000);
+  });
+
+  it("starts again from the first byte when the system gave no resume data", async () => {
+    mockFs.iosResumeData = false;
+    await pauseHeldDownload();
+
+    mockFs.holding = false;
+    onlineManager.setOnline(true);
+    await settle();
+    expect(mockFs.tasks.map((task) => task.from)).toEqual([0, 0]);
+    expect(files()).toEqual(["c1.m4a", "c1.txt"]);
+    expect(mockDisk.get(`${CACHE_DOWNLOADS}/c1.m4a`)).toHaveLength(1000);
+  });
+
+  it("starts over from the first byte, once, when the resumed request fails", async () => {
+    await pauseHeldDownload();
+
+    mockFs.holding = false;
+    mockFs.failResume = true;
+    onlineManager.setOnline(true);
+    await settle();
+    expect(mockFs.tasks.map((task) => task.from)).toEqual([0, 500, 0]);
+    expect(files()).toEqual(["c1.m4a", "c1.txt"]);
+    expect(mockDisk.get(`${CACHE_DOWNLOADS}/c1.m4a`)).toHaveLength(1000);
+  });
+
+  it("starts a cancelled chapter again from the first byte, never from the cancelled try", async () => {
+    await pauseHeldDownload();
+    cancelBookDownloads("book-1");
+    await settle();
+    expect(getDownloadQueue()).toEqual([]);
+
+    mockFs.holding = false;
+    onlineManager.setOnline(true);
+    await downloadBook("c1");
+    // A fresh start: the kept resume data went with the cancel.
+    expect(mockFs.tasks.map((task) => task.from)).toEqual([0, 0]);
+    expect(files()).toEqual(["c1.m4a", "c1.txt"]);
+  });
+
+  it("starts a chapter again from the first byte after sign-out, which took the folder", async () => {
+    await pauseHeldDownload();
+
+    await clearUserScopedState();
+    expect(files()).toEqual([]);
+
+    mockFs.holding = false;
+    onlineManager.setOnline(true);
+    await downloadBook("c1");
+    expect(mockFs.tasks.map((task) => task.from)).toEqual([0, 0]);
+  });
+
+  it("fails a chapter as a full disk when iOS words it for the reader, and leaves nothing behind", async () => {
+    mockFs.freeBytes = DISK_ROOM;
+    // The catalog says 1 KB, so the size check passes; the real file is 60 MB, and moving it into place runs out.
+    mockServer.fileBytes = new Map([["c1", 60_000_000]]);
+    await downloadBook("c1");
+    expect(files()).toEqual([]);
+    expect(getDownloadQueue()[0]).toMatchObject({ status: "failed", failure: "disk_full" });
+  });
+
+  it("drops the entries of downloads the system emptied from the cache, and touches nothing else there", async () => {
+    await downloadBook();
+    for (const uri of [...mockDisk.keys()]) if (uri.startsWith(`${CACHE_DOWNLOADS}/`)) mockDisk.delete(uri);
+
+    reconcileDownloads(USER);
+    expect(index()).toEqual({});
+    expect(mockDisk.has(`${CACHE}/image-cache/cover.webp`)).toBe(true);
+  });
+
+  it("removes only downloads/ at sign-out and on Remove all: the cache's other files and the documents stay", async () => {
+    await downloadBook();
+    removeAllDownloads();
+    expect(files()).toEqual([]);
+    expect(index()).toEqual({});
+
+    await downloadBook("c1");
+    expect(files()).toEqual(["c1.m4a", "c1.txt"]);
+    await clearUserScopedState();
+    expect(files()).toEqual([]);
+
+    expect(mockDisk.has(`${CACHE}/image-cache/cover.webp`)).toBe(true);
+    expect(mockDisk.has(`${DOCUMENT}/.posthog-rn.json`)).toBe(true);
+    expect(mockDisk.has(`${DOCUMENT}/.posthog-rn-logs.json`)).toBe(true);
   });
 });

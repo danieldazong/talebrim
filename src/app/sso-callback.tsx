@@ -55,7 +55,13 @@ export default function SSOCallback() {
 
   return (
     <Screen>
-      <View className="flex-1 items-center justify-center">
+      {/* A spinner has no words of its own: this is what a screen reader says. */}
+      <View
+        accessible
+        accessibilityLabel="Signing you in"
+        accessibilityState={{ busy: true }}
+        className="flex-1 items-center justify-center"
+      >
         <ActivityIndicator size="large" color={colors.ember} />
       </View>
     </Screen>

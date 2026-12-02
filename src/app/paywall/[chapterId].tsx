@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { Linking, Text, View } from "react-native";
 
 import { Button, Cover, Sheet, TextLink } from "@/components/ui";
+import { OFFLINE_TITLE, TRY_AGAIN_LABEL } from "@/constants/copy";
 import { PLAN_NAME } from "@/constants/plan";
 import { usePaywallChapter, type PaywallView } from "@/hooks/use-paywall-chapter";
 import { usePurchase } from "@/hooks/use-purchase";
@@ -53,7 +54,9 @@ export default function PaywallRoute() {
   const { chapterId, mode, from } = useLocalSearchParams<{ chapterId: string; mode?: string; from?: string }>();
 
   return (
-    <Sheet onClose={close}>
+    // Scrolls inside its own height when the room runs out: a small phone at
+    // large text would otherwise cut off its top, the cover (prompt 27 step 6).
+    <Sheet onClose={close} scrollable>
       {isUuid(chapterId) ? (
         <ChapterPaywall
           key={chapterId}
@@ -179,9 +182,9 @@ function ChapterPaywall({ chapterId, mode, from }: ChapterPaywallProps) {
         className="mt-6 h-12 self-stretch"
       />
 
+      {/* Said to a screen reader by `usePurchase`, so it has no live region. */}
       {message ? (
         <Text
-          accessibilityLiveRegion="polite"
           className="font-ui text-body mt-4 text-center text-sm leading-5"
           maxFontSizeMultiplier={1.5}
         >
@@ -190,7 +193,7 @@ function ChapterPaywall({ chapterId, mode, from }: ChapterPaywallProps) {
       ) : null}
 
       {/* A visible way out: the free chapters stay free without a plan.
-          Restore needs Google Play: not in the web preview or Expo Go. */}
+          Restore needs a store (Google Play, the App Store): not in the web preview or Expo Go. */}
       <View className="mt-2 flex-row flex-wrap items-center justify-center">
         <TextLink label="Not now" onPress={close} />
         {billingAvailable() ? (
@@ -233,13 +236,13 @@ type SheetMessageProps = {
   onRetry: () => void;
 };
 
-/** Failed (Retry), offline and not available (Back). The copy matches M5's. */
+/** Failed (Try again), offline and not available (Back). The copy matches M5's. */
 function SheetMessage({ status, onRetry }: SheetMessageProps) {
   const text =
     status === "failed"
       ? "We couldn't load this chapter."
       : status === "offline"
-        ? "You're offline. Reconnect to see your options."
+        ? `${OFFLINE_TITLE} Reconnect to see your options.`
         : "This chapter isn't available.";
 
   return (
@@ -253,7 +256,7 @@ function SheetMessage({ status, onRetry }: SheetMessageProps) {
         {text}
       </Text>
       {status === "failed" ? (
-        <Button label="Retry" variant="outlined" onPress={onRetry} className="mt-2" />
+        <Button label={TRY_AGAIN_LABEL} variant="outlined" onPress={onRetry} className="mt-2" />
       ) : (
         <Button label="Go back" variant="outlined" onPress={close} className="mt-2" />
       )}

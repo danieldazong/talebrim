@@ -64,7 +64,7 @@ still open, one line each.** A feature here means a prompt, a fix, or any
 change the owner asked for. Remove an item only when the owner says it is
 done, and date it in the entry it points to.
 
-1. **For prompt 22, next: Google Play** (prompt 22's BEFORE list;
+1. **For prompt 22's Part C, which goes last: Google Play** (prompt 22's BEFORE list;
    Decisions — 2026-10-01, "Prompt 22 (second review)" and "RevenueCat's
    Test Store until Google Play").
    - A Google Play developer account (US$25), and an app for
@@ -95,6 +95,105 @@ done, and date it in the entry it points to.
    as the store listing's contact email. (Resend's half of this item was
    done on 2026-10-02: Decisions — 2026-10-02, "Support emails come from
    talebrim.com".)
+3. **For the iOS development build: the Apple Developer Program** (the owner
+   has an iPhone, and said so on 2026-10-06: Decisions — 2026-10-06, "iOS
+   starts: the development build").
+   - Enrol (US$99 a year). Recommended: an organization account for Nouvrix
+     LLC, the operator the Terms name. It needs the D-U-N-S number that
+     Google Play's organization account needs too, and takes days to weeks.
+     An individual account is quicker, but its legal name would be the App
+     Store seller.
+   - Confirm the bundle ID `com.talebrim.app`: it is permanent once the app is
+     on the App Store, and `app.json` has no `ios` block until you do
+     (Decisions — 2026-10-08, "Prompt 28 (review)").
+   - Supply the app icon: a 1024 × 1024 PNG with no transparency, at
+     `assets/Image/app-icon.png`. `app.json` sets no icon on either platform
+     (the Expo template's were removed in commit `8b16ad2`), this project never
+     generates art, and App Store Connect fails a build whose icon has an alpha
+     channel. Google Play needs its own icon and graphics (prompt 22's Part C).
+   - Then: note the Team ID (Membership details), register the iPhone with
+     `eas device:create` ("Website": open the link on the iPhone), and turn
+     on Developer Mode (Settings → Privacy & Security; iOS 16 and later).
+   - Clerk, once the Team ID exists: Native applications → add the iOS app
+     (Team ID and bundle ID), and check that Apple is enabled under SSO
+     connections.
+   - At the first iOS build, EAS offers to set up push notifications, which
+     means creating the Apple push key (APNs): say yes. New-chapter alerts on
+     the iPhone need it, and `eas credentials` adds it later if it wasn't
+     offered (Decisions — 2026-10-06, "iOS alerts as built").
+   - Then check background audio on the iPhone, which Expo Go can't do (the
+     owner found it stopping on 2026-10-07): play a chapter and go to the
+     home screen; lock the phone (it keeps playing, and the lock-screen
+     controls show); let autoplay move into the next chapter with the phone
+     locked. If autoplay stalls, try `expo-audio`'s `keepAudioSessionActive`
+     first. The agent walks the owner through it (Decisions — 2026-10-07,
+     "Background audio on the iPhone needs a development build").
+   - **When the owner says the account exists, the agent asks: "Do you want
+     to run TestFlight so friends can test?"** (the owner asked for this on
+     2026-10-07). A friend can't be sent the built `.ipa` as a file, and the
+     development build is no use to them: Decisions — 2026-10-07, "Sharing
+     the iPhone app with friends" has the options and what to prepare.
+   - Until the account is ready, Expo Go on the iPhone runs the app: alerts,
+     Test Store subscriptions and offline downloads included (Decisions —
+     2026-10-06, "Alerts in Expo Go on the iPhone", "Test Store purchases in
+     Expo Go" and "iOS downloads as built"). The first has the steps. The
+     exception is background audio: Expo Go's iPhone build can't keep a
+     chapter playing once the app leaves the screen (Decisions — 2026-10-07,
+     "Background audio on the iPhone needs a development build").
+   - Added 2026-10-08 (Decisions — 2026-10-08, "Prompt 28 as built"; prompts
+     28a and 28c have the steps, one dashboard at a time):
+     - **Answer the seven questions** in that entry. 28a needs three of them:
+       the bundle ID, Sign in with Apple and iPhone-only.
+     - **Start the enrolment and the D-U-N-S number today**: they are the longest
+       lead time in the iOS series.
+     - Save the icon as RGB with **no alpha channel** (an all-opaque RGBA file can
+       fail too); Apple can take 24 to 72 hours to accept a new iPhone on a new
+       membership.
+     - **Readers who hide their email** (28c): Apple Developer → Certificates,
+       Identifiers & Profiles → More → Sign in with Apple for Email Communication →
+       Configure: register `nouvrix.com` and `support@nouvrix.com`, and check the
+       domain's DKIM passes in Google Workspace. Without it, support replies to
+       those readers bounce.
+4. **For real iOS purchases: App Store Connect and RevenueCat** (not needed
+   for the first test: a development build runs RevenueCat's Test Store;
+   Decisions — 2026-10-06, "iOS billing as built"). Needs reminder 3 first.
+   - Accept the Paid Applications Agreement and add the bank and tax details
+     (App Store Connect → Business). Apple takes days to approve them, and the
+     sandbox loads no products without them: the longest lead time here.
+   - Create the app record (bundle ID, name, SKU), then one subscription
+     group, "Talebrim Unlimited", with a weekly, a monthly and a yearly
+     auto-renewing product: ids, prices, display names and a review
+     screenshot. All three must sit in that one group, or a switch buys a
+     second subscription.
+   - RevenueCat → Project → Apps: add the App Store app (the bundle ID and an
+     In-App Purchase key from App Store Connect → Users and Access →
+     Integrations). Attach the three products to `ad_free` and to the same
+     three packages of the `default` offering. Copy the public `appl_…` key
+     into `.env.local` as `EXPO_PUBLIC_REVENUECAT_IOS_KEY`, and into EAS's
+     `production` environment at prompt 22's step 17.
+   - Make a sandbox tester (App Store Connect → Users and Access → Sandbox)
+     and sign it in on the iPhone (Settings → Developer → Sandbox Apple
+     Account).
+   - The agent gives these steps one dashboard at a time when this starts.
+   - Added 2026-10-08: prompt 28g has the steps in full, with the product ids it
+     recommends (`talebrim_unlimited_weekly`, `_monthly`, `_yearly`) and the
+     ranking to fix in the group. The prices are yours: the agent types none.
+5. **For TestFlight and App Review (prompt 28h; needs items 3 and 4)** (Decisions
+   — 2026-10-08, "Prompt 28 as built").
+   - An App Store Connect API key for `eas submit` (Users and Access →
+     Integrations, access App Manager), given to EAS in your own terminal with
+     `eas credentials`; and the six public values in EAS's `production`
+     environment. Never `EXPO_PUBLIC_DEVELOPER_EMAIL`, a `test_…` RevenueCat key
+     or `eas env:push` of `.env.local`.
+   - **Screenshots at an accepted size:** Apple wants 1179 × 2556 or 1206 × 2622
+     pixels, from the running app. Your iPhone (414 × 896pt, iOS 18) captures
+     828 × 1792 or 1242 × 2688, so borrow an iPhone 15 or later, or allow EAS
+     Simulator (paid), or scale a capture.
+   - The listing text, the privacy answers and the **age rating**, which are your
+     honest answers; the review reader entered in App Store Connect only; and a
+     read of the free chapters and descriptions of every story against guideline
+     1.1.4 (no explicit sexual material) before you submit.
+   - You press Add for Review, Submit for Review and Release; the agent never does.
 
 Removed on 2026-10-06: the AdMob item (an AdMob account, a rewarded ad unit,
 consent messages, a test device, and a read of AdMob's content rules against
@@ -104,9 +203,9 @@ steps are kept in `docs/v2/README.md` for the day they come back.
 
 Removed on 2026-10-02: the deferred setup's last check, connectivity lost
 mid-chapter, which the owner reported working (§ Deferred setup, step 9).
-The deferred setup is complete. The Apple Developer Program is not a reminder
-until the owner has an iPhone and says so (Decisions — 2026-10-02, "iOS waits
-for an iPhone").
+The deferred setup is complete. The Apple Developer Program was not a reminder
+until the owner had an iPhone and said so (Decisions — 2026-10-02, "iOS waits
+for an iPhone"). They said so on 2026-10-06: it is item 3 above.
 
 ---
 
@@ -177,9 +276,20 @@ Use the following stack:
   It declares `READ_EXTERNAL_STORAGE` and `WRITE_EXTERNAL_STORAGE` up to
   Android 12, as `expo-image`'s Glide declares the first: `app.json` blocks
   both (`android.blockedPermissions`). Only `lib/downloads/files.ts` imports
-  it, and only on Android (`downloadsAvailable()`)
+  it, and only on Android and iOS (`downloadsAvailable()`; iOS keeps its folder
+  in `Paths.cache`: Decisions — 2026-10-06, "iOS downloads as built")
 - `posthog-react-native` — analytics, explicit events only, with the Expo
   modules it requires (approved 2026-09-25; installed by prompt 21a)
+- `expo-blur` — the tab bar's frosted glass on iOS before iOS 26 (approved
+  2026-10-07; 57.0.3, installed with `npx expo install`, lock rewritten with
+  npm 11.12.1). Native, but Expo Go carries it. Required inside
+  `components/nav/tab-bar.tsx` only, on iOS before 26: never imported at the
+  top of a module, because Android's development build has no native view for
+  it (Decisions — 2026-10-07, "Liquid Glass tab bar")
+- `expo-glass-effect` — Apple's Liquid Glass on iOS 26 and later, for the tab
+  bar (57.0.3, a dependency since before 2026-10-07; first used by
+  `components/nav/tab-bar.tsx` on that day). Its Android and web fallbacks
+  draw nothing, and `isLiquidGlassAvailable()` is false there
 - `expo-notifications` — new-chapter alerts for books on My List (approved
   2026-09-25; 57.0.21, installed 2026-09-28 by prompt 23a with `npx expo
   install`). Native, so it needs a development build made after it.
@@ -187,14 +297,23 @@ Use the following stack:
   top of a module: in Expo Go its import logs a warning, and Android's Expo
   Go has no remote push. Android pushes go through Firebase Cloud Messaging:
   the app carries `google-services.json` (client config, committed), and the
-  FCM V1 service-account key lives only in EAS
+  FCM V1 service-account key lives only in EAS. iPhone pushes go through
+  Apple's push service (APNs), with the key EAS creates for the app at its
+  first iOS build; the same code runs on both systems since 2026-10-06
+  (Decisions — 2026-10-06, "iOS alerts as built"). Expo Go on the iPhone runs
+  it too, with Expo Go's own token over Expo's Apple key, so an iPhone without
+  the Apple Developer Program can test alerts (Decisions — 2026-10-06, "Alerts
+  in Expo Go on the iPhone")
 - `react-native-purchases` — RevenueCat's SDK, the "RevenueCat" above
   (10.10.2, installed 2026-09-25 by prompt 22 with `npx expo install`; no
   config plugin). Native, so it needs a development build made after it.
   Required inside `lib/revenuecat.ts` only where billing runs, never imported
   at the top of a module: its import pulls in a browser bundle that the web
   build's server render and Jest can't load (Decisions — 2026-09-25,
-  "Paywall as built")
+  "Paywall as built"). Runs on iOS too since 2026-10-06, with its own key
+  (`EXPO_PUBLIC_REVENUECAT_IOS_KEY`; Decisions — 2026-10-06, "iOS billing as
+  built"), and in Expo Go with a Test Store key, which sells simulated
+  purchases (Decisions — 2026-10-06, "Test Store purchases in Expo Go")
 
 Do not introduce new major libraries unless there is a strong reason.
 
@@ -353,7 +472,7 @@ Numeric disagreements between frames (the same serial showing different chapter 
 | `ink`           | `#1A1420` | Text on light surfaces **and labels on ember buttons** |
 | `destructive`   | `#C9705F` | Sign-out, destructive links                            |
 
-Rules: flat surfaces; no shadows, glows, sparkles or text shadows; **no gradients anywhere except** one soft vertical `#150E1F → #2C1E42` on Now Playing, plus two fades approved on 2026-09-23 because a flat scrim left a hard seam over cover art: the onboarding collage fade and the M3 hero card's cover fade. All three live in `src/theme/colors.ts`; add no others without approval; **exactly one ember element per screen**, on the primary action; blush is decorative only, never body text; status is always a labelled pill, never color alone.
+Rules: flat surfaces; no shadows, glows, sparkles or text shadows; **no gradients anywhere except** one soft vertical `#150E1F → #2C1E42` on Now Playing, plus two fades approved on 2026-09-23 because a flat scrim left a hard seam over cover art: the onboarding collage fade and the M3 hero card's cover fade. The tab bar's glass is the one translucent surface, with its own sheen (approved 2026-10-07: Decisions — 2026-10-07, "Liquid Glass tab bar"). All of them live in `src/theme/colors.ts`; add no others without approval; **exactly one ember element per screen**, on the primary action; blush is decorative only, never body text; status is always a labelled pill, never color alone.
 
 Ember button labels are `#1A1420`. Never white.
 
@@ -369,7 +488,7 @@ Ember button labels are `#1A1420`. Never white.
 
 ### Layout
 
-393 × 852dp frames, 8pt grid, 16dp side padding, 16dp card radius, pill buttons, 2:3 covers at 12dp radius, 56dp mini player, three-item bottom nav (Discover, Library, Profile) with active ember and inactive `#A79BB5`: the selected tab is its icon alone on an ember circle that slides from tab to tab, the others an icon over a label (Decisions — 2026-10-03, "The tab bar's sliding circle"; iOS draws the system's bar).
+393 × 852dp frames, 8pt grid, 16dp side padding, 16dp card radius, pill buttons, 2:3 covers at 12dp radius, 56dp mini player, three-item bottom nav (Discover, Library, Profile) with active ember and inactive `#A79BB5`: the selected tab is its icon alone on an ember circle that slides from tab to tab, the others an icon over a label, on a glass capsule floating over the content (Decisions — 2026-10-03, "The tab bar's sliding circle"; on iOS too since 2026-10-07, "The circle bar on iOS"; glass since 2026-10-07, "Liquid Glass tab bar").
 
 ---
 
@@ -379,29 +498,29 @@ Ember button labels are `#1A1420`. Never white.
 
 **M1 · Sign In / Sign Up** — Cover collage across the top third. Fraunces headline "Pick up where you left off". Outlined pill buttons for Google and Apple. Email input. Ember pill `Continue with email`. Legal line noting 18+ (see Data Contract on the label-vs-enum split). No bottom nav, no mini player.
 
-**M2 · Onboarding Genre Picker** — Top-third collage. Headline "What do you love to read?". Genre chip grid — the dashboard's genre list, mirrored in `data/genres.ts` (see Decisions); selected chips blush-filled, unselected outlined. Step indicator. Ember pill `Start Reading`. Muted `Skip`. Selections seed recommendations; persist them and never re-show the screen.
+**M2 · Onboarding Genre Picker** — Top-third collage. Headline "What do you love to read?". Genre chip grid — the dashboard's genre list, mirrored in `data/genres.ts` (see Decisions); selected chips blush-filled, unselected outlined. Step indicator. Ember pill `Start Reading`. Muted `Skip`. Selections seed recommendations; persist them and never re-show the screen. They change later from Profile's "Your genres" row (`app/your-genres.tsx`), never by showing M2 again (Decisions — 2026-10-08, "Picked for You as built").
 
-**M3 · Home / Discover** — The brand left: the logo beside the name, at half the size of the frame's text wordmark (Decisions — 2026-10-03, "M3's header brand"); search and notification icons right. The bell opens Updates, the new-chapter inbox, with a teal dot while a chapter is new (Decisions — 2026-09-30, "Updates inbox"); until then it opened the alerts sheet, with no inbox (Decisions — 2026-09-28). Horizontal tab strip with ember underline on active: Discover, New, then one tab for every genre a published story carries (the frame draws Werewolf, Romance, Vampire and Fantasy). A genre the app has never heard of gets its tab as soon as a story carries it, and a genre with no story has none, so no tab opens onto an empty screen (Decisions — 2026-10-02, "M3's tabs follow the genres of the published stories"). Hero card with a single ember `Read or Listen` — since 2026-09-25 a swipeable carousel of the tab's 5 newest stories, and on the Discover tab a `Continue` card above it for returning readers (Decisions — 2026-09-25, "M3's hero carousel"). Three carousels: Picked for You, Trending Now, New Audio Releases — audio titles carry a teal headphone badge. Mini player above bottom nav. Search icon routes to M8.
+**M3 · Home / Discover** — The brand left: the logo beside the name, at half the size of the frame's text wordmark (Decisions — 2026-10-03, "M3's header brand"); search and notification icons right. The bell opens Updates, the inbox of new chapters and new stories, with a teal dot while either is new (Decisions — 2026-09-30, "Updates inbox"; new stories since 2026-10-06, "The bell announces new stories"); until then it opened the alerts sheet, with no inbox (Decisions — 2026-09-28). Horizontal tab strip with ember underline on active: Discover, New, then one tab for every genre a published story carries (the frame draws Werewolf, Romance, Vampire and Fantasy). A genre the app has never heard of gets its tab as soon as a story carries it, and a genre with no story has none, so no tab opens onto an empty screen (Decisions — 2026-10-02, "M3's tabs follow the genres of the published stories"). Hero card with a single ember `Read or Listen`, its story title in Title Case whatever case the admin typed (Decisions — 2026-10-07, "Story titles in the banner are Title Case") — since 2026-09-25 a swipeable carousel of the tab's 5 newest stories, and on the Discover tab a `Continue` card above it for returning readers (Decisions — 2026-09-25, "M3's hero carousel"). Carousels: Picked for You, ranked on the phone from the reader's picks and habits, each story with a caption saying why, or for a reader we know nothing about a "Tell us what you like" card in its place (Decisions — 2026-10-08, "Picked for You as built"); Trending Now, which the frame draws and which is not drawn until there is a metric to rank by; New Audio Releases — audio titles carry a teal headphone badge, and New Audio Releases prints each title in Title Case on one line that slides sideways when it doesn't fit (Decisions — 2026-10-07, "New Audio Releases titles slide sideways"). Mini player above bottom nav. Search icon routes to M8.
 
 **M4 · Story Detail** — Flat `bg` surface (no backdrop); round back and share icons, and a `+ My List` pill left of Share that no frame draws (Decisions — 2026-09-25, "M7 as built"), then a round download button between the pill and Share that no frame draws either (Decisions — 2026-09-30, "M4's download button"). Centred 2:3 cover. Fraunces title, author beneath. Metadata row: rating · chapters · length · status. Blush genre chips. `Read` ember pill beside `Listen` teal outlined pill. Thin progress line with resume label. Synopsis with `More`. Preview chapter rows with durations and lock icons (and M9's teal Downloaded disc on a downloaded chapter), ending in an entry point to M9. **No bottom nav, no mini player.**
 
 **M5 · Reader** — Light mode `#FBF7F1` by default (sepia and dark are user choices). Literata 18sp/1.7. Minimal top bar: back, chapter title, `Aa`. Fraunces chapter heading. Floating bottom toolbar on `#2C1E42` with brightness, `Aa`, bookmark, and a teal Listen icon that hands off to M6 at the equivalent position. Ember progress bar with position label. **No bottom nav, no mini player.**
 
-**M5a · Paywall bottom sheet (over Reader)** — `#2C1E42` sheet. Since 2026-10-01 it sells the story (Decisions — 2026-10-01, "The paywall for a first visit"): the story's cover, "Keep reading {story}" ("Keep listening to…" from the player), a lock beside the locked chapter's name, at most three true benefits, the ember `See plans`, then muted `Not now`, restore-purchases and manage-subscription links. States what the subscription gives before any purchase. Never shown for an already-unlocked chapter. `See plans` opens M10 rather than listing plans (Decisions — 2026-09-25, "Paywall"). In version 1 a subscription is the only way past a lock: the sheet has no free unlock and no ads (the owner, 2026-10-06: Decisions — 2026-10-06, "Version 1 is subscription-only"). The two free ways (wait-for-free and rewarded ads, prompt 23) are version 2, and would go beneath `See plans` as teal outlined buttons, which stays the ember. Known gap, for prompts 26 and 27 (an estimate, not measured on this sheet: from the web preview with emulated 1.3× text, less the free unlock's buttons): at 1.3× text on a 360 × 640 phone the sheet may run about 35dp past what the screen leaves room for, which would cut off its top, the cover. A scrolling `Sheet` fixed that and is in the archive, `docs/v2/`.
+**M5a · Paywall bottom sheet (over Reader)** — `#2C1E42` sheet. Since 2026-10-01 it sells the story (Decisions — 2026-10-01, "The paywall for a first visit"): the story's cover, "Keep reading {story}" ("Keep listening to…" from the player), a lock beside the locked chapter's name, at most three true benefits, the ember `See plans`, then muted `Not now`, restore-purchases and manage-subscription links. States what the subscription gives before any purchase. Never shown for an already-unlocked chapter. `See plans` opens M10 rather than listing plans (Decisions — 2026-09-25, "Paywall"). In version 1 a subscription is the only way past a lock: the sheet has no free unlock and no ads (the owner, 2026-10-06: Decisions — 2026-10-06, "Version 1 is subscription-only"). The two free ways (wait-for-free and rewarded ads, prompt 23) are version 2, and would go beneath `See plans` as teal outlined buttons, which stays the ember. Since 2026-10-08 its body scrolls inside its own height when the room runs short (`Sheet`'s `scrollable`; Decisions — 2026-10-08, "Prompt 27 as built"): on a 360 × 640 phone it needs 605dp at 1.3× text and 640dp at the largest setting, against 616dp of room.
 
-**Alerts sheet (over M4 or Discover)** — No frame; built from M5a's sheet (`components/ui/sheet.tsx`). `#2C1E42` sheet, bell icon. Off: Fraunces "Get notified when new chapters come out?", a muted line that alerts are only for stories on My List, ember `Notify me`, muted `Not now`. On: "New chapter alerts are on" and an outlined `Turn off`. Blocked in Android's settings: one line and an outlined `Open settings`. Web preview and Expo Go: one line that alerts work in the Android app, and `Close`. Opens by itself once per account, after the first My List add the server confirms; Updates' alerts row always opens it, and so will M11's (prompt 25). The Discover bell opened it until 2026-09-30. Built by prompt 23a (Decisions — 2026-09-28).
+**Alerts sheet (over M4 or Discover)** — No frame; built from M5a's sheet (`components/ui/sheet.tsx`). `#2C1E42` sheet, bell icon. Off: Fraunces "Get notified when new chapters come out?", a muted line that alerts are only for stories on My List, ember `Notify me`, muted `Not now`. On: "New chapter alerts are on" and an outlined `Turn off`. Blocked in the phone's settings (Android's, or Settings on iOS, whose one system prompt, once refused, leaves only Settings): one line in that system's words and an outlined `Open settings`. Web preview and Expo Go on Android: one line that alerts work in the Talebrim mobile app, and `Close` (Expo Go on the iPhone runs alerts: Decisions — 2026-10-06, "Alerts in Expo Go on the iPhone"). Opens by itself once per account, after the first My List add the server confirms; Updates' alerts row always opens it, and so will M11's (prompt 25). The Discover bell opened it until 2026-09-30. Built by prompt 23a (Decisions — 2026-09-28); on iOS too since 2026-10-06 (Decisions — 2026-10-06, "iOS alerts as built").
 
 **M6 · Now Playing** — The app's only full-screen gradient. Dismiss chevron. Large square cover with a thin ember rim. Title, author, chapter. Scrub bar with ember track and thumb, elapsed and remaining labels. Transport row: back-15, previous, 72dp ember play/pause with a `#1A1420` icon, next, forward-15. Secondary teal controls: speed, `Sleep timer`, `Read instead` — hands back to M5 at the equivalent position.
 
-**M7 · My Library** — Fraunces title. Segmented toggle (Books / Audiobooks) on a dark track. `Continue` card: cover, title, progress label, ember progress bar, resume button. `My List` as a 3-column cover grid with an ember progress line under each; audiobook items carry a teal headphone badge. Mini player above bottom nav. Frame: `material/9.png`. Books are added and removed from M4's `+ My List` pill, which no frame draws (Decisions — 2026-09-25, "M7"). Built by prompt 21 ("M7 as built").
+**M7 · My Library** — Fraunces title. Segmented toggle (Books / Audiobooks) on a dark track. `Continue` card: cover, title, progress label, ember progress bar, resume button. `My List` as a 3-column cover grid with an ember progress line under each; audiobook items carry a teal headphone badge, and each title is Title Case on one line that runs sideways when it doesn't fit (Decisions — 2026-10-07, "New Audio Releases titles slide sideways"). Mini player above bottom nav. Frame: `material/9.png`. Books are added and removed from M4's `+ My List` pill, which no frame draws (Decisions — 2026-09-25, "M7"). Built by prompt 21 ("M7 as built").
 
 **M8 · Search & Results** — Back chevron plus search field in the header. Filter chips, active chip blush-filled. Result count line. Rows: cover thumbnail, title, author, metadata, audio badge where applicable. Recent searches when the query is empty. Needs a real empty state and a distinct no-results state.
 
 **M9 · Full Chapter List** — Sticky header with cover and title. Sort toggle (Newest / Oldest). `Download all`. Long scrolling rows, each in exactly one state with a distinct visual: **Reading Now**, **Unlocked**, **Downloaded**, **Locked**. For a subscriber, a chapter the dashboard locked starts its second line with a teal open lock and "Unlimited", as on M4's preview rows (Decisions — 2026-10-01, "Dashboard locks, seen by a subscriber"). Bottom bar with an ember `See plans` (the frame's `Go Ad-Free`, renamed with the plan on 2026-10-01) and, beside it, the muted caption `Unlock all chapters` (text saying what the subscription does, not a second purchase: Decisions — 2026-09-25, "Paywall"). Must be virtualised — serials run well past 100 chapters. Frame: `material/5.png`. Built by prompt 20 ("M9 as built"); the bottom bar by prompt 22 ("Paywall as built"); `Download all`, the Downloaded disc and each openable row's long-press sheet by prompt 24 (Decisions — 2026-09-28, "Downloads as built").
 
-**M10 · Subscription & Manage Plan** — Status card with current plan and renewal date. Switch-plan cards for Weekly, Monthly (blush savings badge) and Yearly (blush "Best value"); active plan carries an ember border. Confirm-change button. `Restore purchases` and `Manage in Google Play`. Muted cancel link. **Every price, plan title, badge percentage and renewal date is dynamic.** That is the subscriber's screen, as the frame draws it. A reader who doesn't subscribe gets "Choose a plan", one line on what every plan gives, and Restore, Terms and Privacy as links. No frame draws that layout (Decisions — 2026-10-01, "The paywall for a first visit").
+**M10 · Subscription & Manage Plan** — Status card with current plan and renewal date. Switch-plan cards for Weekly, Monthly (blush savings badge) and Yearly (blush "Best value"); active plan carries an ember border. Confirm-change button. `Restore purchases` and `Manage in Google Play` (`Manage in the App Store` on iOS, in that store's words throughout: Decisions — 2026-10-06, "iOS billing as built"). Muted cancel link. **Every price, plan title, badge percentage and renewal date is dynamic.** That is the subscriber's screen, as the frame draws it. A reader who doesn't subscribe gets "Choose a plan", one line on what every plan gives, and Restore, Terms and Privacy as links. No frame draws that layout (Decisions — 2026-10-01, "The paywall for a first visit").
 
-**M11 · Profile & Settings** — Frame: `material/10.png`, which stops below "Restore purchase". Fraunces "Profile". Account card: the account's own photo in a `raised` circle, or its initials when it has none (Decisions — 2026-10-01, "M11's avatar is the account's photo"), name and email, and a `blush` plan pill ("Free plan" or "Unlimited"). Upsell card (`raised`), "Talebrim Unlimited" over "Every chapter of every story", with ember `See plans`, hidden for a subscriber. Grouped 56dp rows: Reading (Reading preferences, Font and Theme, each opening M5's reading settings sheet, then Downloads & offline storage), Account (Manage subscription, Restore purchase, New chapter alerts, Usage analytics), Support (Help, which opens the in-app message form, `app/support.tsx`: Decisions — 2026-10-01, "Help is a message to support"). `Sign out` and `Delete account` links in `destructive` (`#C9705F`), then Terms and Privacy (once their URLs exist) and the version string. Development builds only, and only for the owner's account (the address set as `EXPO_PUBLIC_DEVELOPER_EMAIL` in `.env.local`), above the links: a "Development" group with "View as a free reader" (Decisions — 2026-10-01; 2026-10-02, "Development tools belong to the owner's account"). Mini player above bottom nav. This is the Profile bottom-nav destination. Reviewed 2026-10-01 (Decisions — 2026-10-01, "M11 (prompt 25 review)"); built by prompt 25 the same day ("M11 as built"). Account deletion runs through the `delete-account` Edge Function, live since 2026-10-01.
+**M11 · Profile & Settings** — Frame: `material/10.png`, which stops below "Restore purchase". Fraunces "Profile". Account card: the account's own photo in a `raised` circle, or its initials when it has none (Decisions — 2026-10-01, "M11's avatar is the account's photo"), name and email, and a `blush` plan pill ("Free plan" or "Unlimited"). Upsell card (`raised`), "Talebrim Unlimited" over "Every chapter of every story", with ember `See plans`, hidden for a subscriber. Grouped 56dp rows: Reading (Reading preferences, Font and Theme, each opening M5's reading settings sheet, then Your genres, then Downloads & offline storage), Account (Manage subscription, Restore purchase, New chapter alerts, Usage analytics), Support (Help, which opens the in-app message form, `app/support.tsx`: Decisions — 2026-10-01, "Help is a message to support"). `Sign out` and `Delete account` links in `destructive` (`#C9705F`), then Terms and Privacy (once their URLs exist) and the version string. Development builds only, and only for the owner's account (the address set as `EXPO_PUBLIC_DEVELOPER_EMAIL` in `.env.local`), above the links: a "Development" group with "View as a free reader" (Decisions — 2026-10-01; 2026-10-02, "Development tools belong to the owner's account"). Mini player above bottom nav. This is the Profile bottom-nav destination. Reviewed 2026-10-01 (Decisions — 2026-10-01, "M11 (prompt 25 review)"); built by prompt 25 the same day ("M11 as built"). Account deletion runs through the `delete-account` Edge Function, live since 2026-10-01.
 
 ---
 
@@ -504,8 +623,18 @@ with a pressed or disabled style takes its whole style from the function,
 through `StyleSheet` (see `components/player/player-controls.tsx`). A plain
 `style` object beside a className is fine. M6 is fixed, and so is `Button`
 (prompt 19): it tracks pressed with `onPressIn`/`onPressOut` and passes a plain
-style object. Prompt 26 fixes the other Pressables that still combine the two
-(`grep -rn "style={({ pressed })" src`).
+style object. **Fixed everywhere on 2026-10-07 (prompt 26, step 8):** 17
+Pressables in 13 files combined the two, and none does now. The pattern is
+`usePressed()` (`hooks/use-pressed.ts`): pressed lives in state, the Pressable's
+`onPressIn`/`onPressOut` set it, and `style` is a plain object that reads it, as
+`Button` does (`Chip`, `SegmentedControl` and `ReaderPill` included). A Pressable
+with no `className` still takes its whole style from the function, through
+`StyleSheet`. `src/__tests__/pressable-style.test.ts` walks `src` with the
+TypeScript parser and fails on any `<Pressable>` that has both. Jest can't show
+the bug itself, because it runs without NativeWind's runtime (the host view keeps
+its `className` and a function style works there): only the phone shows a
+pressed look that never dims. A `grep` for `style={({ pressed })` over-reports
+(it finds the Pressables that are right), which is why the guard parses the tags.
 
 ### When to Use StyleSheet
 
@@ -568,6 +697,49 @@ Every screen implements loading, empty, error and offline states. A spinner on a
 Meet WCAG 2.2 AA contrast: 4.5:1 body, 3:1 large text.
 
 Before calling a screen done, test the Reader at the largest supported text size and every list at the longest placeholder title.
+
+---
+
+## Accessibility
+
+Standing rules, verified as a pass by prompt 27 (Decisions — 2026-10-08,
+"Prompt 27 as built"; the record is `docs/accessibility.md`). A screen built from
+now on follows them, so the pass finds little.
+
+- Every interactive element has an `accessibilityRole` and an `accessibilityLabel`
+  that says the action and its current state (play or pause, locked, downloaded,
+  selected), and is unique within a list. A hint only where the outcome isn't
+  obvious. A tap area that isn't a button is `accessible={false}` (M5's page, M1's
+  code boxes). A test (`pressable-labels.test.ts`) fails on a `Pressable` with no
+  label or role. A tab is `TAB_ROLE` (`constants/accessibility.ts`): `tab` on
+  Android, `button` on iOS.
+- Targets are at least 44dp. Use `hitSlop` where the visual is smaller (`Chip` and
+  `SegmentedControl` carry theirs), and never let one overlap a neighbouring
+  control. `hitSlop` only counts inside the control's clipping ancestors: a
+  `ScrollView` or an `overflow: hidden` view drops a touch outside itself on both
+  phones (`TouchTargetHelper`; `RCTViewComponentView`'s `betterHitTest`), so give
+  a chip in a scroll view the room. A text field's whole box is its tap area. Never
+  hide a control with `opacity: 0`: Android skips a view with alpha 0, and TalkBack
+  can't reach it.
+- No meaning by colour or icon alone: a state also has text or a label, and status
+  is a labelled pill.
+- Text scales: chrome to `maxFontSizeMultiplier` 1.3, state screens to 1.5, reader
+  body to `BODY_MAX_FONT_SCALE` (1.5). Never `allowFontScaling={false}`. Test the
+  largest setting.
+- Reduce Motion turns an animation off or shortens it (`useReduceMotionEnabled()`,
+  or Reanimated's `useReducedMotion()`), and the screen works without it.
+- A message that appears on its own, a success or a failure the reader needs to
+  know about, is said with `useAnnounce()` (`hooks/use-announce.ts`), which works
+  on both phones and carries no live region of its own: a polite live region is
+  Android's only (and `role="alert"` is silent on both), so it stays for the state
+  screens. Routine parity saves stay silent.
+- Contrast is 4.5:1 for text and 3:1 for large text and for non-text that identifies
+  a control or its state. Fix a failure with an existing token, never a new colour.
+  `destructive` is 4.35 on `raised`: keep it on `bg` and `surface`.
+- A sheet is modal and dismissible: the scrim ("Dismiss"), Android back, VoiceOver's
+  escape gesture (`onAccessibilityEscape`) and its own "Not now". One taller than
+  the room scrolls (`Sheet`'s `scrollable`).
+- `contrast.test.ts` pins the colour pairs: a token change that breaks AA fails it.
 
 ---
 
@@ -1927,7 +2099,8 @@ under § Clerk Rules.
      subscription, "See plans", the plan badge) are built on prompt 22's
      code and behave as M10 does until RevenueCat is set up.
   5. RevenueCat and Google Play: prompt 22's store setup (step 17) and
-     sandbox tests (step 18).
+     sandbox tests (step 18). **Moved to after step 7 on 2026-10-07**
+     (Decisions — 2026-10-07, "The Google Play setup goes last").
   6. ~~Prompt 23, wait-for-free and rewarded ads.~~ **Version 2** (the
      owner, 2026-10-06: Decisions — 2026-10-06, "Version 1 is
      subscription-only"). It was reviewed and split on 2026-10-03 (Decisions —
@@ -1935,7 +2108,8 @@ under § Clerk Rules.
      that day and taken out again on 2026-10-06. Nothing of it is in version
      1.
   7. Prompts 26 and 27, the states and accessibility passes. Last, because
-     they go over every screen.
+     they go over every screen. Both built: 26 on 2026-10-07, 27 on 2026-10-08
+     (the owner's screen-reader pass is still to run).
   - **Until step 5, billing stays off:** every reader is "not subscribed",
     and M5a's Go Ad-Free leads to M10's "available in the Android app"
     message. Accepted: there are no real readers yet.
@@ -2252,7 +2426,9 @@ under § Clerk Rules.
     files.ts` is the only code that touches the file system, and nothing it
     writes, renames or deletes is outside `downloads/`. **Android only**
     (`downloadsAvailable()`): iOS waits for its scope and an iCloud-backup
-    exclusion; the web shows no download controls.
+    exclusion; the web shows no download controls. (Changed 2026-10-06: iOS
+    runs them too, from `Paths.cache`: Decisions — 2026-10-06, "iOS downloads
+    as built".)
   - **`app.json`:** `android.allowBackup: false` and
     `android.blockedPermissions` for `READ_EXTERNAL_STORAGE` and
     `WRITE_EXTERNAL_STORAGE`. `expo config --type introspect` shows both
@@ -2318,7 +2494,9 @@ under § Clerk Rules.
     is seen offline (NetInfo reports a moment after launch) and then held.
     Past 30 days they show a new `expired` state: "Connect to the internet to
     keep this chapter offline." M5's Listen is off offline for a download
-    without narration.
+    without narration. (Changed 2026-10-07: they open from the copy online
+    too, with the access check beside the open and no longer in front of it:
+    Decisions — 2026-10-07, "Downloaded chapters open from the phone".)
   - **Sign-out** (`clearUserScopedState()`): `stopDownloads()`, then
     `releaseAudio()`, then the index cleared in memory, then `downloads/`
     deleted once the chapter in flight has stopped (at most 2 seconds), then
@@ -2339,8 +2517,9 @@ under § Clerk Rules.
     `components/downloads/downloaded-book.tsx`): books as `surface` cards,
     most recently checked first, each with its cover, size, a `muted`
     "Remove" and its chapters (M5 when the text is downloaded, else M6; "Connect
-    to keep offline" past 30 days offline); the total and the phone's free
-    space; "Remove all downloads" with its one confirmation. The Profile
+    to keep offline" past 30 days offline; since 2026-10-07 a chapter with both
+    text and narration also has its own headphone, which plays it in M6); the
+    total and the phone's free space; "Remove all downloads" with its one confirmation. The Profile
     placeholder's "Downloads" button reaches it in every build until M11.
   - **M3's offline state** (`DiscoverOffline`): the tab's query paused with
     nothing cached, instead of the skeleton forever, with an outlined "See
@@ -2401,12 +2580,16 @@ under § Clerk Rules.
     (`prompts/28 — iOS audit and plan.md`) audits the code and writes the
     iOS series (28a, 28b, …) without writing code; each of those is
     reviewed, then built on an `ios` branch, with Android unchanged.
+    (Changed 2026-10-06: the owner started iOS early, on the `ios` branch.
+    Changed 2026-10-08: prompt 28 no longer waits for the tag or a Play build:
+    Decisions — 2026-10-08, "Prompt 28 (review)".)
   - **Until then nothing Android-only changes:** billing
     (`billingAvailable()`), new-chapter alerts (`pushAvailable()`),
     downloads (`downloadsAvailable()`, which on iOS also needs `downloads/`
     kept out of iCloud backup) and the `expo-audio` patch. Earlier entries
     that say "while iOS scope is open" or "iOS waits for its scope" now mean
-    "until the iOS series".
+    "until the iOS series". (Changed 2026-10-06: billing, alerts and downloads
+    were built for iOS; only the `expo-audio` patch is still Android-only.)
   - **Apple requires two things the app doesn't have yet:** Sign in with
     Apple (it offers Google sign-in; M1's frame already draws the Apple
     button) and account deletion inside the app. Account deletion is also
@@ -2447,7 +2630,9 @@ under § Clerk Rules.
     can be found there: a tap opens the Downloads screen, which says
     "Downloads work in the Talebrim app for Android." It changes when the
     iOS series brings downloads to iOS (Decisions — 2026-09-29, "iOS in
-    scope").
+    scope"). **Changed 2026-10-06:** downloads run on iOS, so only the web
+    preview shows it unavailable, and the screen says "Downloads work in the
+    Talebrim mobile app." (Decisions — 2026-10-06, "iOS downloads as built").
   - **Every screen reader label says the state and where a tap goes:**
     "Download all 12 chapters", "Getting the chapters ready to download",
     "Downloading, 3 of 12 chapters. Opens the chapter list", "All chapters
@@ -3048,7 +3233,7 @@ under § Clerk Rules.
       deleted. Then T2 was deleted in Clerk first, and a fresh token got 200
       with `clerk_user: "already_gone"`, so a retry after a half-way failure
       finishes the job.
-    - An admin, with the owner's yes (`skywavehost.teams@gmail.com`): the
+    - An admin, with the owner's yes (the dashboard's admin account): the
       token was decoded first and carried `role: authenticated` and
       `metadata.role: admin`. The function answered 403 `admin_account`, the
       session was revoked, and nothing changed.
@@ -4067,6 +4252,9 @@ under § Clerk Rules.
     28 (Decisions — 2026-09-29, "iOS in scope").
   - Nouvrix LLC's D-U-N-S number is still worth getting now, for a Google
     Play organization account. Apple's enrolment uses the same number later.
+  - **Said on 2026-10-06:** the owner has an iPhone. The program is owner
+    reminder 3 again (Decisions — 2026-10-06, "iOS starts: the development
+    build").
 - **Subscribers download locked chapters; free readers never do.** Decided
   by the owner on 2026-10-02, when asked while planning prompt 22a.
   - A chapter locked in the dashboard can't be played or downloaded by a
@@ -4478,6 +4666,9 @@ under § Clerk Rules.
   draw; Decisions — 2026-10-03, "The tab bar's sliding circle"). The web
   keeps `_layout.tsx`: native tabs there are a
   row of text tabs. Not seen on any device: there is no iPhone or Mac yet.
+  **Replaced on 2026-10-07:** iOS draws the custom circle bar too, and this
+  layout, the inset hook and the mini player's `placement` are gone
+  (Decisions — 2026-10-07, "The circle bar on iOS").
   - **The layout** is `app/(tabs)/_layout.ios.tsx`, which Expo Router uses on
     iOS in place of `_layout.tsx` (checked with its own route builder: iOS
     picks the `.ios` file, Android and the web the plain one). It is
@@ -4560,7 +4751,8 @@ under § Clerk Rules.
     (`_layout.ios.tsx`; Decisions — 2026-10-02, "Native tabs on iOS"), which
     can't draw this circle. That is an assumption: the owner didn't mention
     iOS. For the same reason it ends the plan for native tabs on Android,
-    whose bar can't draw it either.
+    whose bar can't draw it either. (Changed 2026-10-07: on iOS too, at the
+    owner's request. Decisions — 2026-10-07, "The circle bar on iOS".)
   - **What it looks like:**
     - Each tab fills an equal third of the bar (`nav__item`).
     - The selected tab is its filled glyph in `ink` on a 44dp `ember` circle.
@@ -5067,6 +5259,1958 @@ under § Clerk Rules.
     `See plans` and nothing follows it; no seventh production variable).
   - **Not seen on the phone:** it was not attached. M5a is the committed file
     with two comments changed, so it looks as it did on 2026-10-01.
+- **iOS starts: the development build.** The owner said on 2026-10-06 that they
+  now have an iPhone and want to run the iOS development build, to carry on
+  building the app on iOS. That is the signal Decisions — 2026-10-02, "iOS
+  waits for an iPhone", was waiting for.
+  - **Read as starting the iOS track now** (an assumption, which the owner can
+    flip). Prompt 28's gate is not met: prompts 26 and 27, the Play build and
+    the `android-v1.0` tag are all open. Android carries on in `dev` and
+    `main`; iOS work goes on an `ios` branch, as prompt 28 says, so Android
+    stays as it is. The branch is cut when the first iOS change is made, not
+    before: sessions share one working tree.
+  - **Checked on 2026-10-06, with nothing changed in the repo:**
+    - `ios.bundleIdentifier` is unset: Expo's introspection shows its
+      placeholder, `com.placeholder.appid`. `com.talebrim.app` is prompt 28's
+      default and matches Android. The owner confirms it, because it is
+      permanent once the app is on the App Store.
+    - The rest of the iOS configuration resolves: `UIBackgroundModes` audio
+      (`expo-audio`), the `aps-environment` push entitlement
+      (`expo-notifications`) and `com.apple.developer.applesignin` (added by
+      the `@clerk/expo` plugin). EAS puts these capabilities on the App ID at
+      the first build.
+    - The iOS JavaScript bundle exports with today's code (`expo export
+      --platform ios --no-minify --no-bytecode`: 15 MB, exit 0).
+    - `eas.json`'s `development` profile (`developmentClient`, internal
+      distribution) already serves iOS, and needs no iOS block.
+    - Billing, alerts and downloads stay off on iOS through their own guards
+      (`billingAvailable()`, `pushAvailable()`, `downloadsAvailable()`). The
+      player's iOS path and the native tab bar have never run on a device.
+    - M1's "Continue with Apple" calls `startSSOFlow({ strategy:
+      "oauth_apple" })`, Clerk's browser flow, not native Sign in with Apple.
+      Whether App Review accepts that under guideline 4.8, or the native
+      button is built, is a question for prompt 28.
+    - Clerk's docs name the iOS app registration (Team ID and bundle ID, under
+      Native applications) for native components and native Google and Apple
+      sign-in. Custom flows, which is what the app uses, work without it.
+  - **Only the owner can:** enrol in the Apple Developer Program (owner
+    reminder 3), register the iPhone, and run the build, which asks for their
+    Apple login and two-factor code. A device build needs the paid membership.
+    Expo's docs warn that Apple can take 24 to 72 hours to accept a new device
+    on a new membership.
+  - **Expo Go meanwhile**, with no Apple account. Expo Go for SDK 57 has been
+    on the App Store since 2026-09-03. It needs the same Expo account in the
+    terminal (`npx expo login`) and in the app (the avatar icon); development
+    builds are exempt. `expo-dev-client` is installed, so `npx expo start`
+    aims at the development build: use `npx expo start --go`. The email-code
+    sign-in needs no redirect. Google and Apple return to
+    `exp://<the PC's address>:8081/--/sso-callback`, which Clerk's allowlist
+    must hold: its entry is from an earlier network address. Not run on an
+    iPhone yet.
+  - **Seen in the configuration:** the name under the icon is `talebrim-app`
+    on both platforms (`app.json` `name`: the iOS `CFBundleDisplayName` and
+    Android's label). The owner may want "Talebrim". Not changed.
+  - **Next:** when the Apple account is ready, set the bundle ID and hand the
+    owner the build command. The 28 series is then written from what the first
+    run on the iPhone shows, as well as from reading the code. (`ios` was cut
+    the same day, for the billing work below.) (Changed 2026-10-08: the plan is
+    written now, from the code and from what Expo Go showed, and whatever only a
+    device build can prove is marked "verify on the first development build":
+    Decisions — 2026-10-08, "Prompt 28 (review)".)
+- **iOS billing as built (code first, before the Apple account).** Asked for by
+  the owner on 2026-10-06: build the three things that don't work on the
+  iPhone, "starting with the first one". Read as subscriptions, then
+  new-chapter alerts, then offline downloads (an assumption: the three
+  Android-only features, in the order they were listed; background audio and
+  the lock screen need no new code, only a development build).
+  - **Where:** the `ios` branch, cut from `dev` (`bdde930`) as prompt 28
+    asks, and not committed yet. `dev` and `main` are untouched.
+  - **What changed**, all in `src`:
+    - `lib/revenuecat.ts` is store-aware. Each platform reads its own public
+      key: `EXPO_PUBLIC_REVENUECAT_IOS_KEY` on iOS (`appl_…`, or the Test
+      Store's `test_…` in a development build) and
+      `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` on Android, never the other's.
+      Billing runs inside the Talebrim app on Android or iOS and nowhere else.
+      `billingStore()` names the store a purchase goes through, and
+      `inStoreApp()` replaces `inAndroidApp()`.
+    - `lib/billing.ts` holds the words per store (`storeWords()`: Google Play or
+      the App Store, "Google account" or "Apple Account", where to cancel).
+      `plansFrom()`, `failureMessage()` and `nothingToRestore()` (the old
+      constant `NOTHING_TO_RESTORE`) take the store. `subscriptionsUrl()` gives
+      each store's subscriptions page: the App Store's is
+      `https://apps.apple.com/account/subscriptions`.
+    - M10 (`app/subscription.tsx`) reads "Cancel anytime in your Apple Account
+      settings.", "Manage in the App Store" and "Restore purchase from your
+      Apple Account" on iOS, and keeps every Google Play word on Android. The
+      status card's `billedByPlay` became `billedThrough`. The Google Play
+      package name is a literal now (`PLAY_PACKAGE_NAME`), since on an iPhone
+      `Application.applicationId` is the iOS bundle ID.
+    - **A plan bought through the other store** (Google Play on an iPhone, the
+      App Store on an Android phone) is carried across by RevenueCat, but only
+      that store can change or cancel it, and a second purchase would bill the
+      reader twice. M10 then shows the status card, "Your plan is managed in
+      {store}. Change or cancel it there.", Restore, and Manage in that store,
+      with no plan cards and no Subscribe (`boughtElsewhere()`). The Test Store
+      and a promotional grant have no store page, so they switch on either
+      phone, as today.
+    - Delete account's warning names the store that bills the plan, not the
+      phone's (`storeOfEntitlement()`): "cancel it in your Apple Account
+      settings first".
+    - The line where billing can't run, on M10 and M11, is now "Subscriptions
+      are available in the Talebrim mobile app." (it said "…for Android."). It
+      shows only on the web preview and in Expo Go.
+  - **No product change on iOS.** Google Play's switch names the product it
+    replaces (`productToReplace()`, Play only). On iOS a switch is another
+    purchase: Apple moves the reader between the products of one subscription
+    group (RevenueCat's docs, "Upgrades, Downgrades, & Management"), an upgrade
+    at once and a downgrade at the next renewal. Until a downgrade renews, M10
+    shows the plan in effect.
+  - **The server needed nothing.** `entitlements.store` is free text, and the
+    three functions pass RevenueCat's store through (checked in the dashboard
+    repo): an App Store plan mirrors as `app_store`.
+  - **The Test Store key serves iOS.** RevenueCat has one Test Store key and
+    lists iOS among its supported SDKs, so `.env.local` now holds
+    `EXPO_PUBLIC_REVENUECAT_IOS_KEY` with the same `test_…` value as the Android
+    one (copied without printing it; the file is ignored by git). A development
+    build on the iPhone can then run the whole flow, simulated, as Android's
+    does. When the App Store app exists in RevenueCat, replace it with the
+    `appl_…` key. Neither key may reach EAS's `production` environment while it
+    is a Test Store key (prompt 22 step 17), and that step now needs the iOS
+    one too.
+  - **Checked:** `typecheck` and `lint` are clean and 426 tests pass (409
+    before). Nine are new in `lib/__tests__/revenuecat.test.ts`, for where
+    billing runs on each platform, and the stores have 8 new cases in
+    `billing.test.ts` and `profile.test.ts`. The iOS and Android bundles both
+    export. A control run, with iOS reading the Android key, fails 3 of the
+    new tests. **Android is unchanged:** its Google Play strings are pinned
+    verbatim in tests, each found word for word in the source before the
+    change, and its conditions (Android, not Expo Go, a usable key) are tested
+    as they were.
+  - **Not seen on a device.** There is no iOS development build yet (the Apple
+    account), so the iOS wording, M10's layouts and a Test Store purchase on
+    iOS are typechecked and bundled, not seen. M10's "managed in {store}"
+    layout can't be unit-tested: no component test library is installed, and
+    adding one needs the owner's approval.
+  - **Device checklist**, for the first iPhone development build (the Test
+    Store key; none of it needs App Store Connect):
+    - M10 lists Weekly, Monthly and Yearly with the Test Store's prices, and
+      says "Cancel anytime in your Apple Account settings." and "Renews
+      automatically until you cancel in your Apple Account settings."
+    - A Test Store purchase opens the locked chapter, M11 reads "Unlimited",
+      Restore works, and a switch buys the new plan.
+    - The owner's plan bought on Android (the Test Store) shows on the iPhone
+      and switches there.
+    - Delete account names the Apple Account settings when the plan renews.
+    - On Android: every word on M10, M11 and delete account is as before
+      (Google Play), and a Test Store purchase, a switch and a restore work.
+    - After launch, with real plans: a Google Play plan on the iPhone shows
+      "managed in Google Play" and no Subscribe, and the other way round.
+  - **Copy, flagged for the owner** (no frame draws any of it): the App Store
+    lines above; "Billed through the App Store"; "Your purchase is waiting for
+    approval. Your chapters open as soon as it's approved." (Ask to Buy); "This
+    Apple Account already has a subscription. Tap Restore purchase to use it
+    here."; "The App Store can't take payments on this device right now."; "We
+    couldn't reach the App Store. Check your connection and try again."; "No
+    active subscription was found for this Apple Account."; "Your plan is
+    managed in Google Play. Change or cancel it there."; and "Subscriptions are
+    available in the Talebrim mobile app."
+  - **For App Review** (guideline 3.1.2, RevenueCat's notes on rejections):
+    the billed price must be the most prominent amount, with per-week figures
+    subordinate; Terms and Privacy must be reachable in the app (M10 has both
+    as links); Restore must work (it does). Check M10's cards against that at
+    the submission step.
+  - **Still to build:** offline downloads (the iCloud-backup exclusion first).
+    New-chapter alerts and offline downloads followed the same day ("iOS alerts
+    as built", "iOS downloads as built"). Real purchases wait for owner
+    reminder 4.
+- **iOS alerts as built (new-chapter alerts through APNs).** Asked for by the
+  owner on 2026-10-06 ("go ahead and implement the alerts code now"): the
+  second of the three things that don't work on the iPhone. Code first, before
+  the Apple account, on the `ios` branch beside billing, not committed.
+  - **What changed**, all in `src`:
+    - `lib/push.ts` runs on iOS as well as Android. `pushAvailable()` was true
+      in an Android or iOS build with a `window` that isn't Expo Go, so the
+      web, the server render and Expo Go kept the no-op (Expo Go on the iPhone
+      was let in the same day: "Alerts in Expo Go on the iPhone"). The Android channel
+      (`ensureChannel()`) is made on Android only: iOS has none. The permission
+      request names what iOS is asked for (`PERMISSION_REQUEST`: the alert and
+      its sound, never a badge), and Android reads none of it.
+      `alertsSystem()` names the system, for words.
+    - **The token path is Android's, unchanged:** the device token (APNs on
+      iOS) is fetched and handed to `getExpoPushTokenAsync()`, and the Expo
+      token goes to `set_push_token()`. Read in the SDK's source (57.0.21): on
+      iOS the Expo token is built for the right Apple environment, development
+      or production, from the build's own profile; the native fetch resolves the
+      device token and then reports the same token as an event, as Android's
+      does, so the 2026-10-01 loop fix covers it (its tests now run on both
+      systems). Registering with APNs needs no notification permission; the
+      permission only lets an alert show (Apple's API: to confirm on the
+      device).
+    - `lib/alerts.ts` words the system's settings in its own words:
+      `alertsStatusWords(status, system)` ("Off in Android settings", "Off in
+      Settings"), `alertsBlockedLine(system)` and `ALERTS_UNAVAILABLE_LINE`.
+      The alerts sheet, Updates' row and M11's row read them. Where push can't
+      run, the web preview and Expo Go, the sheet's line is "New chapter alerts
+      work in the Talebrim mobile app." and the row "In the Talebrim mobile
+      app". Both said "…for Android": a change on Android's web preview and
+      Expo Go too.
+    - `useAlertsSheet()` keeps the sheet as the ask, spinner and all, while
+      the system's prompt is up. The prompt takes the app out of the
+      foreground and back, which reads the permission again, so a refusal
+      (iOS asks once) would have shown the "blocked" message for a moment as
+      the sheet closed.
+  - **iOS asks once.** After "Don't Allow" the system never shows its prompt
+    again, so the refusal reads "blocked": the sheet and both rows say alerts
+    are off in Settings, with `Open settings` (`Linking.openSettings()` opens
+    the app's page there). The app's own "Not now" never uses the prompt: it
+    comes only after "Notify me".
+  - **The server needs nothing for an iPhone to receive an alert.** Expo's
+    push service routes by token. The sender's `priority: "high"` is valid on
+    both systems, and `channelId` is documented as Android-only; Expo's docs
+    don't say what a mismatched field does, so the first real alert to an
+    iPhone proves it is ignored (a refusal would show in the function's log
+    and in `ticket_errors`). The lock screen's content is the reader's own
+    "Show Previews" setting: iOS can't hide it per notification as Android's
+    channel does, so the same text is sent. An assumption: the owner chose
+    nothing, and generic text would be a change to the server's message.
+  - **Two server items waited for the owner's yes**, and neither blocked the
+    app. **Both were approved and done on 2026-10-06 that night** ("The alert's
+    platform label and sound", below):
+    - `push_tokens.platform` (§ Data Contract) would have labelled an iPhone's
+      token `android`. A small additive migration, the check allowing `ios` and
+      `set_push_token()` taking the platform, labels it truly, and the app now
+      passes the platform.
+    - The message carried no `sound`, so an iPhone showed a silent banner,
+      where Android's channel plays the phone's notification sound.
+      `sound: "default"` is iOS-only in Expo's docs and Android ignores it.
+      `notify-new-chapters` now sends it.
+  - **Checked:** `typecheck` and `lint` are clean and 450 tests pass (426
+    before). 25 are new and one moved: `push.test.ts` runs the token tests on both systems
+    and covers where push runs (an Android or iOS build; not Expo Go, not the
+    web), the channel and the permission request per system, a refusal, never
+    prompting twice, and the release at sign-in and sign-out; `alerts.test.ts`
+    holds the words, which moved from `profile.test.ts`. Control runs broke
+    each iOS behaviour in turn and failed 9, 1 and 2 of the push tests (the
+    iOS gate removed, the channel made on iOS, the permission asked with the
+    SDK's defaults), the file restored each time. Both bundles export and
+    carry the new words and the SDK; the old alerts line is gone from both,
+    and "…for Android" remains only in the two downloads lines, which wait
+    their turn.
+  - **Not seen in the Talebrim app itself.** That needs the Apple account, a
+    development build and the iPhone (owner reminder 3). Seen in Expo Go the
+    same day (next entry but one). A simulator can receive push too (Expo's
+    docs: Xcode 14 or later, on macOS 13 or later), but that needs a Mac.
+  - **No `mode` setting is needed** for the push entitlement: Expo's docs say
+    the plugin always writes `aps-environment` as development and Xcode turns
+    it into production in a release archive. The Expo token is made for the
+    matching Apple environment at run time.
+  - **Device checklist**, for the first iPhone development build:
+    - Profile's alerts row reads "Off". The first My List add opens the sheet.
+      "Notify me" shows the system prompt once, "Allow" closes the sheet, and
+      the row reads "On".
+    - A chapter added in the dashboard arrives within about a minute with the
+      app closed, and a tap opens the story (M4). With the app open it is a
+      banner, except over M5 and M6.
+    - "Don't Allow" closes the sheet with no flash of the blocked message, and
+      the row reads "Off in Settings". "Open settings" opens the app's page
+      there. Turning notifications on and coming back reads "Off", and "Notify
+      me" then registers with no prompt.
+    - "Turn off" stops the alerts, and sign-out releases the phone's token. A
+      sign-in on a phone that was never asked releases one too: the log should
+      show no `[alerts] sync failed`.
+    - The lock screen shows the title as "Show Previews" allows. The first
+      alert proves `channelId` is ignored on iOS.
+  - **Copy, flagged for the owner:** "Off in Settings", "Notifications for
+    Talebrim are turned off in Settings.", "In the Talebrim mobile app" and
+    "New chapter alerts work in the Talebrim mobile app.".
+- **The bell announces new stories.** Asked for by the owner on 2026-10-06,
+  after publishing a story and finding, on the iPhone, a dark bell ("just as
+  the Android does") and the story missing from "New Audio Releases".
+  - **What was wrong: nothing on the iPhone.** Read off the owner's iPhone
+    itself (Expo Go, over Metro; "Learned on 2026-10-06", in § Running the
+    development build) against the live database. The iPhone was signed in as
+    the owner's main account.
+    - **Live sync works on iOS.** Realtime was joined. The story's genre tab
+      had fetched it 9 seconds after the dashboard's "story updated" (13:52:55
+      UTC), and a change message sent from SQL (`realtime.send`, the shape the
+      dashboard's trigger sends) made every active query refetch within
+      seconds (12, the CLI's own start-up included).
+    - **Where the story showed:** the hero's first slide (Discover and New),
+      Picked for You, and its Fantasy tab. All five tabs sit inside the
+      phone's 414dp width.
+    - **Not in "New Audio Releases", by design.** That list is the stories
+      with at least one narrated chapter (prompt 11 step 6,
+      `newAudioReleasesOptions()`), and this story had 15 chapters and no
+      narration. It joins the list the moment a chapter has narration. Not
+      changed.
+    - **The bell was dark by rule.** It followed only chapters added to the
+      stories on My List after the reader followed them. The owner's list held
+      Whispers In the Mist, whose last chapter was 2026-09-30 21:24 UTC, the
+      account's "seen" mark to the millisecond, and no account's list held the
+      new story (checked in the database). Any phone signed in as that
+      account, the Android included, would have shown no dot either: same rule,
+      same data. The dot itself works on the iPhone: with one new chapter added
+      to the cache in memory, the bell read "Updates, 1 new chapter" and drew
+      the teal dot, styled as built.
+  - **Built, for both phones: a new story lights the bell.**
+    - **The rule** (`buildNewStories()`, `lib/updates.ts`, tested): a story
+      from `books_catalog` (never a draft), created within the inbox's 30 days
+      and since this account joined (Clerk's `createdAt`: a story already
+      there when the reader arrived is not news), and not on My List (its
+      chapters are the updates). New when created after the reader last looked,
+      by the same server-clock "seen" mark as chapters; never looked makes every
+      one new. The dot lights for either kind, and the bell's spoken label says
+      which: "Updates, 1 new story", "Updates, 2 new chapters", "Updates, 1 new
+      story and 2 new chapters" (`updatesBellLabel()`).
+    - **The data:** Discover's own newest-stories list
+      (`catalogByTabOptions("discover")`, the same key), so there is no
+      request of its own once Discover has loaded. Catalog sync invalidates it
+      on every change, so the dot comes within about a second of publishing
+      while the app is open.
+    - **The Updates screen:** a "New story" row beside the chapter rows,
+      newest first: cover, "New story" in `muted`, the title, "35 min ago · 15
+      chapters" and the teal "New" pill. A tap opens the story's page (M4).
+      "Seen" moves to the newest row of either kind when the reader looks. With
+      an empty My List the new stories still list. `updates_opened` gains
+      `new_stories`.
+    - **Alerts are unchanged:** push alerts still cover only the stories on My
+      List. The new-story dot is in the app only, and the server is untouched.
+  - **A limit, which the owner then lifted** (the same night, "A story is new
+    from when it went live", below): the dashboard kept no publish time
+    (`books` held `created_at` and `updated_at` only), so "created" stood in
+    for it. A story created as a draft long before it went live was dated by its
+    creation and could already read as seen, if the reader opened Updates in
+    between. The owner approved a `published_at` column, a change to `books`, a
+    dashboard-owned table, and it is built.
+  - **Seen on the owner's iPhone on 2026-10-06** (Expo Go, over Metro):
+    - After the change loaded, the account's "seen" mark moved to the new
+      story's creation time (13:48:44.634 UTC) exactly, as it does only when
+      the Updates screen lists that story: Updates had been opened by then,
+      most likely from the lit bell (an inference: nobody saw it).
+    - With "seen" rolled back in memory only (nothing saved), the bell read
+      "Updates, 1 new story" and drew the dot. The rollback was then undone:
+      the phone's copy and the account's were as before.
+    - The Updates screen listed "New story", "THEY INVADED THE WRONG PLANET,
+      EARTH WAS WAITING.", "35 min ago · 15 chapters", above Whispers'
+      chapters, and the phone went back to Discover.
+  - **Tests:** 462 pass (450 before). `updates.test.ts` gains 12, among them
+    the owner's case of that day: a new story, Whispers on My List and nothing
+    new in it (the bell counted 0 before, and 1 now). Control runs broke each
+    rule in turn (followed stories left out, the 30-day window, the floor at
+    joining, always new, the order) and each failed its test. The first control
+    of the window passed, because the floor hid it, so the test was split into
+    one for each. `typecheck` and `lint` are clean, and both bundles export.
+  - **Not changed, and why:** "New Audio Releases" (narrated stories only,
+    above). Catalog refresh: on a change only the lists on screen refetch, the
+    rest when their tab is next opened (the instance is small), so a tab opened
+    later shows its old list for about a second while it refreshes.
+  - **Copy, flagged for the owner:** "New story"; "Nothing new yet" over "New
+    stories, and new chapters of the stories on your My List, show up here.";
+    "Nothing to follow yet" over "New stories show up here. Tap + My List on a
+    story's page, and its new chapters do too."; and the bell's spoken labels
+    above.
+- **Alerts in Expo Go on the iPhone.** Asked for by the owner on 2026-10-06,
+  from a screenshot: the bell, then the alerts row, showed "New chapter alerts
+  work in the Talebrim mobile app.", which they read as "Android only".
+  - **What it meant:** not Android only, but not Expo Go. `lib/push.ts` kept
+    Expo Go out on both systems (`pushAvailable()` false), so the sheet could
+    say nothing else. Nothing in iOS or Expo stops it on the iPhone: in Expo Go
+    the SDK throws for a token on Android only, and on iOS only warns in
+    development (`warnOfExpoGoPushUsage()`, read in `node_modules`).
+  - **Changed** (`lib/push.ts`): `pushAvailable()` is true on iOS in any build,
+    Expo Go included. It stays false in Expo Go on Android (remote push went in
+    SDK 53), on the web and in the server render. In Expo Go the SDK's two
+    development warnings (not fully supported; Android push removed) are kept
+    out of LogBox, before either fires. Nothing else changed: the same token
+    path, the same server call, the same words.
+  - **What an Expo Go alert is:** its token belongs to Expo Go (appId
+    `host.exp.Exponent`), so it goes over Expo's own Apple key, not the one EAS
+    makes for Talebrim at the first iOS build, and it arrives under Expo Go's
+    name. That is how an iPhone without the Apple Developer Program tests
+    alerts. A reader's phone never runs Expo Go, so nothing changes for them.
+  - **Proven on the owner's iPhone** (Expo Go, SDK 57, over Metro; "Learned on
+    2026-10-06", in § Running the development build):
+    - In the app, the permission read "not asked yet", and the Apple device token
+      and the Expo push token both came back.
+    - The owner tapped "Notify me" and "Allow": alerts on, and `push_tokens` held
+      the phone's token for the owner's account, labelled `android` (the known
+      default of that column).
+    - Real alerts through the live job, not a stand-in. One `chapter_alerts` row
+      (Whispers, chapter 11) was marked unsent, and the job, every minute, sent
+      "New chapter of (PART 1) Whispers In the Mist" / "Chapter 11: Salam" six
+      times (16:42, 16:45, 16:48, 17:01, 17:06 and 17:22 UTC), each one message
+      with no ticket error. The first one's receipt, which Expo gives without the access
+      token, read `ok`: Apple took it, and the job's later receipt check found
+      no error. The row was left sent. Only the owner's phone held a token, so
+      no one else got any.
+    - On the phone: the owner saw the banner in the open app and the alert on the
+      lock screen. A listener attached to the app caught the in-app one with its
+      title, body and `book_id`, `trigger: push`.
+    - The tap, with the app in front: a sixth alert, sent at 17:22:00 UTC with
+      the owner told to wait and tap, arrived at 17:23:01 in the open app, was
+      tapped at 17:23:06 (the default action), and the app went from the
+      Subscription screen, where the owner had wandered, to Whispers' story
+      page (M4) within five seconds. The listener on the app recorded the
+      alert and the tap. The owner's first tap, with Expo Go disconnected from
+      Metro, had done nothing then; once it reconnected, the app opened
+      Whispers' page by itself from that tap, twice, after two reloads (the
+      cold-start path, `getLastNotificationResponse()`).
+  - **A known cost:** an Expo Go token stays on the account until alerts are
+    turned off or the account signs out in Expo Go (either releases it), or
+    Expo reports the app gone. Before the development build is used on this
+    iPhone, turn alerts off in Expo Go, or the phone gets each alert twice.
+  - **Expo Go's own limit:** its connection to the PC drops when the phone locks
+    or the app goes to the background, and a tap on an alert then finds an app
+    that isn't running; it opens the story once the app reconnects. A built app
+    has no Metro connection to lose.
+  - **Tests:** 469 pass (462 before). `push.test.ts` has 30 (23 before): Expo Go
+    on Android is off, on the iPhone it runs with Expo Go's own token, and the SDK's
+    warnings are kept out of LogBox only in Expo Go. Six are new for taps: the
+    book opens once for each alert, any other action and a bad id open nothing,
+    the launch tap opens once and is let go, and nothing is listened to where
+    push can't run. Control runs with the old gate, no LogBox call, no
+    once-per-alert check, any action and a launch tap never cleared each fail
+    their tests. `typecheck` and `lint` are clean.
+  - **A chapter that sent no alert, and why** (the same evening). The owner
+    created Chapter 16 of "THEY INVADED THE WRONG PLANET…" at 17:44:51 UTC and
+    was not alerted. Two separate reasons, both read off the server and the
+    phone:
+    - **The story wasn't on their My List.** The job found the chapter at 17:45:00
+      and reported `books_without_readers: 1`: alerts go only to the stories on
+      a reader's My List (the sheet says so), and nobody followed that story.
+    - **Alerts were off on the phone.** `push_tokens` was empty and the app's
+      setting read `enabled: false, answered: true` (what `setEnabled(false)`
+      leaves, with the OS permission still granted). The job removed no token
+      (`tokens_removed: 0` in every run), and Clerk showed no new sign-in, so
+      nothing signed the account out. The likeliest cause is the sheet's "Turn
+      off" button, which sits where "Notify me" does; that is unproven. A
+      restart doesn't do it: the app was reloaded with alerts on, the setting
+      came back on and the token stayed. (A read taken in the first seconds
+      after a reload shows the defaults, before the store has loaded; the sync
+      waits for it.)
+    - **Put right at 18:01 and 18:12 UTC:** the owner tapped "Notify me" (token
+      back at 18:01:49) and "+ My List" (18:12:44). Chapter 16's alert row was
+      marked unsent and the job sent it at 18:13:00. Then the owner's own Chapter 17
+      ("mmas", created 18:13:00) took the normal path with nothing re-sent: found
+      18:14:03, sent 18:14:05, one message, no error. The owner saw both alerts
+      on the iPhone.
+    - **Worth knowing:** the app never follows a story for the reader, so a story
+      they're testing needs "+ My List" before its chapters alert, and the Updates
+      row and the sheet read "Off" when alerts are off.
+  - **Waiting for the owner's yes, then approved and done that night** (from "iOS
+    alerts as built"): the `push_tokens.platform` migration, and `sound:
+    "default"` in the message, since an iPhone's banner is silent without it
+    (Expo's rule: the field omitted plays no sound). The test alerts above
+    carried none; the owner wasn't asked whether they heard anything. See "The
+    alert's platform label and sound", next.
+- **The alert's platform label and sound.** Both approved by the owner on
+  2026-10-06 ("Yes to: …"): the two server items that "iOS alerts as built"
+  left waiting. Both are in the dashboard repo, which holds the details.
+  - **The platform label** (dashboard migration `20261006190000`).
+    `push_tokens.platform` accepts `ios` beside `android`, and
+    `set_push_token(token, enabled, platform)` records it and corrects a
+    token's label when the phone registers again. The platform defaults to
+    `android`, so every Android build already in the field, which sends two
+    arguments, works unchanged. (The function was dropped and created again
+    rather than replaced: PostgREST can't choose between two functions that
+    both fit a call made with two named arguments.) `lib/push.ts` now sends
+    `p_platform: alertsSystem()` with every call, a release included. Nothing
+    reads the label yet.
+  - **The sound** (the `notify-new-chapters` function, redeployed). Every
+    message carries `sound: "default"`: iOS-only in Expo's API, ignored on
+    Android, whose channel sets its own. The app already asks iOS for the
+    sound permission.
+  - **Proven:** `new_chapter_alerts_rls.sql` gained 14 checks (67), all live:
+    a phone registered as an iPhone, taken by another account on Android and
+    registered again as an iPhone, a two-argument call as an older build sends
+    it, an unknown or null platform refused (22023), the table's own check
+    refusing one (23514), `anon` refused. Run first inside a transaction made
+    to fail on purpose, then live. Three broken copies (the check not widened,
+    no platform validation, the label not following a re-registration) each
+    failed it. In the app, the seven `set_push_token` expectations in
+    `push.test.ts` name the platform, and a copy that doesn't send it fails 11
+    tests.
+  - **The owner's iPhone token** was registered before this and reads
+    `android` until the app registers it again (the next start with alerts on).
+  - **Not yet seen on the phone:** it was off Metro for the rest of the evening
+    (Expo Go closed or the phone locked), so the label turning `ios` and the
+    sound are unconfirmed there. At 19:06 UTC a real alert (Chapter 17 of
+    "THEY INVADED THE WRONG PLANET…"), sent by the live job with the
+    redeployed function, got an `ok` receipt from Expo: Apple took it. For the
+    owner to confirm: whether it made a sound, and, once Expo Go is open, that
+    `push_tokens.platform` for the phone reads `ios`.
+- **A story is new from when it went live.** Asked for by the owner on
+  2026-10-06 ("Yes to: … a published_at column for new-story dating"): the
+  answer to the limit recorded under "The bell announces new stories".
+  - **The problem.** `books` held `created_at` and `updated_at` only. A story
+    is created as a draft, filled, and published later, so `created_at` is
+    when it was started, and `updated_at` moves with every edit. A story
+    drafted before a reader's last look at Updates could read as already seen
+    the day it went live, and the "newest" lists put it where it was started,
+    not where it went live.
+  - **The server** (dashboard migration `20261006190100`, a sanctioned change
+    to `books`, a dashboard-owned table, with the owner's yes):
+    - one nullable column, `books.published_at`;
+    - a `BEFORE` trigger that stamps `now()` when a row is inserted as
+      published, or updated from anything else to published, and has no value
+      yet. So a save of an already published story (the editor sends the
+      status every time) stamps nothing, publishing again after a takedown
+      keeps the first time, and an explicit value is kept;
+    - `books_catalog` ends with `published_at`,
+      `coalesce(books.published_at, created_at)`, so it is never null.
+
+    **No existing row was written, on purpose:** a backfill would be an
+    `UPDATE` of every published book, which would bump `updated_at` (and
+    reorder "New Audio Releases", which sorts by it) and broadcast a catalog
+    change. Every story already live reads its creation time, as the app did,
+    so nothing moved: the three live stories and the new one keep their place
+    and their "seen" state.
+  - **The app:** `CAROUSEL_COLUMNS` fetches `published_at`; Discover, New, the
+    genre tabs and Picked for You list newest first by it (`nullsFirst:
+    false`, a safeguard: the view never returns a null); `buildNewStories()`
+    dates a story by `published_at ?? created_at` (the fallback also covers a
+    row cached by an older build, which never fetched the column);
+    `StoryUpdate` carries `publishedAt` and `publishedAtMs`; the Updates row's
+    "35 min ago" reads from them; `inboxTime()` orders chapters and stories
+    together by when each happened, and "seen" moves to the newest of either.
+  - **Proven:** `supabase/verify/books_published_at.sql` (dashboard repo), 31
+    checks, all live and rolled back: a draft has none; inserting as
+    published, or publishing a draft, stamps it; an explicit past value is
+    kept; taking a story down and publishing it again keeps the first time; a
+    save with the status unchanged stamps nothing; the view reads `created_at`
+    for a story with none and never returns a null; a reader can't change or
+    insert one or call the trigger function; `anon` reads nothing; the view
+    kept its options, its grants and its place as the last column. First run
+    inside a transaction made to fail on purpose, then live, with the five
+    older scripts unchanged (47, 27, 31, 29 and 67). Six broken copies of the
+    migration (no trigger, a stamp on every save, no memory of the first time,
+    no fallback in the view, the view's options lost, the trigger function
+    left callable) each failed it. Regenerated types gained four
+    `published_at` lines and one optional argument, in both repos, and lost
+    nothing. In the app: 475 tests pass (469 before), 6 of them new.
+    `updates.test.ts` covers a story drafted two months ago and published
+    yesterday, the exact case dating by creation missed (it read as seen; now
+    it is new), the fallback, the order, and the inbox; `discover-tabs.test.ts`
+    covers the query's columns and order. Five copies of the app code (dated
+    by creation again, no fallback, ordered by `created_at`, the column not
+    fetched, the platform not sent) each failed their tests. The dashboard's
+    `typecheck`, `lint` (0 errors, its 4 warnings) and `build` pass; the
+    app's `typecheck` and `lint` are clean.
+  - **A limit:** a story that went live before the column existed has none. If
+    it is taken down and published again it is stamped then, and announces
+    once. The dashboard has no field to set it: nothing writes it but the
+    trigger.
+  - **Not changed:** "New Audio Releases" (narrated stories, ordered by
+    `updated_at`).
+- **Test Store purchases in Expo Go.** Found on 2026-10-06 while the owner
+  tested on the iPhone, where Subscriptions was the one of the three things
+  listed as off that billing's code could still reach.
+  - **What the SDK does there.** In Expo Go `react-native-purchases` runs in a
+    "browser mode" (`shouldUseBrowserMode()`): no StoreKit and no Play Billing.
+    It takes only a Test Store key (`test_…`; any other makes it throw, "Invalid
+    API key. The native store is not available when running inside Expo Go")
+    and sells the Test Store's simulated purchases through an alert with
+    Cancel, "Test failed purchase" and "Test valid purchase". Offerings,
+    customer info, logIn, logOut and restore are real calls to RevenueCat.
+  - **The change.** `lib/revenuecat.ts` now runs billing in Expo Go when the
+    key is a Test Store one and the bundle is a development one, on either
+    platform (`isTestStoreKey()`, `lib/billing.ts`). The store words are the
+    phone's own: the iPhone's say "the App Store". Not changed: a store build,
+    the web, and Expo Go with any other key stay off (M10 says "Subscriptions
+    are available in the Talebrim mobile app.").
+  - **Same project, same server.** A purchase there is a Test Store purchase
+    under the Clerk user id, as the development build's: RevenueCat's webhook
+    and the app's own `sync-entitlement` call write the `entitlements` mirror, so
+    locked text, narration and downloads open for the subscriber.
+  - **Proven live** with a scratch Jest test (not kept: it needs the Test Store
+    key and the network), through the app's own `lib/revenuecat.ts` with the SDK
+    in Expo Go mode, as a throwaway App User ID. The `default` offering came
+    back with its three packages and the store's own prices. The alert had its
+    three buttons. A weekly purchase made the entitlement active (`TEST_STORE`,
+    with its expiry, set to renew), restore and a fresh read agreed, a switch to
+    monthly moved the plan, and "Cancel" came back as `userCancelled`. The
+    customer was deleted afterwards through the v2 API. Two notes for rerunning
+    it: Expo's Jest setup swaps in a mocked `fetch` (a live call needs
+    `node-fetch`), and the SDK's hybrid-mappings package is ESM-only (map it to
+    its `index.umd.js`).
+  - **What browser mode can't do:** it fires no customer-info events, so
+    `addCustomerInfoUpdateListener` never calls back (a purchase's result and the
+    entitlement query's refetch carry the plan instead); it keeps no copy on the
+    phone, so a cold start offline can't read the plan; a Test Store plan has no
+    management page.
+  - **Tests:** the Expo Go rows of `revenuecat.test.ts` went from "off, whatever
+    the keys" to: on with a Test Store key on either platform, worded as that
+    phone's store; off for a store's own key; off with no key, or with only the
+    other platform's; off in a non-development bundle.
+  - **Not seen on the iPhone yet.** To check in Expo Go (Metro started with
+    `--go`, the owner signed in): M10 lists the three plans with the Test Store's
+    prices and the App Store's words; buying one with "Test valid purchase" makes
+    M11 read "Unlimited" and opens a locked chapter; Restore; a switch; "Test
+    failed purchase" and "Cancel" show their messages.
+- **iOS downloads as built.** The third of the three things the owner listed as
+  off on the iPhone (Decisions — 2026-10-06, "iOS billing as built"), built the
+  same day on the `ios` branch. Not committed; not seen on the iPhone yet.
+  - **On.** `downloadsAvailable()` is true on Android and iOS, and not on the
+    web. The rest of the feature (the queue, the index, the access check, the
+    screens) already ran on both: `lib/downloads/files.ts` was the only gate.
+  - **Where the files live.** Android is unchanged: `downloads/` under
+    `Paths.document`. iOS puts it under `Paths.cache` (`Library/Caches`). iCloud
+    and iTunes back up `Documents`, and Apple's storage guidelines (App Review
+    2.23) want content that can be downloaded again kept out of backups, either
+    in Caches or flagged "do not back up". `expo-file-system` 57.0.7 has no way
+    to set that flag (its iOS sources were searched: nothing sets it), so Caches
+    it is. The trade-off, for the owner to weigh: iOS may empty Caches when the
+    phone runs low on space, with the app closed. The index then names files
+    that are gone, and reconciling on start drops those entries (the Downloaded
+    disc goes, and the reader downloads the chapter again). If readers report it,
+    a small native module in a development build can set the flag on a folder in
+    Application Support, and iOS moves there. Only `downloads/` is ever created
+    or deleted: `expo-image`'s covers are in the same cache and are never
+    touched.
+  - **Pausing works differently on iOS** (read in the module's Swift sources).
+    Android leaves the bytes in the partial file and resumes with a Range request
+    from its length. iOS asks URLSession for resume data and keeps the bytes in a
+    system temp file, so no partial file exists, and the Android byte-offset
+    resume would hand iOS data it can't decode. `lib/downloads/files.ts` keeps
+    the pause's resume data in memory, per chapter (`pausedOnIos`), and resumes
+    with `DownloadTask.fromSavable()`. With no resume data (a server with no
+    validator), or when the resumed request fails, the chapter starts from the
+    first byte: the queue already retries once with a fresh signed URL, and it
+    did not change. The resume data is lost with the app, like the queue.
+  - **Foreground session.** iOS defaults to a system-managed background session
+    for `createDownloadTask()`. The queue is foreground-only by decision, so every
+    task asks for the foreground one (`sessionType: "foreground"`, which Android
+    ignores).
+  - **A full disk** on iOS isn't worded `ENOSPC`: the native error reads "…
+    couldn't be saved because there isn't enough space". `isDiskFull()` now
+    recognises it, so the chapter fails as a full disk, and stops the queue,
+    rather than as a network error.
+  - **Copy:** "Downloads work in the Talebrim mobile app." (the Downloads
+    screen's empty state and M4's button label), shown only on the web preview
+    now.
+  - **Tests:** 489 pass in 32 suites (475 before: 3 more for billing in Expo Go,
+    11 for downloads). The downloads tests' fake `expo-file-system` now models
+    both platforms: on Android a pause leaves the bytes in the destination; on
+    iOS it hands back resume data for bytes held elsewhere, or none; a resume
+    with data it doesn't know fails; and a move onto a full disk reads as iOS
+    words it. New: the platform gate; files in the cache folder and none in
+    documents; the foreground session; a pause offline and a resume from byte 500
+    with no partial file; no resume data, so start again; a failed resume, so
+    start over once; a cancel and a sign-out, so a fresh start; the full-disk
+    wording; the system emptying the cache, so the entries go and the cache's
+    other files stay; Remove all and sign-out touching only `downloads/`.
+    Control runs: with the resume data not kept, iOS using documents, or no
+    foreground session, tests fail; without the disk-full wording, that test
+    fails. Forgetting the kept resume data on a cancel and on sign-out is
+    hygiene no test can see: the queue only resumes a chapter from its own job's
+    kept state, so a stale entry is never used.
+  - **Bundles:** both export (`expo export`, Android then iOS, one at a time),
+    and the iOS one holds the new code.
+  - **To check on the iPhone in Expo Go** (owner; Metro started with `--go`):
+    - M4's download button, then M9's "Download all" with its size confirmation:
+      a chapter downloads, the Downloaded disc appears, and Profile → Downloads
+      lists it with its size and the phone's free space;
+    - leave the app mid-download and come back: it carries on from the same
+      percentage (or starts again, if the server gave no resume data);
+    - airplane mode: the chapter reads and plays from its file (the lock
+      screen's controls need the development build);
+    - Remove, and sign out: the files go.
+  - **Not done, on purpose:** background transfers. Nothing downloads while
+    Talebrim is in the background, as on Android.
+
+## Decisions — 2026-10-07
+
+- **Downloaded chapters open from the phone.** Reported by the owner on
+  2026-10-07 on the iPhone (Expo Go): a chapter was downloaded, but opening it
+  from Profile → Downloads & offline storage showed no text, and its audio could
+  only be reached through the reader's Listen.
+  - **What it was.** Reproduced on the iPhone itself over Metro the same day,
+    before anything was changed:
+    - With a good connection, and with the app set offline (TanStack's
+      `onlineManager`, which NetInfo feeds), the downloaded chapter read and
+      played. Its text file read back whole (1,606 characters, under
+      `Library/Caches/ExponentExperienceData/…/downloads/`), its narration (a
+      6 MB WAV) played from the file, and navigating needs no network (every
+      route module is in the bundle).
+    - The failure is a connection that says it is up and answers nothing:
+      Wi-Fi with no internet, a weak or captive network, mobile data off while
+      Wi-Fi to the PC stays on. NetInfo's `isConnected` is true, so the app
+      counts it as online, and M5 and M6 held the chapter behind the live
+      checks (its catalog row fetched fresh, the unlocks, the subscription, the
+      reading place). With every Supabase request made to hang on the phone,
+      tapping the downloaded chapter left `ReaderSkeleton` on screen, and it was
+      still there ten seconds in. The reader draws its Listen button only once
+      the chapter is ready, so the audio was out of reach there too, and the
+      Downloads screen offered no other way to it.
+  - **The rule now** (`readsFromDownload()` in `lib/downloads/rules.ts`, tested;
+    `useDownloadOpening()` in `hooks/use-download-opening.ts`, shared by M5 and
+    M6): a download opens from its copy at once, whatever the connection
+    reports.
+    - Offline: always, as before. Past its 30 days it says to connect.
+    - Online: when the download has the part the screen shows (text for M5,
+      narration for M6) and is within its 30 days. A download without that part
+      (narration only, opened in the reader) stays on the live path, which has
+      the part; so does one past its 30 days.
+  - **The access check follows the open instead of gating it.**
+    `useVerifyOnOpen()` still runs on every online open, and a catalog change
+    still checks the chapter at once. A chapter that is locked now has its
+    download deleted; the screen then lets go of the copy and the live path (the
+    row, the unlocks, the subscription) decides, which is Locked, as before.
+    What changed is that for about a second a reader can read a download they
+    legitimately hold before that answer arrives. The files are on the phone,
+    and offline they open for 30 days with no check at all, so the gate
+    protected nothing the offline rule doesn't already allow. The 2026-09-30
+    rule ("A lock set in the dashboard holds") still governs every chapter that
+    isn't opened from a download.
+  - **A file that can't be read** hands the chapter to the live path
+    (`giveUp()`): online it reads from the network once the lock check passes,
+    as it always did; offline it waits.
+  - **The reading place is no longer waited on forever.** The server's copy of
+    the place (another device may have left a newer one) is fetched fresh on
+    each open, and it held the screen until it answered or failed. A download
+    now opens at this phone's own place after at most
+    `DOWNLOAD_PLACE_WAIT_MS` (2 seconds, `useElapsed()`). A newer place that
+    arrives later applies on the next open, as a late one always has. A chapter
+    with a place already in the session doesn't wait at all.
+  - **The Downloads screen has its own way to the audio**
+    (`components/downloads/downloaded-book.tsx`, `app/downloads.tsx`). A chapter
+    with both text and narration has a headphone button beside its row, M9's
+    pattern: the row reads, the headphone opens M6 with `play: "1"` and plays at
+    once, as M7's resume button opens audio. Audio-only rows open the player,
+    text-only rows the reader, and a row past its 30 days offline says to
+    connect and has no second button. The two are siblings, never one inside the
+    other. The headphone is a 44 × 56dp target whose icon sits on the card's
+    inner edge (measured on the iPhone: the row 320dp wide, the button at the
+    card's right, 14dp into its padding).
+  - **Analytics:** `offline_chapter_opened` means what it says again. It fires
+    when the phone had no connection at the open (`useDownloadOpening()`'s
+    `offline`), not whenever a download is opened.
+  - **Proven on the owner's iPhone** (Expo Go, over Metro), with every Supabase
+    request made to hang, then restored:
+    - Downloads → the chapter's row: the skeleton for the 2 seconds' wait, then
+      the whole chapter, "Next chapter" and the toolbar with Listen, 3 seconds
+      after the tap. Before the change it was the skeleton at 10 seconds.
+    - Downloads → the headphone: the player ready and playing 2 seconds after
+      the tap, its time running (0.5, 3.5, 7.5 s of 124.7), with the same
+      requests hanging.
+    - Regressions, on the same phone: with a good connection the row opens the
+      reader within 2 seconds; a chapter that isn't downloaded (chapter 2, free)
+      opens through the live path as before, with chapter 3's "Unlock chapter 3"
+      at its end; with the app set offline, the row opens the reader and the
+      headphone plays.
+  - **Tests:** 494 pass in 32 suites (489 before). Five are new, for
+    `readsFromDownload()` in `rules.test.ts`: online within the window, offline
+    always, online past the window, a download without the part the screen
+    shows (both ways, online and off). The hooks themselves have no unit test
+    (no component test library is installed): the phone runs above are their
+    proof. `typecheck` and `lint` are clean.
+  - **Known, not changed:** autoplay into the next chapter, and M6's next and
+    previous, still check the chapter's row fresh before moving on (a lock set a
+    moment ago must hold: 2026-09-30), so with a connection that answers nothing
+    they wait for that request to give up before the next downloaded chapter
+    plays. The same copy-first rule could cover them, at the cost of letting
+    autoplay move into a chapter locked a moment ago until the access check
+    answers: the owner's call.
+- **The circle bar on iOS.** Asked for by the owner on 2026-10-07, in the
+  words that built the bar on 2026-10-03 ("a custom tab bar with an active
+  circular indicator … a smooth animated transition"), sent again while
+  testing on the iPhone. The bar existed on Android and the web only.
+  - **What the iPhone showed**, read over Metro before the change: iOS
+    18.7.10 (414 × 896dp), rendering `_layout.ios.tsx`'s native tabs. Liquid
+    Glass needs iOS 26, so the owner saw the plain system bar, and the native
+    bar's bottom accessory is iOS 26 only, so the tabs had no mini player.
+  - **Read as one bar on every platform** (an assumption, which the owner can
+    flip). It reverses Decisions — 2026-10-02, "Native tabs on iOS"; the
+    2026-10-03 entry had marked leaving iOS out as an assumption.
+    - Removed: `app/(tabs)/_layout.ios.tsx`; `hooks/use-tab-bar-inset.ts` and
+      its `.ios.ts` (with one value on every platform, the hook only
+      forwarded `useBottomTabBarHeight()`); `MiniPlayer`'s `placement`, so the
+      mini player is its card again, as it was before 2026-10-02.
+    - `components/nav/tab-bar.tsx` is unchanged: iOS runs Android's code. M3,
+      M7 and M11 read `useBottomTabBarHeight()` again, as before 2026-10-02.
+    - To go back: restore those files from `bdde930`.
+  - **A second tap on the selected tab scrolls its screen to the top**, on all
+    three tabs and every platform: `useScrollToTop` (from `expo-router`) on
+    Discover's scroll view, Library's list and Profile's scroll view. The
+    native bar did this for Library and Profile on iOS. The custom bar emits
+    the same `tabPress` event, which the hook listens for. New on Android and
+    the web, and on Discover everywhere. Switching to a tab never scrolls it.
+  - **Proven on the owner's iPhone** (Expo Go, over Metro). A temporary
+    development trace recorded the circle's place on every UI-thread frame;
+    it is removed. Taps went through each tab's own `onPress`, which emits
+    `tabPress` and navigates as a touch does.
+    - The shell is `_layout.tsx` with `TabBar`: three 122 × 56dp tabs, the
+      pill 34dp above the screen's edge (the home indicator's inset), and the
+      mini player above it while a chapter is loaded.
+    - Discover → Profile, twice: 0 to 2 in 15 frames 16.7ms apart (60fps,
+      none dropped), easing in and out. Discover → Library and back: 15 frames
+      each. The first frame comes 69 to 87ms after the press: the
+      navigation's own render.
+    - A tap while the circle moves (Library, then Discover 118ms later): it
+      turned at 0.304 of a tab and eased back to Discover from there, with no
+      jump.
+    - Scroll to top: Profile's content at y 48, then 300dp down at −252, then
+      one tap on Profile's tab: 48. Discover's at 160, down at −140; a switch
+      to Profile and back kept −140, and a second tap brought 160. Library's
+      list fits on screen with the owner's books (661dp), so it can't scroll.
+      An in-memory spy, since removed, saw exactly one `scrollToOffset({
+      offset: 0, animated: true })` on the second tap and none on the switch.
+    - LogBox stayed empty.
+  - **Checked:** typecheck, lint and 494 tests (unchanged). Both bundles
+    exported, iOS then Android (`expo export`). The iOS one holds the custom
+    bar (`nav__label`, `TabPreloader`) and none of the native layout (no
+    `books.vertical`, no `AccessoryMiniPlayer`). Both list only `_layout.tsx`,
+    `index`, `library` and `profile` under `(tabs)`, and neither has
+    `useTabBarInset`.
+  - **Not seen by eye:** nobody watched the iPhone's screen during the checks.
+    For the owner: the bar's look, a real tap, Reduce Motion (Settings →
+    Accessibility → Motion; the circle should jump), and the largest text size
+    (the labels stop growing at 1.3×).
+  - **Accepted with the switch:** Inter Medium labels, not the system font; no
+    Liquid Glass on iOS 26; the mini player is the card above the bar on every
+    iOS version, where iOS 18 had none.
+  - **Found, not changed: the tab screens' end padding is extra.** The bar
+    sits below the screens, not over them: Discover's scroll view ends at y
+    742, exactly where the mini player starts. M3, M7 and M11 still pad
+    their scroll content by `useBottomTabBarHeight()` + 16. With a custom
+    bar, that hook returns React Navigation's estimate for its own default bar
+    (49 plus the bottom inset), not this bar's height. That leaves 99dp of
+    space after the last item on this iPhone, and 65dp or more on Android.
+    16 alone would do. The owner's call, since it changes Android too.
+    (Resolved the same day: the bar now floats over the screens and reports
+    its real height, so the padding is right. Next entry.)
+- **Liquid Glass tab bar.** Asked for by the owner on 2026-10-07: make the
+  tab animation sleek and smooth, with iOS's modern Liquid Glass tab effect.
+  The same day they asked again, for the bar and the orange circle both to be
+  Liquid Glass, and approved `expo-blur` (57.0.3) when asked: the first
+  version drew its glass 90% solid, which on iOS 18 read as the old flat bar.
+  - **The glass:** the bar is a glass capsule and the circle an ember glass
+    bead (`GlassSurface` in `components/nav/tab-bar.tsx`, colours in
+    `tabGlass`, `theme/colors.ts`).
+    - iOS 26 and later draw Apple's own Liquid Glass (`GlassView`, tinted),
+      for the bar and the circle alike. Not seen: no device runs iOS 26 here.
+    - Before iOS 26 (the owner's iPhone, iOS 18.7, where
+      `isLiquidGlassAvailable()` is false): the **bar** is a real blur of
+      what scrolls beneath (`expo-blur`, `systemUltraThinMaterialDark`,
+      intensity 80) under `raised` at 40%. The **circle** is ember at 85%
+      over that blur, with no blur of its own: it moves and stretches, and a
+      second blur stacked on the first is the combination UIKit warns
+      against. Both get a light rim and a sheen along the top and bottom edges.
+    - Android and the web have no blur: `raised` at 90% for the bar, solid
+      ember for the circle, with the same rim and sheen. A blur there would
+      need `BlurTargetView` and a build; not done.
+    - The blur loads only on iOS before 26 (`loadBlurView()`), so Android's
+      development build, which has no `ExpoBlurView`, never asks for it. The
+      Android export bundles the module and never runs it.
+  - **It floats over the content**, as iOS 26's bar does, so the glass has
+    something beneath it.
+    - The mini player and the bar sit absolutely at the bottom (`TabBarArea`,
+      `(tabs)/_layout.tsx`). They report their height through
+      `BottomTabBarHeightCallbackContext`, so `useBottomTabBarHeight()` is
+      their real height, and each tab screen's last item clears them by 16dp.
+    - Discover's scroll view lost `contentInsetAdjustmentBehavior="automatic"`,
+      which would have added the home indicator's inset a second time.
+  - **The motion:**
+    - The circle moves on a spring (520ms, damping ratio 0.72) instead of a
+      250ms curve.
+    - It stretches along the bar as it travels (to 1.3 × 0.88), then wobbles
+      back to round as it lands (a spring damped at 0.45).
+    - A touched tab sinks to 0.88 and springs back on release.
+    - With Reduce Motion the circle still moves at once, with no stretch.
+  - **Deviation, at the owner's request:** a translucent surface and a sheen
+    gradient, against § Colors' flat-surface rule. They apply to this bar only.
+  - **Checked:** typecheck, lint and the tests (511 pass; other sessions have
+    added tests since the 494). On the owner's iPhone, over Metro:
+    - The bar area sits at y 742–896, and Discover's scroll view runs to the
+      bottom edge behind it.
+    - Discover's end padding is 154, the measured height. It was 83, React
+      Navigation's estimate.
+    - The bar's glass holds a native `ExpoBlurView` and the circle's holds
+      none; LogBox stays empty.
+    - **The motion, traced frame by frame** on the UI thread (a temporary
+      `useAnimatedReaction`, since removed):
+      - Discover → Profile: 50 frames, none more than 20ms apart (60fps).
+        The circle travels in about 230ms, overshoots by 0.08 of a tab (9dp),
+        and has settled, round, at 0.6s.
+      - One tab: settled at 0.57s, overshoot 0.04 of a tab (5dp).
+      - The stretch peaks at 1 (1.3 × 0.88) in the fastest part of the move,
+        and relaxes through a small squash (to −0.2) into round.
+      - A tap that turns it round mid-move (Library, then Discover 118ms later):
+        it turned from 0.87 of a tab with no jump (the largest step was 0.16
+        of a tab in one frame) and landed on 0, stretch 0.
+    - Android: the export bundles, without `ExpoGlassEffect`.
+  - **Not seen by eye:** nobody can see the iPhone's screen from here, so the
+    frost, the rim and the sheen are the owner's to judge. The values to turn
+    if it needs more or less glass are `tabGlass` (tints, rim, sheen) and
+    `BLUR_INTENSITY` (80, of 100).
+- **Story titles in the banner are Title Case.** Asked for by the owner on
+  2026-10-07, from a screenshot: M3's hero card printed a story typed in
+  capitals ("THEY INVADED THE WRONG PLANET, EARTH WAS WAITING.") exactly as
+  the admin wrote it. The dashboard stores a title as typed, so the app, not
+  the admin, decides how it reads.
+  - **The rule** (`titleCase()`, `lib/format.ts`; tests in
+    `lib/__tests__/format.test.ts`): every word is lowercased, then its first
+    letter capitalised, except the small words in the middle of a title
+    (articles, "and", "but", "or", "nor", "for", "as", "at", "by", "in", "of",
+    "on", "to"). The first and last words, and the first word after a colon,
+    full stop, dash or bracket, are always capitalised. Spacing and
+    punctuation are never touched. The same title in any case, all caps or
+    all lowercase or sentence case, comes out the same: "They Invaded the
+    Wrong Planet, Earth Was Waiting."
+  - **Assumption: Title Case is the editorial kind** ("Man of Ashes"), not
+    "capitalise every word" ("Man Of Ashes"). The owner wrote "Title Case (or
+    Proper Case)", and their own live titles use the first. To capitalise
+    every word, empty `SMALL_WORDS`.
+  - **Kept in capitals:** a short list, `CAPITAL_WORDS`, of acronyms and
+    sequel numerals (CEO, FBI, II, III…). An all-caps title can't tell them
+    from shouting, so a list is the only protection. VI and XI are left out:
+    Vi and Xi are names. An acronym not on the list, and a name with capitals
+    inside it ("McKenzie"), are re-cased like any other word: add the
+    acronym to the list when a title carries one.
+  - **Live catalogue, 2026-10-07:** "(PART 1) Whispers In the Mist" now reads
+    "(Part 1) Whispers in the Mist" in the banner. "Man of Ashes 001" and
+    "Eternal Eclipse" read as they were.
+  - **Where: the hero card's title only** (`components/discover/hero-card.tsx`),
+    which is what the owner asked for. The same title still prints as the
+    admin typed it on `StoryCoverCard` (Picked for You, Trending Now, New
+    Audio Releases), and on the other screens that print a story's title. One
+    `titleCase()` call each, not made: the owner asked for the banner.
+  - **Proven on the owner's iPhone** (Expo Go, over Metro), read from the
+    live React tree: the hero cards render "They Invaded the Wrong Planet,
+    Earth Was Waiting." and "(Part 1) Whispers in the Mist", and the one
+    `StoryCoverCard` that carries the all-caps story still prints it as
+    typed.
+  - **Tests:** 511 pass (494 before, 17 new). Eight control runs each broke
+    one rule (lowercasing, the small words, the capitals list, the opening
+    punctuation, the first word, the last word, apostrophes, the possessive of
+    a listed acronym) and each failed 2 to 14 of them.
+- **The banner title is 16px.** Asked for by the owner on 2026-10-07, who found
+  M3's hero title too big and asked for half its size, clean and modern, at the
+  agent's judgement. It was `text-2xl` (24px on 32), as `material/3.png` draws
+  it. It is now `text-base leading-[22px]` (16px on 22), Fraunces SemiBold as
+  before: the card-title size M7, M8 and Downloads already use. A deviation
+  from the frame, at the owner's request.
+  - **Assumption: not a literal half (12px).** 12px would be smaller than the
+    14px author line under it, and smaller than every other card title in the
+    app. 16px is two thirds of the letter height and about half the area: the
+    planet story's title block went from 64dp to 44dp. For smaller, `text-sm
+    leading-5` (14px) is the next step.
+  - **No lone last word:** the last two words are joined with a no-break space
+    (` `, in `hero-card.tsx`), so a two-line title never ends on one word.
+    Keep it an escape, never a typed space: the character is invisible and an
+    editor can turn it into a plain one.
+  - **Proven on the owner's iPhone** (Expo Go, over Metro), read from the live
+    tree: all six hero cards (four stories and the loop's two copies) resolve to
+    Fraunces SemiBold 16/22. The planet title's box is 350 × 44dp, two lines,
+    broken "They Invaded the Wrong Planet, Earth" over "Was Waiting." (read
+    from `onTextLayout`, a temporary probe since removed). The other three
+    titles are one line, 22dp.
+- **New Audio Releases titles slide sideways.** Asked for by the owner on
+  2026-10-07, from a screenshot: the section printed a title as the admin typed
+  it ("THEY INVADED THE WRONG PL…", cut off), and wanted it in Title Case and
+  moving slowly and smoothly sideways, so the whole title can be read.
+  - **Where: New Audio Releases, and since the same day M7's My List grid.**
+    `CarouselSection` takes `scrollingTitles` and `StoryCoverCard` takes
+    `scrollingTitle`; Picked for You and Trending Now leave them off and print
+    as before. Turning it on for them is one prop each. The grid's
+    `LibraryGridItem` has it always on, with its two-line reserve moved onto a
+    wrapper `View` (so rows still align, and Reduce Motion's wrapped title
+    fits). The title is `titleCase()`'s (`lib/format.ts`, the hero banner's
+    rule). The carousel card's spoken label uses it; the grid's label is built
+    in `lib/library.ts` from the title as stored, and was left alone.
+  - **`MarqueeText`** (`components/ui/marquee-text.tsx`) puts the title on one
+    line in a clipped `View` that ignores touches (`pointerEvents="none"`, so
+    a tap still reaches the card), holding a row of two copies of the title,
+    32dp apart. A title that fits stays still. One that doesn't holds 1.5 s,
+    then the row slides left at a steady 28dp a second by one title width plus
+    the gap. That leaves the second copy exactly where the first started, so
+    the restart can't be seen: a loop in one direction, never back and forth.
+    The slide is a Reanimated `translateX`, on the UI thread.
+  - **The first build was wrong in two ways, and was corrected the same day.**
+    It ran `scrollTo` on a nested horizontal `ScrollView` and went to the end
+    and back; the owner wanted a loop, and found the row could no longer be
+    panned. A scroll view inside the carousel's own scrolling row can take the
+    touch, so the card now holds none (an inference: the pan can't be tested
+    from here). Don't put a scroll view inside a carousel card.
+  - **Restrained motion** (§ UI Quality Bar, as the hero carousel): it moves
+    only while the screen is focused (`useFocusEffect`, which doesn't render
+    the card on a tab switch), and never with Reduce Motion or a screen reader
+    on. Then the title wraps to two lines ending in an ellipsis, as it did.
+  - **A title is one line now,** so a card whose title wrapped to two lines is
+    one line shorter. **Assumption:** "every story" means every title that
+    doesn't fit: a title that fits would only move for the sake of it.
+  - **Proven on the owner's iPhone** (Expo Go, over Metro), read from the live
+    React tree for 45 seconds: the four cards print "They Invaded the Wrong
+    Planet, Earth Was Waiting.", "Man of Ashes 001", "(Part 1) Whispers in the
+    Mist" and "Eternal Eclipse". In a 128dp box the long titles measure 338
+    and 184.5dp. Their offsets climbed steadily (about 27dp a second) to a
+    pass of 370 and 216.5dp, wrapped to 0, held and started again, three times
+    for the longer one, never moving back. The two that fit (118 and 97dp)
+    stayed at 0. No card holds a scroll view. In Library's My List grid, in a
+    119.5dp box, "(Part 1) Whispers in the Mist" (186.5dp) looped the same way
+    and "Eternal Eclipse" (98.5dp) stayed at 0; no grid item holds a scroll
+    view.
+  - **Not checked:** the pan itself and a tap on a card, since no touch can be
+    sent to the phone from here (the owner confirms both); Android and the web
+    preview (no device attached); Reduce Motion on. Picked for You had no
+    cards for this account to compare.
+  - **Checked:** `typecheck`, `lint` and the 511 tests pass. No new test: it is
+    a component, and no component test library is installed; the Title Case
+    rule is already tested.
+- **Background audio on the iPhone needs a development build, not Expo
+  Go.** Reported by the owner on 2026-10-07: a chapter that is playing stops
+  when they leave Talebrim on the iPhone, and Android's keeps playing.
+  Investigated the same day on the owner's iPhone (Expo Go over Metro) and
+  from the sources. No code changed.
+  - **What happens, in three runs:** the narration goes silent about a
+    second after the app leaves the foreground and starts again by itself on
+    return. The player's `playing` flag never says so, and the JavaScript
+    thread freezes (a 3-second tick stopped for the whole time away): iOS
+    suspended the app. One run read 81.0 s on leaving and 83.5 s after 17 s
+    away.
+  - **Not Talebrim's code.** `lib/audio/player.ts` sets
+    `shouldPlayInBackground` and `playsInSilentMode` before the first play,
+    the call succeeded, and nothing in the app pauses on `background`.
+    `expo-audio` pauses on background only when `shouldPlayInBackground` is
+    false (`AudioModule.swift`, `OnAppEntersBackground`). Expo Go 57 ships
+    the same expo-audio 57.0.5 native code as `node_modules` (compared
+    folder by folder; only a `Tests` folder differs), and no other code in
+    Expo Go's app touches the audio session.
+  - **Cause: this Expo Go has no background-audio mode.** Expo Go's own
+    Diagnostics → Audio screen draws its "Continues Playing in Background"
+    switch only when the app's Info.plist lists `audio`
+    (`AudioDiagnosticsView.swift`, `checkBackgroundAudioCapability()`). On
+    the owner's iPhone (the store's Expo Go, 2026-10-07) the switch is not
+    there. Expo's repo lists `audio` on `sdk-57` and `main`, so why the store
+    build differs was not found. A config plugin can't change Expo Go's
+    plist: nothing in this app can turn it on there.
+  - **A real build has it.** `npx expo config --type introspect` resolves
+    `UIBackgroundModes: ['audio']`, from the `expo-audio` plugin's
+    `enableBackgroundPlayback` (`true` in `app.json`). Android is unaffected:
+    it runs our own development build.
+  - **Not proven on a device that a build keeps playing:** the iPhone can't
+    run one until the Apple Developer Program (owner reminder 3). To check on
+    the first iPhone development build: play a chapter, go to the home
+    screen, then lock the phone; the lock-screen controls show; autoplay
+    moves into the next chapter with the phone locked. If that last one
+    stalls, `expo-audio`'s `keepAudioSessionActive` is the first thing to try
+    (iOS may suspend the app in the gap between chapters, once the session is
+    released). That is a guess from reading `AudioModule.swift`, not a
+    finding.
+  - **Method, for next time:** the iPhone's live player was read over Metro
+    (§ Running the development build, "Learned on 2026-10-06"), with a
+    temporary in-memory wrapper on the native `AudioPlayer`'s `pause`,
+    `play` and `replace`, `AppState` and the player's snapshot. Nothing was
+    written to the repo. Re-applying `setAudioModeAsync` while a chapter
+    played was followed within half a second by Expo Go restarting: it may
+    have been that call, so don't repeat it.
+- **Sharing the iPhone app with friends.** Asked by the owner on 2026-10-07,
+  who then asked that the agent offer TestFlight once the Apple account
+  exists (Owner reminders, item 3). Checked against Expo's and Apple's
+  pages the same day.
+  - **Every route needs the paid Apple Developer Program** (US$99 a year).
+    The app does not have to be published on the App Store: TestFlight only
+    needs a build uploaded privately to App Store Connect, and the ad hoc
+    link needs no upload at all.
+  - **Not as a file.** An iPhone can't install an `.ipa` that is sent to it,
+    and an EAS ad hoc build installs only on iPhones registered in its
+    profile. Third-party sideloading re-signs it with the friend's own Apple
+    ID, which breaks push alerts and Sign in with Apple, and a free Apple ID's
+    install expires after 7 days (from general knowledge, not checked
+    against a source): don't use it.
+  - **The development build is no use to a friend.** It holds no app code:
+    it loads the JavaScript from Metro on the owner's PC. A build for friends
+    embeds its JavaScript.
+  - **TestFlight (recommended beyond a few close friends):** the agent
+    uploads a build (`eas submit`, or `--submit` on the build); friends join
+    by email invite or public link and install through the TestFlight app. No
+    device registration and no Developer Mode. Up to 10,000 external testers;
+    the first build goes through Apple's Beta App Review; each build lasts 90
+    days. It needs the app record in App Store Connect, which owner reminder
+    4 needs anyway.
+  - **Ad hoc link (one to three close friends):** each friend opens the
+    `eas device:create` link on their iPhone to register it and turns on
+    Developer Mode (iOS 16 and later); EAS rebuilds or re-signs the build
+    with their phone in it; the owner sends them the build's install link,
+    never the file. At most 100 iPhones a year. No Apple review.
+  - **To prepare for either:** `eas.json` has only `development` and
+    `production`, so a build for friends needs a new profile (not added).
+    Its `EXPO_PUBLIC_` values must be set in EAS, since it can't read
+    `.env.local`; never `EXPO_PUBLIC_DEVELOPER_EMAIL` or
+    `EXPO_PUBLIC_POSTHOG_DEBUG`. Billing stays off for friends until owner
+    reminder 4 gives the real `appl_` key: the Test Store key works only in a
+    development build.
+  - **Android is simpler:** an APK file can be sent, but it needs an embedded
+    build too, not the development one.
+- **The Google Play setup goes last.** Decided by the owner on 2026-10-07:
+  prompt 22's Part C (the store setup and the sandbox tests) runs after the
+  states and accessibility passes, so the build that goes to testing is the
+  finished app, and the owner knows the build is done when the setup is.
+  - **The order now:** prompt 26 (states), prompt 27 (accessibility), prompt
+    22's Part C, then everything committed on `main` and tagged
+    `android-v1.0`, then prompt 28 (iOS). It moves step 5 of "Build order from
+    here" (Decisions — 2026-09-25) to after step 7. Prompt 23 stays version 2.
+    (Changed 2026-10-08: prompt 28 is a plan with no code, so it no longer waits
+    for Part C or the tag: Decisions — 2026-10-08, "Prompt 28 (review)". The iOS
+    series' own builds still go on the `ios` branch.)
+  - **Nothing forces the old order:** prompts 26 and 27 never touch the store,
+    and Part C builds, uploads and tests whatever the app is by then. A later
+    change would need a new upload, which is the reason to go last.
+  - **Open the account now anyway** (Owner reminders item 1). Its identity
+    check takes days, and a personal account must run a 14-day closed test
+    with 12 testers before production (an organization account for Nouvrix
+    LLC skips it, and needs a D-U-N-S number). That wait doesn't depend on the
+    code, so starting it now keeps the end of the build from waiting on
+    paperwork.
+  - **Until then** billing stays on RevenueCat's Test Store in the
+    development build (Decisions — 2026-10-01, "RevenueCat's Test Store until
+    Google Play").
+- **Prompt 26 (review).** Settled on 2026-10-07 while reviewing prompt 26
+  against the code, this file, the live routes and every frame in
+  `material/`. The prompt carries the detail; the owner may flip any of these
+  before it is built.
+  - **Frames.** The page named none. Each checked by viewing it: `1.png` M1,
+    `2.png` M2, `3.png` M3, `4.png` M8, `5.png` M9, `6.png` M4, `7.png` M5,
+    `8.png` M6, `9.png` M7, `10.png` M11, `11.png` M10, `Onborading-screen
+    01.png` (the file's spelling) the welcome screen, and `design-system.png`
+    the token board. No frame draws M5a, the alerts sheet, Updates,
+    Downloads or Support, and none draws a loading, empty, error or offline
+    state.
+  - **More screens.** M1's code screen, the welcome screen, Updates,
+    Downloads, Support and the alerts sheet join the audit.
+  - **Stale, fixed.** `danger` is `destructive`; there is no
+    `tailwind.config.js`; downloads are prompt 24's and accessibility is
+    prompt 27's; netinfo is installed (prompt 15) and wired in
+    `lib/query-client.ts`; ember, gradients and teal follow this file as it
+    stands; locked content follows the server rules of prompt 22a. **Prompt 27
+    still names `danger`, `tailwind.config.js`, a `TODO(28)` and old colours:
+    fix them at its review, and add M5a's large-text gap to it.** (Done on
+    2026-10-07: "Prompt 27 (review)".)
+  - **A wrong string.** M2's headline is "What do you love to read?" (§ M2,
+    `material/2.png`). The old page and the code both said "What you love to
+    read". Step 9 fixes it.
+  - **Added: the Pressable fix** (step 8), which § Style Exception Rules gave
+    this prompt. A scan on 2026-10-07 found 79 Pressables, 51 with a style
+    function and 17 of those with a `className` too, in 13 files. The `grep`
+    named in that section over-reports.
+  - **Added: the error boundary and `+not-found`** (step 6). Neither exists.
+    Expo Router's own parts, and no crash-reporting SDK.
+  - **Dropped.** *Reuse one skeleton primitive:* the 18 skeletons share one
+    idiom, and a wrapper that forwards a className is ruled out by § Code
+    Simplicity Rules. *Consolidate all strings into one module:* a large diff
+    that collides with the `ios` branch and the pure `lib/` modules that own
+    and test their copy. Instead, a shared constant in `constants/copy.ts` for
+    any message repeated on three or more screens.
+  - **Naming** (also in § Content Rules): "Talebrim" with a capital T in
+    sentences, labels and titles, as the plan, the support sender, the public
+    pages and the welcome screen already write it; lowercase `talebrim` is the
+    logotype only. M1's legal line was the one lowercase sentence. The name
+    under the app icon, `app.json`'s `name` (`talebrim-app`), becomes
+    "Talebrim".
+  - **One retry label,** "Try again": ten buttons said "Retry", and Updates'
+    said "Try again". *(Flip: "Retry", changing Updates' one.)*
+  - **Still open, reported by the prompt and resolved by none:** the age gate
+    (no code; it needs its own prompt); the undefined third onboarding step
+    (`genres.tsx` draws the second dot active, `material/2.png` the first);
+    M8's mini player; and the missing `cover-placeholder.png` and
+    `notification-icon.png`. The rest of the old list was settled by
+    decisions recorded in this file.
+  - **M5a's large-text gap is prompt 27's:** the fix is a layout change.
+- **Prompt 26 as built.** Built on 2026-10-07 as reviewed (previous entry), on
+  the `ios` branch, not committed. A pass: no layout, token, query or
+  navigation changed.
+  - **State matrix** (audit on 2026-10-07, every route and state file read;
+    no frame draws a loading, empty, error or offline state). Gaps found, all
+    closed:
+    - **No offline state** on M4 (a paused query showed the skeleton forever),
+      M8 (the same) and M3's Picked for You and New Audio Releases carousels.
+      Now `BookOffline`/`ChaptersOffline` (`components/book/book-states.tsx`;
+      `useBookDetail()` gains `isOffline`), `SearchOffline`
+      (`components/search/search-states.tsx`) and `CarouselSection`'s
+      `isOffline` (`app/(tabs)/index.tsx`). Offline keeps the cloud icon and
+      has no button: the screen loads by itself on reconnect.
+    - **Three error states drew the offline cloud** (M3, M4, M8). They draw
+      `alert-circle-outline` now, so offline and failed look different.
+    - **Ten "Retry" labels.** All say "Try again" (`TRY_AGAIN_LABEL`).
+      `constants/copy.ts` also holds `OFFLINE_TITLE` ("You're offline.") and
+      `CHECK_CONNECTION_LINE`, the only words three or more screens say.
+      Every other message keeps its own words where it lives.
+    - **Skeleton accessibility.** Discover's and the plan card's skeletons are
+      one "Loading …" element with `busy`; Library's, M9's header and the
+      scrubber's are hidden from screen readers rather than read as empty
+      shapes.
+    - **No error boundary and no `+not-found`.** Now
+      `components/error-fallback.tsx`, exported as `ErrorBoundary` from
+      `app/_layout.tsx`, and `app/+not-found.tsx` (below).
+    - Present and unchanged: M1, the sso-callback spinner (allowed), M5, M5a,
+      M6, M7, M9, M10, M11, Updates, Downloads, Support, the alerts sheet.
+  - **The Pressable fix** (step 8, § Style Exception Rules). 17 Pressables in
+    13 files paired a `className` with a `style` function, so their pressed
+    look never rendered. All now use `usePressed()` (`hooks/use-pressed.ts`);
+    `src/__tests__/pressable-style.test.ts` fails on any that does. An AST scan
+    of `src` gives 0 of 75 now (the audit counted 79, with 17 of its 51 style
+    functions affected; the tree has changed since).
+    **Not shown on a phone:** the iPhone left Metro before the check, and no
+    Android phone was attached. Jest can't show the bug, so the pressed dim
+    (`Chip` 0.85, segments 0.7) is the owner's to see: hold an unselected Theme
+    segment in Profile → Reading preferences.
+  - **Two dead style functions had hidden layout, and it was left hidden.**
+    M8's result row asked for `height: 100` and measures 84dp on the iPhone, so
+    `SEARCH_RESULT_ROW_HEIGHT` (100) and `getItemLayout`'s 101 describe rows
+    that do not exist. M4's preview row asked for `minHeight: 62`, and never
+    got it. A pass moves no layout, so both now carry opacity only. **For the
+    owner:** applying 100 and 62 would change both screens; leaving them
+    means `getItemLayout` on M8 is wrong (it affects scroll position, not what
+    is drawn).
+  - **The boundary and `+not-found`** (step 6). On `bg`, the heading and one
+    line, no message, code or stack. The fallback's "Try again" is its one
+    ember action, with an outlined "Go to Discover". Proven in the web preview
+    (headless Edge), signed out and signed in, with a throwaway render error:
+    - **It catches more than the prompt says.** A throw in a screen, in the
+      root layout and in the providers' host all land on the fallback, because
+      Expo Router wraps the layout itself. The boundary replaces the whole
+      layout, so it uses none of it (`Screen` is the native safe-area view, and
+      it sets the status bar again).
+    - **"Try again" remounts the root layout, and the navigator starts again at
+      its initial route**: a reader on a pushed screen comes back at Discover
+      (signed in) or the welcome screen (signed out), not on that screen.
+    - **"Go to Discover" is `retry()` then `router.replace("/")`.** While the
+      cause is still there it shows the fallback again, as does "Try again". A
+      crash in the initial route itself cannot be escaped from the fallback.
+    - **Not on a phone** (no device on Metro). The native fallback is the same
+      component; the status bar line is the one native difference.
+    - **`+not-found`'s "Go to Discover" was a silent no-op for a signed-out
+      reader**: `router.replace("/")` to a route a gate blocks is dropped
+      without a word. Found in the web preview. It now goes where the gate
+      allows (signed in: `routeAfterAuth()`; signed out: sign-in once the
+      welcome screen has been seen, otherwise the welcome screen). Seen both
+      ways in the web preview.
+  - **Banned patterns** (step 7), by grep: `Alert.alert` only in
+    `lib/confirm.ts`, `hooks/use-downloads.ts`, `app/downloads.tsx` and
+    development-only `app/health.tsx`; no toast outside comments; no raw
+    `error.message` outside `health.tsx`; "00:00" only in comments.
+    `lib/__tests__/no-leaks.test.ts` (16 tests) guards "null", "NaN",
+    "undefined" and "00:00" in `format.ts`, `library.ts`, `updates.ts`,
+    `chapter-list.ts` and `billing.ts`; the guards it needed are
+    `formatSpeed()` (`lib/format.ts`), `percentOf()` and an exported
+    `measured()` (`lib/chapter-list.ts`), and the downloading book's counts.
+  - **Copy and naming** (steps 9 and 10). M2's headline is "What do you love to
+    read?" (it said "What you love to read"). M1's legal line says "Talebrim".
+    `app.json`'s `name` is "Talebrim". No "Ad-Free" in user copy, no "Talebrim
+    Books", no "for Android" left in user copy. Lowercase `talebrim` remains
+    only in M3's logotype and storage keys.
+  - **Found, not changed:**
+    - M1's inline errors use `destructive`, not `muted`; they have no frame.
+    - The sso-callback spinner is ember (allowed: a spinner, not an action).
+    - A My List change made offline is lost if the app is closed before
+      reconnecting: accepted since 2026-09-25 ("M7 (prompt 21 review)").
+    - Jest runs without NativeWind's runtime, so no test can reproduce the
+      Pressable bug itself.
+    - The full test run prints "A worker process has failed to exit
+      gracefully". It is not from this pass: both new test files, and the whole
+      suite run in band, print nothing. The downloads suite's query timers are
+      the likely cause (see "A paused download carries on").
+  - **Step 11's items** are unchanged and still open: the age gate, the
+    undefined third onboarding step, M8's mini player, and the missing
+    `cover-placeholder.png` and `notification-icon.png`.
+  - **Step 13, locked content.** Run live against the database with the
+    dashboard's scripts: `audio_read_policy.sql` 27 of 27, `locked_text_rls.sql`
+    29 of 29, `entitlements_rls.sql` 31 of 31 and `reader_tables_rls.sql`
+    47 of 47. Nothing in this pass touches the lock rule.
+  - **Flagged copy, for the owner** (no frame draws any of it): "Something went
+    wrong" / "Talebrim couldn't show this screen." / "Try again" / "Go to
+    Discover"; "This page isn't available" / "The link may be out of date.";
+    "You're offline."; "This story isn't saved on this device yet. It will load
+    when you reconnect."; "You're offline. The chapters will load when you
+    reconnect."; and the skeletons' spoken "Loading Discover" and "Loading your
+    plan". The search and carousel offline lines are in `search-states.tsx` and
+    `discover-states.tsx`.
+  - **Tests:** 530 pass in 35 suites (511 before); `typecheck` and `lint` are
+    clean. Control runs, each reverted and checked: a file with a Pressable
+    holding both a `className` and a style function fails the guard (1 of 3,
+    naming the file and line); with `formatSpeed()`'s and `measured()`'s guards
+    removed, 2 of `no-leaks`' 16 fail. Every temporary change made to prove the
+    boundary (a throw in `_layout.tsx`, `search.tsx` and `onboarding.tsx`, and a
+    scratch test folder) was reverted and checked byte for byte against its
+    backup, and no throwaway reader is left in Clerk.
+- **Prompt 27 (review).** Settled on 2026-10-07, at the owner's request, while
+  reviewing prompt 27 against the code as built through prompt 26 and the live
+  tokens. The prompt was rewritten (`prompts/27 — Accessibility pass.md`).
+  Nothing was built: no code, no migration. The prompt carries the detail; the
+  owner may flip any of these before it is built.
+  - **Stale in the first draft, fixed:** `danger` is `destructive`; there is no
+    `tailwind.config.js` (raw hex lives in the `@theme` block of
+    `src/global.css`, mirrored in `src/theme/colors.ts`); the Atkinson switch has
+    worked since prompt 14, so step 1 is a check and no `// TODO(28)` is left (the
+    bundled family is the original, not "Next"); the contrast step named tokens
+    that don't exist (`plum`, `plum-deep`, `muted-light`, `cream`, `#2F8C7F`,
+    `#6E6478`); "the cap from prompt 15" is `BODY_MAX_FONT_SCALE` (1.5); step 11's
+    invariants quoted the first draft's rules and now quote this file as amended
+    (the approved fades and glass, teal's real uses, `destructive` on M11's Sign
+    out and Delete account and the inline error lines); "resolve the open
+    conflicts from prompt 27 step 10" meant prompt 26 step 11; "subscribe or watch
+    an ad" is subscribe only (version 1); "the final prompt in the sequence" is
+    the last Android pass, with prompt 22's Part C, the `android-v1.0` tag and
+    prompt 28 still to come; M4's "collapsing header" and `expo-image` fade
+    transitions don't exist.
+  - **Image paths.** The prompt cited none. It now carries the frame map
+    (`material/1.png` to `11.png`, `Onborading-screen 01.png`,
+    `design-system.png`) and the screens no frame draws, and says a frame is never
+    a contrast or text-size source.
+  - **Measured baseline, 2026-10-07** (computed from the live tokens, with the
+    blends the app draws): every text pair passes except `destructive` on `raised`
+    (4.35, not used there today). Non-text boundaries fail: the unselected chip
+    border (`muted/40`) is 2.12 on `bg` and 2.14 on `surface`, and the `raised`
+    hairlines are 1.23 and 1.14. WCAG 1.4.11 asks 3:1 only for what identifies a
+    control or its state, so the prompt has the builder rule on each and record
+    why. The existing token that would pass is `muted` (7.18 on `bg`); applying it
+    to M2 and M8 changes the frames' look, so it needs the owner's yes.
+  - **Gaps found in the code and handed to the prompt:**
+    - M2's genre chips are 36dp with no `hitSlop`.
+    - The mini player's play button has `hitSlop` 44 on every side, which reaches
+      over the open target beside it.
+    - `StoryCoverCard`'s label ("Open {title}") hides its teal audio badge from a
+      screen reader.
+    - The tab bar's tabs are role `button`, not `tab`.
+    - Only two call sites announce (`hooks/use-my-list.ts`,
+      `hooks/use-handoff-notice.ts`); a finished download and a purchase have none.
+    - The navigator's transitions in `app/_layout.tsx` and the tab bar's press
+      spring don't follow Reduce Motion.
+    - `accessibilityViewIsModal` is iOS-only, so TalkBack may reach the screen
+      beneath M5a and the alerts sheet (both `transparentModal` routes).
+    - 75 Pressables, 2 without a label (both intentional: M1's code boxes and M5's
+      page tap area), so a guard test on labels and roles is feasible.
+  - **One structural exception, approved here:** `Sheet` scrolls its body when it
+    is taller than the room, for M5a's known large-text gap (§ M5a, assigned to
+    this prompt). The archive (`docs/v2/free-unlocks-app.patch`) holds the approach.
+  - **Added to the prompt** (tests and method, no dependency): a contrast test
+    pinning every text pair from `colors`, and an AST guard on Pressable labels and
+    roles, as prompt 26 did for `style`; WCAG 2.2's 2.5.7 (dragging), 2.4.11 (focus
+    not obscured) and 3.3.8 (accessible authentication: the code screen accepts
+    paste and autofill); the manual test split in two, since an agent can't operate
+    a screen reader (the agent reads Android's `uiautomator dump`, the iPhone's
+    props over Metro and the web preview's accessibility tree; the owner runs
+    VoiceOver and TalkBack from a script the agent writes); the accounts caution
+    (the iPhone is signed in as the admin, and sign-out deletes downloads); a
+    `font_scale` that must be restored; and the statement's place,
+    `docs/accessibility.md`.
+  - **Left to the owner:** chrome stops growing at 1.3× (state screens 1.5×, reader
+    body 1.5×), which by design doesn't meet WCAG 1.4.4 (200%) for that text. The
+    statement says so honestly. Raising the caps is a layout change the prompt only
+    lists.
+  - **A standing § Accessibility** was added to this file (after § UI Quality
+    Bar), so a screen built from now on follows the rules the pass verifies.
+
+## Decisions — 2026-10-08
+
+- **Prompt 27 as built (the accessibility pass).** Built across 2026-10-07 and
+  08, as reviewed (Decisions — 2026-10-07, "Prompt 27 (review)"), on the `ios`
+  branch, not committed. A pass: no token, query or navigation changed, and
+  `Sheet`'s scrolling body is the one structural change, as approved. The
+  record is `docs/accessibility.md` and the owner's screen-reader script is
+  `docs/accessibility-checklist.md`: **the VoiceOver and TalkBack pass is the
+  owner's, and its findings are not in yet.**
+  - **What could not be done.** No Android phone was attached (`adb devices`
+    was empty) and the iPhone was not on Metro (`/json/list` was empty), so
+    there is no `uiautomator dump` and nothing read from the iPhone. An agent
+    can't operate a screen reader. The web preview stood in (headless Edge at
+    393 × 852 and 360 × 640, as reader B, and for M2 a throwaway reader, deleted
+    through `delete-account`: 200, `posthog_person` and `clerk_user`
+    `deleted`, and gone from Clerk): sizes and `hitSlop`, the accessibility
+    tree, large text, Reduce Motion and fonts. **The web is not the native
+    tree.** Android's traversal and visibility, `react-native-screens`' hiding
+    of covered screens and React Native's roles were read from the framework
+    sources in the SDK (API 36.1) and from `node_modules`.
+  - **Atkinson (step 1)** was wired and right. With it off the reader's body
+    drew in Literata, on in `AtkinsonHyperlegible-Regular`; headings stayed
+    Fraunces, chrome stayed Inter, no button moved. One defect: the platform
+    switch was a small target with its words a separate, unlabelled stop, so
+    the whole 56dp row is the switch now (`reader-settings-sheet.tsx`, as M11's
+    rows are).
+  - **Contrast (step 2).** `src/lib/__tests__/contrast.test.ts` pins 59 pairs
+    from `colors` (4.5, or 3 for marks), that `colors.ts` mirrors `global.css`,
+    and that the first draft's `#6E6478` would fail. Re-measured: the review's
+    numbers held. Two fixes, with existing tokens: M3's hero badge `bg/70` →
+    `bg/80` (teal over white art 4.45 → 6.47), and the hero's idle dots
+    `muted/40` → `muted/60` (2.13 → 3.31).
+    - **Rulings:** boundaries (an unselected chip's `muted/40` outline 2.13,
+      `raised` hairlines 1.23 and 1.14, M8's filter chip 1.08, a switch's off
+      track 1.14, the reader pill 1.53) don't identify a control or its state:
+      each has 4.5:1 text or an icon, a selected chip is a `blush` fill (9.71),
+      a switch's thumb (5.83) carries its state. **The owner decides** whether
+      `muted` (7.18) goes on M2's and M8's chips; it changes the frames, so it
+      was not applied (recommended: leave). The reader's ember progress bar on
+      sepia is 2.64 (light 3.07, dark 5.75): redundant with the position label,
+      and ember is its one job.
+    - **Reported, not fixed:** the tab bar's idle labels over pure white art
+      (4.31 on the Android and web fill, `raised` at 90%; 5.18 over mid grey; at
+      95% it would be 5.05), and iOS before 26's blur, which can't be measured
+      from here. `destructive` on `raised` (4.35) is still never drawn: its only
+      uses are M1's error lines, M11's Sign out and Delete account, and the
+      development probe, all on `bg` or `surface`.
+  - **Touch targets (step 3).** Measured in the web preview where a screen
+    renders there, read from the code for the rest (M9's download bar, M4's
+    download button, the mini player, the Downloads rows). Enlarged:
+    - M2's and Support's chips 36 → 44 (4/4 of slop, inside their 44dp wrappers),
+      and M8's filter chips 32 → 44: `Chip` carries its own slop now (6/6 for the
+      filled kind), so no caller has to. **M8's never reached 44 before**: its
+      12dp of slop sat in a horizontal scroll view only 32dp tall, which drops a
+      touch outside itself on both phones (`TouchTargetHelper.findTouchTargetView`
+      on Android, `betterHitTest` on iOS), so the chips were 32dp, not the 44 the
+      prompt assumed. The scroll view now holds 6dp of padding above and below,
+      cancelled by negative margins: nothing moved (the chips are still 16dp under
+      the field, the results line still starts at their bottom edge, measured);
+    - the mini player's play button: `hitSlop` 44 on every side reached 44dp
+      over the open target beside it; now 6 above and below and 12 right (a
+      56dp square, nothing over a neighbour);
+    - M3's "Try again" and "Refresh" ~20 → 44 (slop 12);
+    - M7's and M9's segmented controls on the `surface` track 42 → 44 (the track's
+      1dp border had taken 2dp off the segment): slop 5, so the `bg` track is 46;
+    - M8's search field and M1's email field: the tap area was the 20dp line of
+      text, and is the whole field (46 and 56), the text still centred;
+    - the Atkinson switch (above).
+    The hero's dots are not controls. M6's transport sits 22dp apart at 44dp.
+  - **Labels and roles (step 4).** `src/__tests__/pressable-labels.test.ts` walks
+    `src` with the TypeScript parser and fails on a `Pressable` with no
+    `accessibilityLabel` or no `accessibilityRole`, unless it is
+    `accessible={false}`. It found one: M1's code-box tap area, now
+    `accessible={false}`. Changed: `StoryCoverCard`'s label says "Audio
+    available" (its badge was hidden inside it); the mini player's open target
+    carries the track in its label, not a hint; M3's hero button names its story;
+    `Heading` is a heading, and so are the welcome headline (two colours, one
+    heading), M3's section titles, Search's idle title and M4's "not available".
+    - **Tabs: `TAB_ROLE`** (`constants/accessibility.ts`): `tab` on Android and
+      the web, `button` on iOS, for the bottom bar and M3's strip. React Native
+      gives `tab` no trait on iOS, so VoiceOver would lose "button"; React
+      Navigation's own bar makes the same choice ("role: 'tab' doesn't seem to
+      work as expected on iOS"). No `tablist`: React Native sets no collection
+      info for it on Android (no "1 of 3"), and it is a no-op on iOS.
+    - **M1's code screen had a TalkBack bug.** The hidden input was
+      `opacity: 0`, and Android treats a view with alpha 0 as not visible to the
+      user (`View.isVisibleToUser`), so TalkBack skipped it. It is now
+      transparent (colour, caret, handles, background) at full opacity, with the
+      boxes hidden from screen readers and the tap area not an element. Paste
+      and `oneTimeCode` are as they were.
+    - The sheet scrim is "Dismiss", not a second "Close": the alerts sheet's
+      unavailable state has a button of that name.
+  - **Meaning by colour or icon alone (step 5).** Audited: every state already had
+    text or a label except the audio badge (above); M1's active code box is a
+    border, not colour alone.
+  - **Large text (step 6)** was scaled in the web preview the way React Native
+    does (each text node by `min(size, its maxFontSizeMultiplier)`, icons left
+    alone, `adjustsFontSizeToFit` emulated) at 1.0× (control), 1.3× and 2.0× on
+    both phone sizes, over every screen in scope, and only what is new at the
+    larger sizes counted. Found and fixed: M3's hero ran "Audio Parity" 9dp past
+    the screen at 1.3× (its row wraps now); Updates' alerts row left its label
+    50dp wide (its two texts wrap now); and **M5a**: the sheet is now `Sheet`'s
+    `scrollable` (the archive's approach), capped at the window less the top
+    inset and 24dp. On 360 × 640 it needs 605dp at 1.3× and 640dp at the largest
+    setting against 616dp (less the status bar on a device), so it scrolls and
+    the cover, "See plans" and "Not now" stay reachable. The earlier "about 35dp
+    past" estimate was for the sheet with the free unlock's buttons, which
+    version 1 doesn't have. Everything else: nothing new cut off or off the edge,
+    every control reachable by scrolling. **The caps are unchanged and do not meet
+    WCAG 1.4.4** (chrome 1.3×, state screens and reader body 1.5×). Raising them
+    is a layout change the owner decides (recommended: leave).
+  - **Order and focus (step 7).** `react-native-screens` hides every screen
+    beneath a translucent one from TalkBack (`ScreenStack`), so M5a and the
+    alerts sheet need nothing more on Android. iOS: `Sheet` and the three
+    `Modal` sheets (reader settings, M6's speed and sleep, M9's row) take
+    `onAccessibilityEscape`, which closes them on VoiceOver's two-finger scrub.
+    **M4 on Android:** the floating top bar sorts after the page, since Android
+    orders overlapping siblings by left edge, then top (`ChildListForAccessibility`),
+    and `experimental_accessibilityOrder` is behind a native flag that is off in
+    0.86. The fix is structural (the bar in the page's flow), so it was reported,
+    not made. Each tab screen's end padding keeps the last items clear of the
+    floating bar (checked scrolled to the end). **Not tested:** focus landing on
+    a pushed screen, and a screen reader scrolling a focused item out from under
+    the bar.
+  - **Announcements (step 8).** `hooks/use-announce.ts`: `useAnnounce(message)`
+    says a line when it appears or changes, `useAnnounceDownloadsDone(kind)` says
+    "All chapters downloaded." when a run turns done, once, from the screen in
+    front (M4 stays mounted under M9). A polite live region is Android's only and
+    `role="alert"` is silent on both, so these lines carry no live region (or
+    TalkBack would say them twice). Now said on both phones: M1's and the code
+    screen's errors, a failed purchase, a purchase and a restore that worked
+    ("Your Talebrim Unlimited plan is active."), a restore with nothing or not
+    available, a failed deletion, Support's problem and "Message sent", alerts on
+    and off, a finished run, a failed download line. Already said: the handoff
+    notice and a failed My List change. Kept as polite live regions (Android): the
+    state screens, M9's running count, the row sheet's status, Search's count.
+    Silent by design: parity saves, a My List add (its label changes in place:
+    **the owner's VoiceOver pass says whether that is enough**), page swaps.
+    `src/hooks/__tests__/use-announce.test.ts` (7 tests, with `react-test-renderer`,
+    which ships with jest-expo) pins it; control runs without the screen-in-front
+    check, and announcing on every render, each fail two.
+  - **Reduce Motion (step 9).** Added: the navigator cross-fades every screen and
+    the player fades instead of sliding up (`react-native-screens` has no
+    handling of its own); the tab bar's press-in spring is off; the hero settles
+    a swipe and a screen reader's step at once. Already covered: the tab bar's
+    circle, the hero's timer, `MarqueeText`, M5's toolbar, the three `Modal`
+    sheets. **Proven in the web preview** with an emulated
+    `prefers-reduced-motion`: the circle is at its final x within 43ms (with
+    motion it travels and overshoots over about 400ms: 139.5, 181.2, 200.1, 197.7,
+    196.4, 196.5), the hero held "1 of 4" for 9.5s where the control moved on, and
+    the marquee titles wrap. The navigator's transitions are not seen on a device.
+  - **Invariants (step 11).** Checked by grep: raw hex only in comments outside
+    the two token files; gradients only M6's, the collage fade, the hero's cover
+    fade and the tab bar's sheen; no white anywhere; Literata only in the reader's
+    `font-body*` faces; teal on audio, downloads, links, "See all", Updates'
+    "New" and the bell's dot, M11's icons, never body text. Every ember is a
+    primary action, a progress mark or a selection mark, except the welcome
+    screen's accents, which its frame draws.
+  - **Found, not changed.** After "Start reading" on a first run, **two sign-in
+    screens are mounted**, one under the other (`markSplashSeen()` swaps the
+    guarded route in and `router.push` adds a second): Back from sign-in lands on
+    an identical one. A navigation change, so it waits. M3's hero needs a swipe
+    for its other stories: the dots are 6dp and not tappable, and with Reduce
+    Motion on the timer is off (WCAG 2.5.7; Search finds them). The account card
+    ends a long email with an ellipsis at every text size.
+  - **Tests:** 603 pass in 38 suites (530 in 35 before); typecheck and lint are
+    clean; both bundles export. Reader B's M2 answer is now saved (it had none),
+    so M2 needs a throwaway reader to see.
+  - **Markers still in `src`** (the prompt's pattern): eleven, as on 2026-10-07 —
+    one `UNDEFINED STEP 3`, five `NO BACKING METRIC`, one `TODO` (the public
+    book URL), one `UNBACKED` bookmark, three `MISSING ASSET`. None was added.
+- **Prompt 28 (review).** Settled on 2026-10-08, at the owner's request, while
+  reviewing prompt 28 against the code on the `ios` branch, this file, the config
+  files and Apple's App Review Guidelines as published that day (read, not
+  recalled). The prompt was rewritten (`prompts/28 — iOS audit and plan.md`).
+  Nothing was built: no code, no configuration, no install and no commit. The
+  prompt carries the detail; the owner may flip any of these before it is run.
+  - **Stale in the first draft, fixed:**
+    - Its gate (Android tagged `android-v1.0`, a production build on Play's
+      internal track, the device checks of 26 and 27) contradicted the owner's
+      start on 2026-10-06 and could not hold: the `ios` branch already carries
+      built work. The gate is one condition now, iOS in scope. The plan is text
+      only, and its longest-lead results (Apple's enrolment, the D-U-N-S number,
+      the Paid Applications Agreement) are owner tasks that should start now, so
+      waiting would delay exactly the part that has a lead time. What only a
+      device build can prove is written as "verify on the first development
+      build", never claimed.
+    - Its audit called billing, alerts and downloads Android-only. They run on iOS
+      since 2026-10-06, so the audit now starts from a "where iOS stands" block
+      (built, unproven, missing), and those three series prompts are "finish and
+      verify on a build" prompts.
+    - "Ads, if built" is gone: version 2, so no App Tracking Transparency prompt.
+    - It cited no image path. It now carries the frame map (`material/1.png` to
+      `11.png`, `Onborading-screen 01.png`, `design-system.png`) and says no frame
+      is an iOS reference or an App Store screenshot: they carry "NovelNow", "17+"
+      and an Android status bar. `material/thumbnails/` is four story covers. The
+      asset paths are `assets/Image/` (`logo.png`, `covers/`).
+  - **Found in the code on 2026-10-08, now in the plan:**
+    - `app.json` has no `ios` block: no bundle ID (Expo's placeholder is
+      `com.placeholder.appid`), no `ios.icon`, nothing for export compliance or the
+      privacy manifest. `supportsTablet` defaults to false, so the app would run
+      on an iPad in compatibility mode.
+    - **There is no app icon on either platform.** The Expo template's `icon`,
+      `ios.icon` and `android.adaptiveIcon` were removed in commit `8b16ad2`, and
+      `assets/Image/` holds none. App Store Connect fails a build whose 1024 × 1024
+      icon has an alpha channel (ITMS-90717). The owner supplies it at
+      `assets/Image/app-icon.png` (this project never generates art), and Owner
+      reminders item 3 now says so. The iOS icon goes in `ios.icon`, so Android's
+      launcher icon doesn't change.
+    - `eas.json` has no iOS block and no `submit` section. `expo-apple-authentication`
+      is not installed, and `@clerk/expo` 4.6.8 does export `useSignInWithApple()`
+      (`@clerk/expo/apple`). `/ios` is in `.gitignore` and `.easignore`: EAS
+      generates the native project, so iOS is configured through `app.json` and
+      plugins.
+    - `keepAudioSessionActive` is a real, iOS-only option of `createAudioPlayer()`
+      in `expo-audio` 57.0.5: it keeps the audio session from being released when
+      a chapter ends, and is the first thing to try if autoplay stalls on a build.
+  - **Apple's rules, read on 2026-10-08** (the sources are at the foot of the
+    prompt):
+    - Guideline 4.8: an app offering a third-party login (M1 offers Google) must
+      also offer an equivalent one that limits data to name and email, lets the
+      user hide their email and doesn't collect interactions for advertising
+      without consent. Sign in with Apple is that service.
+    - Guideline 5.1.1(v) wants account deletion in the app: M11 has it. Apple's
+      developer forums also record App Review's expectation, since 2022-06-30,
+      that an app offering Sign in with Apple revokes the user's token with Apple's
+      REST API when it deletes the account. Clerk's Sign in with Apple page says
+      nothing about it, so the plan must settle who revokes.
+    - "Hide my email" gives a `privaterelay.appleid.com` address, and Apple relays
+      mail only from registered sending domains with SPF or DKIM passing. Support
+      replies come from a nouvrix.com mailbox, so that domain must be registered
+      or replies to those readers bounce.
+    - Uploads have had to be built with Xcode 26 or later (the iOS 26 SDK) since
+      2026-04-28. Expo says SDK 54 and 55 already do by default on EAS; this app is
+      on SDK 57, so the first build's log confirms it.
+    - Age ratings are now 4+, 9+, 13+, 16+ and 18+, with new required questions
+      (live apps had until 2026-01-31). Guideline 2.3.6: answer honestly.
+      Guideline 1.1.4 bans explicit sexual content. The catalogue is mature romance
+      and every live book is `mature_17`, so expect 18+ and write the review notes
+      with that in mind. **The age gate is still not built** (§ Build order, "Open
+      before M5 ships").
+    - Guideline 2.1(a): App Review wants working demo credentials and a live
+      backend. Reader B's fixed code works only on the development Clerk instance,
+      which a store build uses until the dashboard's cutover is settled (rule 5).
+    - Clerk's native Sign in with Apple needs a native build (not Expo Go), the iOS
+      app in Native applications (Team ID and bundle ID) and Apple enabled under
+      SSO connections. Its browser flow needs an Apple Services ID and key on a
+      production instance.
+  - **Recommended order of the series** (the prompt lets the plan change it with a
+    reason): 28a setup and the first development build, 28b audio, 28c Sign in with
+    Apple, 28d layout and VoiceOver, 28e alerts, 28f downloads, 28g billing, 28h
+    submission. Audio moves from fourth to second: it is the product's core, the
+    owner already saw it stop on the iPhone, and it is the likeliest to need native
+    work.
+  - **For the owner to decide** (the prompt asks each one with a recommendation):
+    - the bundle ID `com.talebrim.app` (permanent);
+    - Sign in with Apple: native on iOS only, with Clerk's browser flow kept for
+      Android and the web (recommended; it needs `expo-apple-authentication`, a new
+      library, so your approval), or the browser flow alone (it may pass review,
+      which is an assumption: App Review's view of it isn't documented);
+    - iPhone only for version 1 (recommended);
+    - downloads in the cache folder for now (recommended), or a native module for
+      the iCloud-backup flag;
+    - how the uncommitted `ios` work lands (recommended: commit on `ios` in logical
+      commits, run the Android checklist, merge to `dev` and `main`, build Android
+      from there for Part C, tag `android-v1.0`; the alternative is splitting
+      prompts 26 and 27 out of about 120 changed files);
+    - the age gate before App Review;
+    - TestFlight from the first build or later.
+  - **Added to the prompt:** a standing Android checklist that every series prompt
+    reuses, because iOS code now sits in files Android shares (`revenuecat.ts`,
+    `push.ts`, `downloads/files.ts`, `audio/player.ts`, `tab-bar.tsx`), and a "Do
+    not" line against putting an Apple ID, a key or a personal address in a prompt
+    or here (both repos are public).
+  - **Changed in this review:** the prompt; here, Owner reminders item 3 (the bundle
+    ID, the icon, Apple under Clerk's SSO connections), the pointers in the
+    2026-09-29, 2026-10-06 and 2026-10-07 entries, § Important Constraints' iOS
+    paragraph and the "Still ahead" line of the 2026-10-07 status. No code, no
+    config and no migration.
+- **Prompt 28 as built (the iOS audit and plan).** Run on 2026-10-08, at the owner's
+  "implement it", as reviewed (previous entry). **Text only:** eight new prompts in
+  `prompts/` (`28a` to `28h`) and this entry. No code, configuration, install, EAS
+  build or commit: `app.json`, `eas.json`, `package.json`, `patches/` and `src/` are as
+  the other sessions left them. Each prompt carries its preconditions, its owner tasks
+  one dashboard at a time, an iOS checklist, an Android checklist and what it must not
+  do. The owner may flip any call below before a prompt is built, and sends each through
+  the usual two steps: "Review prompt 28a against the code and AGENTS.md, and revise it.",
+  then "Implement prompt 28a."
+  - **The series**, in the order the review recommended:
+    - **28a — setup and the first development build.** New build work: `app.json`'s
+      `ios` block, the icon, the first EAS iOS build (the owner types the Apple login
+      into their own terminal), the APNs key, Clerk's iOS entry, a smoke test, and then
+      the TestFlight question. If Q2 is "native", it also installs
+      `expo-apple-authentication` into that first build, so 28c needs no second one.
+    - **28b — audio.** Finish and verify; code only where a device check fails, on iOS only.
+    - **28c — Sign in with Apple.** New and small: Apple's own button and sheet, account
+      deletion's compliance route, and private email.
+    - **28d — layout, safe areas, system controls and VoiceOver.** Verify and fix.
+    - **28e — alerts (APNs).** Finish and verify on Talebrim's own push identity.
+    - **28f — downloads.** Finish and verify, and settle the backup trade-off (Q4).
+    - **28g — billing (App Store).** Finish and verify, with the store setup of Owner
+      reminders 4.
+    - **28h — App Store submission.** Part A, a store build and TestFlight (also how
+      friends test: it can run any time after 28a, and is recommended after 28b and
+      28c); Part B, the listing and App Review.
+    - No ads prompt (version 2). **EAS builds expected:** one in 28a; none or one in 28b
+      (a patch); none in 28c if the library went into 28a's build; none in 28d to 28g
+      (one more each if 28d uses an EAS simulator build or Q4 chooses a native module);
+      one or more in 28h. Each uses EAS plan resources.
+  - **How each iOS prompt is built** (every prompt repeats the short form):
+    - work on the `ios` branch, never commit to `main`, and commit only when the owner asks;
+    - Android behaves exactly as at its baseline (`android-v1.0` once it exists; until then
+      the owner's Android development build, and the `ios` branch's starting point `bdde930`
+      plus prompts 26 and 27), with iOS differences behind `Platform` checks or `.ios.tsx`
+      files, never by changing shared behaviour; after adding, changing or deleting a
+      platform file, export that platform and look for its code in the bundle (§ Linting
+      and Validation);
+    - no new library without the owner's approval; a native change needs a new development
+      build, and the prompt says so;
+    - prove it on the owner's iPhone over Metro where possible, with a control run that
+      fails without the fix, and say plainly what was seen and what wasn't;
+    - `npm run typecheck`, `npm run lint` and `npm test` pass; the owner gets the standing
+      Android checklist and the prompt's iOS checklist; the build is recorded here; the
+      report ends with § Owner reminders' open items.
+  - **The standing Android checklist** (each prompt repeats it and adds its own):
+    typecheck, lint and tests pass; the Android bundle exports (one platform at a time:
+    two at once ran out of memory); and on the owner's Android development build M10, M11
+    and delete account still speak Google Play and a Test Store purchase works, a real
+    new-chapter alert pops up, a download lands in `downloads/` and carries on after
+    leaving the app, a chapter starts within a few seconds with its lock-screen controls,
+    pauses on unplug and when YouTube starts and autoplays with the screen off, and the
+    tab bar draws with no `expo-blur` error.
+  - **"Where iOS stands" was checked against the code, and held.** What the iPhone showed
+    in Expo Go is the earlier entries' word, not re-run: no device was attached to Metro
+    that day. No platform-suffixed file exists in `src` now. **Every `Platform.OS` and
+    `Platform.select` in `src`**, with what it does on Android, on the iPhone, and which
+    prompt owns it:
+    - `lib/revenuecat.ts`: picks the platform's own key and store (Google Play, the App Store).
+      Built for iOS; Test Store only until the `appl_…` key. **28g.**
+    - `lib/push.ts`: push runs on iOS (Expo Go included) and on Android outside Expo Go; the
+      "New chapters" channel is Android's; the server's `platform` label. Built; Expo Go's token
+      only. **28e.**
+    - `lib/downloads/files.ts`: runs on both; iOS uses `Library/Caches`, URLSession resume data
+      and a foreground session; Android `Paths.document` and a Range resume. Built;
+      Expo Go container only. **28f.**
+    - `lib/audio/player.ts` `SEEK_WHILE_LOADING`: Android sends the seek and the play with the
+      load; iOS loads, seeks, checks, plays. Never run on a phone in a development build. **28b.**
+    - `components/nav/tab-bar.tsx`: `expo-blur` only on iOS before 26 (`expo-glass-effect` on 26
+      and later, neither elsewhere). Traced, not seen by eye; iOS 26 never seen. **28d.**
+    - `constants/accessibility.ts` `TAB_ROLE`: `button` on iOS, `tab` elsewhere. Unheard in
+      VoiceOver. **28d.**
+    - The three `KeyboardAvoidingView`s (`(auth)/sign-in.tsx`, `(auth)/verify.tsx`,
+      `support.tsx`): `padding` on iOS, `height` elsewhere. Seen in Expo Go on one phone. **28d.**
+    - `hooks/use-contact-support.ts`: sends the platform name; the dashboard's
+      `contact-support` function already maps `ios` to "iOS". Nothing to do.
+    - Profile's version line (`versionLine()`): "Web preview" on the web, "Version x (build)" on
+      a phone. Checked in 28a's smoke test.
+    - Web guards that no iPhone reaches: `app/_layout.tsx`'s `touchSession`, `sign-in.tsx`'s web
+      redirect, `lib/confirm.ts`, `hooks/use-screen-reader-enabled.ts`. Nothing to do.
+    - **Not `Platform` but iOS-only code or config that is missing:** `app.json`'s `ios` block, the
+      icon and the `eas.json` iOS settings (**28a**, and `production`/`submit` in **28h**); native
+      Sign in with Apple (**28c**).
+  - **Found in the audit** (the prompts carry the evidence; each is read from source or a
+    page, and "unproven" means only a device can show it):
+    - **Audio releases its session at every in-app pause and chapter end** (28b).
+      `expo-audio` 57.0.5's `Function("pause")` and its completion hook call
+      `deactivateSession()`, which 100 ms later runs `setActive(false)` when nothing plays,
+      unless the player was made with `keepAudioSessionActive`; `player.ts` `load()` pauses
+      first for every chapter, autoplay included. So prompt 28's guess about autoplay with
+      the phone locked is now a source fact, and whether iOS suspends the app inside the
+      gap is the unproven check. The ladder if it stalls, all iOS-only: `keepAudioSessionActive`;
+      no awaited flush plus a cached verdict at the 90% prefetch; `preload()`; then the owner
+      (a two-item playlist or a background task).
+    - **The lock screen's six command handlers are added again at every
+      `setActiveForLockScreen()` call and never removed** (`MediaController.swift`), and
+      `player.ts` calls it after every load (28b). If iOS runs every handler, a lock-screen
+      skip moves 10 seconds × the chapters loaded, and a toggle can cancel itself.
+      Unproven. The fix is once per player and `updateLockScreenMetadata()` on iOS; a full
+      fix is an iOS hunk in the `expo-audio` patch (the owner's yes, and
+      `expo.autolinking.apple.buildFromSource` if iOS builds the module prebuilt).
+    - **Confirmed from source, no fix needed:** the lock screen skips **10 seconds on iOS
+      too** and its scrub bar works; unplugging pauses because `expo-audio` handles the route
+      change (not iOS "by itself"); a call, Siri or another app's audio pauses the narration
+      and it resumes **only when iOS says to**; `playsInSilentMode` makes the category
+      `.playback`, so the silent switch doesn't mute it.
+    - **Clerk's native Apple hook sends only the identity token** (`@clerk/expo` 4.6.8,
+      `useSignInWithApple.ios.js`: `oauth_token_apple`; the authorization code never leaves
+      the phone), so Clerk can't hold a refresh token to revoke, and the answer to prompt
+      28's "who revokes" is: nobody can, today. Apple's TN3194 (2025-10-03) says that
+      without tokens the app must still fulfil the deletion: delete the data and tell the
+      reader how to stop using the Apple Account for the app in Settings. That is what 28c
+      builds; real revocation (the app keeps the code, the server exchanges and stores a
+      refresh token, `delete-account` revokes with a key held as a function secret) only
+      if App Review asks. The hook's non-iOS stub throws, so the button lives in an
+      `apple-button.ios.tsx`; and the Human Interface Guidelines want Apple's own button
+      (`AppleAuthenticationButton`), so on iOS it replaces M1's generic outlined pill: a
+      design deviation, recorded in 28c.
+    - **Private relay replies** (28c): talebrim.com is verified in Resend (return path
+      `send.talebrim.com`), but support replies come from `support@nouvrix.com`, so Apple's
+      portal needs `nouvrix.com` and that address registered (Sign in with Apple for Email
+      Communication), with SPF and DKIM passing (Google Workspace's Admin console), or replies
+      to readers who hide their email bounce.
+    - **The iOS floor is 16.4** (the `ExpoModulesCore` and `expo-audio` podspecs; React
+      Native's own is 15.1), so the oldest phones are the iPhone 8 / X generation and the
+      smallest screen is 375 × 667pt. `ios.deploymentTarget` exists in the app config;
+      leave it. iOS can build a module from source with
+      `expo.autolinking.apple.buildFromSource` (falling back to `…ios`), the twin of the
+      Android entry in `package.json`.
+    - **The icon** must be a 1024 × 1024 PNG saved **without an alpha channel** (the EAS
+      skill: even an all-opaque RGBA file can fail). `assets/Image/logo.png` is 192 × 172
+      RGBA: not an icon.
+    - **Screenshots** (28h): Apple requires 1179 × 2556 or 1206 × 2622 pixels (the Dynamic
+      Island class), no alpha, one to ten, from the running app. The owner's phone is
+      414 × 896pt: a capture is 828 × 1792 (XR, 11) or 1242 × 2688 (XS Max), not an accepted
+      size as it is. The model and pixel ratio are to be read; the routes are a borrowed
+      iPhone 15 or later, EAS Simulator (paid, limited access) or scaling a capture.
+    - **Upload risks** (28h): Apple emails ITMS-91053 for missing privacy-manifest reasons
+      (the scan of `node_modules` is in the prompt), and `microphonePermission: false`
+      leaves out `NSMicrophoneUsageDescription` while `expo-audio` links recording code, so
+      ITMS-90683 may fire. Both are answered at the first upload.
+    - **Apple's text, read 2026-10-08:** no guideline requires an 18+ app to build an age
+      gate (the rating itself lets Apple restrict downloads by account age); 4.5.4 allows
+      opted-in, non-marketing alerts with an in-app opt-out (ours); the age tiers are 4+, 9+,
+      13+, 16+, 18+ and the new questionnaire has been mandatory since 2026-01-31; frequent
+      sexual content or nudity forces 18+; 1.1.4 bans explicit sexual material, and App
+      Review can open any free chapter, so the owner reads the free chapters of every story
+      against it (28h).
+    - **Unproven in Expo Go and left to the prompts that own them:** swipe-back on the
+      reader (`fade`) and the player (`slide_from_bottom`), the longest chapter
+      (about 315,000 characters) in the reader, an iPad in compatibility mode, the
+      iOS 26 glass, `UIDesignRequiresCompatibility` as an opt-out (verify it exists), the
+      Keychain surviving an uninstall (Clerk's token cache is `expo-secure-store`), file
+      protection under locked-phone playback of a download, and the caret and selection colour
+      in text fields (iOS draws its default tint unless `selectionColor` is set).
+    - **Verified fine by reading:** `AppState` `inactive` (parity flushes on it, the other
+      foreground checks use `!== "background"`); the downloads index stores no absolute path
+      or URI, so a changed container path breaks nothing; M5 sets the status bar by theme; the
+      two `Switch`es set `ios_backgroundColor`; `Share` and `Linking.openSettings()` are
+      cross-platform.
+    - **Left alone:** `expo-symbols` and `@expo/ui` sit in `package.json` since the initial
+      commit and nothing in `src` imports them (`@expo/ui` is also pulled in by
+      `expo-router`). Removing them is the owner's call, not iOS's.
+    - **Inherited from rule 5, not iOS's:** the review reader signs in with a fixed code that
+      works only on the Clerk **development** instance, and a store build that signs real
+      readers into a development instance is a launch decision the dashboard's unresolved
+      production cutover still holds.
+  - **Corrections to earlier records** (the entries stay as written; the prompts correct the code):
+    - AGENTS.md (2026-10-06, "iOS downloads as built") and the comment in
+      `lib/downloads/files.ts` cite "App Review 2.23" for keeping downloads out of backups.
+      The guidelines read on 2026-10-08 carry no such item (the old data-storage rule is
+      Apple's file-system guidance). Backup size is a cost to readers, not a rejection
+      risk; 28f corrects the comment.
+    - Prompt 28 cites forum thread 794410 for the icon's alpha channel. That thread is an
+      Xcode 26 beta-4 App Store Connect bug with Icon Composer icons; it shows the message
+      "Icons should not have an alpha channel" but is not the rule. The requirement stands on
+      Apple's icon error (ITMS-90717) and the EAS skill's note.
+    - Prompt 28 says iOS "pauses on unplug by itself": it is `expo-audio` that pauses, on a
+      route change. It also asks what the lock-screen skip interval is on iOS: 10 seconds, as
+      on Android.
+  - **Owner tasks, by vendor** (each prompt lists its own with steps, one dashboard at a
+    time; the lead times are the owner's to start):
+    - **Apple Developer:** enrol (an organization account for Nouvrix LLC needs a D-U-N-S
+      number and legal authority; an individual account is quicker) and find the Team ID —
+      blocks 28a and everything on the iPhone; **the longest lead time, days to weeks.**
+      Register the private-relay domain and address (28c).
+    - **App Store Connect:** accept the Paid Applications Agreement with bank and tax details
+      (blocks 28g and 28h Part B; **days, the second longest**); the app record; the
+      subscription group "Talebrim Unlimited" with three products; the In-App Purchase key; a
+      sandbox tester (28g); an App Store Connect API key, TestFlight testers, the listing,
+      screenshots, the privacy answers, the age rating, the review notes and the review reader
+      (28h).
+    - **The owner's files and phone:** the icon at `assets/Image/app-icon.png` (28a); `eas
+      device:create`, Developer Mode and turning off alerts in Expo Go (28a; Apple can take 24 to
+      72 hours to accept a new device on a new membership); the VoiceOver pass (28d).
+    - **Expo (their terminal):** the first iOS build's Apple login and the push key (28a);
+      `eas credentials` for the App Store Connect key and the `production` environment values
+      (28h).
+    - **Clerk:** the iOS app in Native applications and Apple under SSO connections (28a),
+      on the development instance (rule 5).
+    - **RevenueCat:** the App Store app, the three products on `ad_free` and the `default`
+      offering's packages, and the public `appl_…` key in `.env.local` and EAS (28g).
+    - **Start now:** the Apple enrolment (and the D-U-N-S number), the icon, and the seven
+      answers below. The Paid Applications Agreement starts the day the account opens.
+  - **For the owner to decide**, each with a recommendation:
+    - **Q1 · The bundle ID.** Recommended: `com.talebrim.app`, which matches Android. It is
+      permanent once the app is on the App Store.
+    - **Q2 · Sign in with Apple.** Recommended: **native on iOS only**, keeping Clerk's
+      browser flow for Android and the web: Apple's own sheet and button, no web view, no
+      doubt about guideline 4.8. It needs `expo-apple-authentication`, a new library, so your
+      approval; yes puts it in 28a's first build. The alternative is the browser flow alone,
+      which may pass review (App Review's view of it isn't documented).
+    - **Q3 · iPhone only** for version 1. Recommended: yes, every frame is a phone. An iPad then
+      runs it in compatibility mode, and the owner can switch off Mac and Vision availability
+      in App Store Connect.
+    - **Q4 · Downloads.** Recommended: **stay in the cache folder** for version 1. iOS may empty
+      it under storage pressure, and the app drops the missing entries; build the small native
+      module (Application Support plus the backup flag) if readers report vanished downloads.
+      Apple's guidelines (read 2026-10-08) carry no storage rule either way.
+    - **Q5 · How the uncommitted `ios` work lands.** Recommended: commit it on `ios` in logical
+      commits, run the standing Android checklist, merge to `dev` and `main`, build Android from
+      there (prompt 22's Part C), tag `android-v1.0`, and continue the iOS series from `main`.
+      The alternative, splitting prompts 26 and 27 out of about 120 files, means picking apart
+      files both touched. A development build doesn't need it; a store build that will be tagged does.
+    - **Q6 · The age gate.** Recommended: **M1's "You must be 18+" line is enough for version 1,
+      with the rating at 18+**, because Apple's guidelines require no gate and the rating
+      restricts downloads by account age; add a one-tap "I am 18 or older" step only if you want
+      it, and no date-of-birth gate (it collects data nothing needs). § Content Rules says "show
+      the age gate before content access", so this is your rule to keep or relax.
+    - **Q7 · TestFlight.** Recommended: **after 28b and 28c**, not at the first build, so friends
+      test a build whose audio and sign-in work; it needs the app record, the App Store Connect key
+      and a committed tree (28h Part A).
+  - **Changed in this run:** the eight prompts; here, this entry, Owner reminders (items 3 and 4
+    extended, a new item 5), the "Still ahead" line of the 2026-10-07 status and § Important
+    Constraints' iOS paragraph. No code, no configuration and no migration.
+- **Picked for You as built.** Asked for by the owner on 2026-10-08, who found the
+  rail empty on Discover and asked how it should work: "Implement your professional
+  recommendations now". Built on the `ios` branch beside the iOS work, not committed;
+  Android and iOS alike. No migration, no new library, nothing in the dashboard repo.
+  - **Why it was empty.** `pickedForYouOptions()` (prompt 10 step 3) asked Postgres for
+    stories carrying *every* picked genre at once (`genres @> picks`). A reader who
+    picked two genres, or one no story carries, got nothing; the live catalogue then
+    held four stories, each with one or two tags, and nine of the twelve genres in
+    M2's list had no story. A reader who skipped M2 got the whole catalogue under a
+    "Picked for You" heading, which was not true. Behaviour was ignored.
+  - **The ranking** (`lib/recommend.ts`, pure, tested). It runs on the phone over data
+    the app already holds, so it is instant and works offline.
+    - **What it reads:** the reader's picks (weight 2 each), My List (3, fading), the
+      story the reader is in (2, scaled by how far they got: a fifth at chapter 1, full at
+      chapter 5, fading) and downloads (1.5). A habit halves every 30 days, never below a
+      quarter. Each genre's weights are added up and the top genre counts 1.
+    - **The score** is the reader's weight for each genre a story shares, over the square
+      root of its genre count (so a story matching two of the reader's genres beats one
+      matching one, and a long tag list doesn't win by length), plus 0.5 for an author the
+      reader already has, up to 0.2 for narration (by the share of what they started that
+      they listened to) and 0.15 for a story that went live in the last 30 days. A story
+      sharing no genre and no author is left out: the boosts never list one alone.
+    - **Never offered back:** a story the reader saved, started or downloaded.
+    - **Variety:** of the first five, no genre fills more than two places. At most 20.
+    - **Ties** go to the newer story, then the id, so the order never shuffles.
+    - **The weights are starting values.** Tune them once readers use it.
+  - **The pool** is `recommendCandidatesOptions()` (`lib/queries/catalog.ts`): the newest
+    100 published stories, the same for every reader. Past 100 stories, move the ranking
+    to the server (a view in the dashboard repo): an older story is never offered and a
+    saved one's genres go unread. It replaced `pickedForYouOptions()` and its key.
+  - **What the reader sees** (`hooks/use-picked-for-you.ts`, `PickedForYouView`):
+    - **A rail** called "Picked for You", each story with a one-line caption under its
+      title, two lines at most: "Because you like Romance", "Because you saved {title}",
+      "Because you read {title}" (or "listened to", from the mode they last used),
+      "Because you downloaded {title}" or "More from {author}". The title is in Title Case.
+      The caption is in the card's spoken label too. No match percentage: nothing backs one.
+    - **No rail, for picks no story carries yet:** a rail that says nothing is worse than
+      none. The reader's picks are on Profile → Your genres.
+    - **An invitation, for a reader with no picks and no habits:** "Tell us what you
+      like", "Pick your favourite genres and we'll choose stories for you." and a teal
+      outlined "Choose genres" (`components/discover/taste-invite.tsx`). It never calls a
+      list of the newest stories "picked for you", and it goes as soon as there is
+      anything to go on (a pick, a saved or started story, a download). The hero's
+      `Read or Listen` stays the screen's one ember action.
+    - **Loading, offline, failed:** the carousel's own skeleton, offline line and retry.
+      The stories are required; My List and the positions are waited for while they are on
+      their way, so the rail doesn't reorder a moment after it appears, and ignored if they
+      failed or the phone is offline.
+    - **"See all" is gone from this rail:** it opened Search, and every pick is already on
+      the rail.
+  - **"Trending Now" is not drawn.** It was an empty rail reading "Nothing trending yet",
+    since there is no view-count or reads table to rank by (NO BACKING METRIC). Hidden on
+    the same principle, at my recommendation, and the owner's "implement your
+    recommendations" was read as yes (an assumption, which the owner can flip: put the
+    `CarouselSection` back in `app/(tabs)/index.tsx`). It comes back with a metric, and
+    `queryKeys.catalog.trending()` stays reserved for it. § M3 says so.
+  - **Your genres** (`app/your-genres.tsx`, a pushed route; no frame, for design review).
+    M2 is write-once and never shows again, so a reader who skipped it, or whose taste
+    moved, had no way to say so. Opened from Profile's "Your genres" row (second line: the
+    first three picks, "and 2 more", or "None picked": `genresLine()`, `lib/profile.ts`)
+    and from the invitation. M2's twelve chips, Back, and an ember "Save", dimmed until the
+    picks change. It writes the `onboarding` slice as M2 does, and `useOnboardingSync()`
+    copies it to the account's Clerk `unsafeMetadata`, so the picks follow the reader to a
+    new phone. M2 itself is unchanged and still never re-shown.
+  - **Analytics:** `genres_saved` (`genres`, `from`: `onboarding`, `profile` or
+    `discover`), from M2's Start Reading and Skip (empty) and from Your genres. The slugs
+    are the app's own fixed list: it shows which genres readers want that nothing carries
+    yet. No title, no id.
+  - **Checked:** `typecheck`, `lint` and 648 tests pass (603 before): 30 for the ranking
+    (`lib/__tests__/recommend.test.ts`: the cold-start ladder, any-genre matching, never
+    offered back, the weights, fading, chapters read, each boost, variety, the cap, a
+    stable order, the captions), 12 for the hook (`hooks/__tests__/use-picked-for-you.test.ts`,
+    rendered with `react-test-renderer`: each state, and how My List, the positions and
+    downloads reach the ranking), 3 for `genresLine()`, and the old query's test now
+    covers the pool's. Control runs broke each rule in turn (12 in the ranking, 7 in the
+    hook) and each failed a test; four of the ranking's first run survived (the author
+    boost, freshness, the genre count and the chapters read) because their tests passed on
+    tie-break order alone, and were tightened until they failed. Both bundles export (iOS,
+    then Android) and hold the new code and none of the old line.
+  - **Seen in the web preview** at 393 × 852 (a throwaway route with fixtures, deleted):
+    the invitation card, the rail with captions clamped to two lines under a two-line
+    title, and Your genres with its dimmed Save. **Not seen on a phone** (none was
+    attached) and not with the live catalogue: the ranking has run only on fixtures shaped
+    like it.
+  - **A limit, said plainly:** with four stories, the rail mostly reorders the stories the
+    hero already shows. What changes is the order, the reasons and that it no longer lies.
+    The benefit grows with more stories, each tagged with two or three genres.
+  - **Still open, not built** (the recommendation's later steps, each needing the owner's
+    yes where it touches the dashboard repo): a nightly aggregate for "Trending Now" and a
+    popularity prior; "readers also saved" from co-occurrence; a tropes or tags column on
+    `books`. Hiding the invitation after a reader dismisses it was not built.
+  - **Copy, flagged for the owner** (no frame draws any of it): the captions above, "Tell
+    us what you like", "Pick your favourite genres and we'll choose stories for you.",
+    "Choose genres", "Your genres", "Pick the genres you love. Talebrim uses them, and what
+    you read and save, to choose stories for you.", "Save", "None picked", and "Nothing to
+    pick for you yet." (the rail's empty line, which no state reaches today).
 
 ---
 
@@ -5165,9 +7309,12 @@ deletion on the phone are still to be checked. Measuring M11 found
 NativeWind's rem was 14 on native, which shrank every screen, and an alerts
 loop while offline. Both were fixed the same day; each still needs a look on
 the phone, which was locked (Decisions — 2026-10-01).
-**Next:** prompt 22's Part C (the store setup and the sandbox tests), waiting
-on the owner's Google Play account (Decisions — 2026-10-01, "Prompt 22
-(second review)"). Its Part D was built on 2026-10-01 ("A plan that ends
+**Next:** prompt 22's Part C (the store setup and the sandbox tests) last, once
+the owner's Google Play account exists (Decisions — 2026-10-07, "The Google Play
+setup goes last"; 2026-10-01, "Prompt 22 (second review)"), after the owner's
+VoiceOver and TalkBack pass (`docs/accessibility-checklist.md`). Prompts 26 and
+27 are built (Decisions — 2026-10-07, "Prompt 26 as built"; 2026-10-08, "Prompt 27
+as built"). Its Part D was built on 2026-10-01 ("A plan that ends
 stops a locked chapter that is playing"). Meanwhile RevenueCat runs on its
 Test Store in the development build ("RevenueCat's Test Store until Google
 Play").
@@ -5211,19 +7358,76 @@ reviewed against the code before it is built.
     the phone.
   - Native tabs on iOS, built on 2026-10-02 and not seen on any device: there
     is no iPhone or Mac yet. Its `use-tab-bar-inset.ios.ts` was found missing
-    on 2026-10-03 and restored (its entry).
+    on 2026-10-03 and restored (its entry). Replaced by the circle bar on
+    2026-10-07 (Decisions — 2026-10-07, "The circle bar on iOS").
 - **Prompt 23 is version 2.** Part A, wait-for-free, was built on 2026-10-03
   and live on the server (Decisions — 2026-10-03, "Prompt 23, Part A as
   built"). On 2026-10-06 the owner made version 1 subscription-only, and Part
   A came out of the app and the database again, kept as an archive for version
   2. Parts B (ads) and C were never started (Decisions — 2026-10-06,
   "Version 1 is subscription-only").
+- **iOS (Decisions — 2026-10-06, "iOS starts" and "iOS billing as built"):**
+  the owner has an iPhone. Billing, new-chapter alerts and offline downloads
+  are built for iOS on the `ios` branch (not committed). All three run in Expo
+  Go on the iPhone: alerts are seen there, and the Test Store purchases and the
+  downloads are proven in tests and not yet seen on the phone (Decisions —
+  2026-10-06, "iOS alerts as built", "Test Store purchases in Expo Go" and "iOS
+  downloads as built"). Real purchases wait for App Store Connect, and the
+  Talebrim app itself, with its lock-screen controls, for the Apple Developer
+  Program and the first development build (owner reminder 3).
+- **The bell announces new stories** (both phones; Decisions — 2026-10-06, "The
+  bell announces new stories"). The owner's iPhone had no fault: its bell
+  followed My List only. Built, and seen on the iPhone in Expo Go; not
+  committed.
+- **Alerts run in Expo Go on the iPhone** (Decisions — 2026-10-06, "Alerts in
+  Expo Go on the iPhone"). The "work in the Talebrim mobile app" line was a gate
+  in `lib/push.ts`, not an iPhone limit. Alerts are on for the owner's iPhone,
+  and real alerts from the live job reached it, in the open app and on the lock
+  screen. Not committed.
 - **Waiting on the owner:**
   - Restart Metro with `npx expo start -c`. The running one started before
     `EXPO_PUBLIC_DEVELOPER_EMAIL` was added to `.env.local`, so until then no
     account sees the "Development" group, the owner's included.
   - The one real address still in public history ("The GitHub repos are
     public"): edit the current files only, or rewrite history.
+
+**Status, 2026-10-07** (Decisions — 2026-10-06 and 2026-10-07):
+- **Built on the `ios` branch since `bdde930`, and not committed** (about 60
+  changed or new files). `typecheck` and `lint` are clean and 511 tests pass
+  in 33 suites, run on the shared tree on 2026-10-07.
+  - iOS gets billing, new-chapter alerts and offline downloads, the three
+    that were Android-only. All three run in Expo Go on the iPhone: alerts and
+    downloads are seen there, and the Test Store purchases are proven in a
+    scratch test but not yet seen on the phone (2026-10-06).
+  - The bell announces new stories, a story is dated from when it went live
+    (`published_at`), and the alert's platform label and sound are on the
+    server (2026-10-06).
+  - A downloaded chapter opens from the phone at once, even on a connection
+    that answers nothing, and the Downloads screen has its own headphone
+    (2026-10-07; proven on the iPhone).
+  - The circle tab bar is on iOS too, as Liquid Glass (`expo-blur` 57.0.3,
+    before iOS 26); the native tabs and their inset hook are gone (2026-10-07;
+    read over Metro, not seen by eye, and the iOS 26 glass not seen at all).
+  - The hero banner's title is Title Case and 16px (2026-10-07; proven on the
+    iPhone).
+  - New Audio Releases' and My List's titles are Title Case and run sideways in
+    a loop when they don't fit (2026-10-07; proven on the iPhone).
+- **Not fixed in code: background audio on the iPhone.** Expo Go's iPhone
+  build can't keep a chapter playing once the app leaves the screen. It needs
+  a development build (Decisions — 2026-10-07, "Background audio on the iPhone
+  needs a development build").
+- **Waiting on the owner, three accounts** (Owner reminders 1, 3 and 4):
+  - The Apple Developer Program, which unblocks the first iPhone development
+    build. The agent then runs the background-audio check and asks whether to
+    run TestFlight (Decisions — 2026-10-07, "Sharing the iPhone app with
+    friends").
+  - Google Play, then its RevenueCat setup.
+  - App Store Connect and RevenueCat, for real iPhone purchases.
+- **Still ahead:** committing the `ios` branch, the owner's screen-reader pass
+  (`docs/accessibility-checklist.md`; prompts 26 and 27 are built), and the iOS
+  series 28a to 28h, which prompt 28 wrote on 2026-10-08 (Decisions — 2026-10-08,
+  "Prompt 28 as built"): the owner's answers to its seven questions first, then 28a
+  once the Apple account exists.
 Open before M5 ships:
 - The age gate (§ Content Rules). Every live book is `mature_17`, and nothing
   gates it yet. It needs its own prompt, and a decision on whether M1's 18+
@@ -5778,12 +7982,17 @@ Applied 2026-09-28 from the dashboard repo, additive, with prompt 23a
 | Object                 | What it is                                                         | Readers may                        |
 | ---------------------- | ------------------------------------------------------------------ | ---------------------------------- |
 | `push_tokens`          | one row per phone with alerts on: its Expo push token, one account | select their own                   |
-| `set_push_token(token, enabled)` | `security definer`: true gives the phone's token to the caller, false releases it whoever holds it | call it (`authenticated` only) |
+| `set_push_token(token, enabled, platform)` | `security definer`: true gives the phone's token to the caller and records its platform (`android` by default, or `ios`), false releases it whoever holds it | call it (`authenticated` only) |
 | `chapter_alerts`, `book_alerts`, `push_tickets` | the job's state: chapters found and sent, each book's last alert, Expo's tickets | nothing (server only) |
 | `notify_find_new_chapters()`, `notify_due_books()`, `notify_mark_sent()` | the job's steps | nothing (`service_role` only) |
 
 - Writer: `push_tokens` only through `lib/push.ts`, and only by calling
   `set_push_token()`. Nothing else in the app touches these objects.
+- `push_tokens.platform` is `android` or `ios` (a check; the default is
+  `android`), written by `set_push_token()` from the phone's own system since
+  dashboard migration `20261006190000`; it corrects a token's label when the
+  phone registers again. Nothing reads it yet: the job sends to every token
+  alike (Decisions — 2026-10-06, "The alert's platform label and sound").
 - The Edge Function `notify-new-chapters` (dashboard repo) runs every minute
   from `pg_cron` through `pg_net`, with a shared secret from Vault (every 5
   minutes until migration `20260930130000`; Decisions — 2026-09-30, "Alerts
@@ -5905,7 +8114,12 @@ screens, which stays small because the catalog is mostly text today.
 Postgres. Use this for M3, M4, M7 and M8 instead of querying `books` and then
 counting chapters per row; that N+1 is what makes a list feel slow when a
 trivial query already costs ~450ms. `total_duration_seconds` is **null, not
-zero**, when nothing has a measured duration.
+zero**, when nothing has a measured duration. Since dashboard migration
+`20261006190100` it ends with `published_at`: when the story first went live
+(`books.published_at`, stamped by a trigger when it is published), or
+`created_at` for a story that went live before the column existed. Never
+null. The app dates "new" by it and lists the newest first by it (Decisions —
+2026-10-06, "A story is new from when it went live").
 
 **`chapters_catalog`** — chapter metadata for M4's preview and M9's full list,
 with `has_audio` / `has_text` booleans and **no `script_text`**. Fetch prose
@@ -6025,8 +8239,9 @@ app. Do not create one.
 - Entitlements, restore and receipt validation go through RevenueCat. Supabase may mirror entitlement state for RLS, but RevenueCat is authoritative.
 - **Plans, prices and renewal dates render from RevenueCat offerings/packages.** The prices in the M10 frame are placeholder.
 - The yearly savings badge is **computed** from fetched package prices. Never hardcode a discount percentage.
-- Restore Purchases is mandatory and must be reachable from M10 and M11 (Google Play policy).
-- IAP does not work in Expo Go or on simulators. Plan EAS Build; test on real devices.
+- Restore Purchases is mandatory and must be reachable from M10 and M11 (Google Play and App Store policy).
+- Each store has its own words and its own RevenueCat key: Google Play on Android, the App Store on iOS (`storeWords()`, `lib/billing.ts`). A plan bought through the other store is carried across by RevenueCat, but never bought a second time: only the store that bills it changes or cancels it (`boughtElsewhere()`).
+- Real store purchases do not work in Expo Go or on simulators: plan EAS Build and test them on real devices. Expo Go sells RevenueCat's Test Store purchases, simulated, with the Test Store key (Decisions — 2026-10-06, "Test Store purchases in Expo Go").
 - **Version 1 sells the subscription only.** Free ways past a lock, rewarded ads and wait-for-free (prompt 23), are version 2 and are not built (Decisions — 2026-10-06, "Version 1 is subscription-only"). When they are, these rules stand: rewarded ads need a custom dev client, and an already-unlocked chapter is never gated behind an ad. A free unlock opens one chapter, and only the server writes it: Google's signed callback (server-side verification) calls a function for an ad, and `claim_wait_unlock()` writes the wait-for-free one by the server's clock. The app only asks, shows what the server answered, and opens the chapter once the `unlocks` row, read back, says it is open. An ad is shown only after the reader's own tap, and the reward is the SDK's earned-reward event, never an ad closing. (Decisions — 2026-10-03, "Prompt 23 review" and "Prompt 23, Part A as built", the record for version 2.)
 
 ---
@@ -6040,6 +8255,8 @@ This app is a **reader**. It creates its own per-user tables (unlocks, reading p
 Seed content may live as typed JSON/TS in `data/` for local development.
 
 The maturity flag is per book — respect it per title rather than assuming the whole catalog is mature. Show the age gate before content access. **The enum value is `mature_17`; every user-visible label reads `Mature 18+`.** That split is deliberate and shared with the admin dashboard — see Data Contract.
+
+Naming in user-facing copy (Decisions — 2026-10-07, "Prompt 26 (review)"): the product is written **Talebrim**, with a capital T, in every sentence, label and title, as the plan is ("Talebrim Unlimited", `PLAN_NAME`). The lowercase `talebrim` is the logotype only (M3's header beside the logo). Never "Talebrim Books". The UI says "story" and "stories", and "book" stays in code, schema and query keys; M7's "Books / Audiobooks" toggle and M8's "Books" chip keep the word, because § M7 and the frames set it.
 
 ---
 
@@ -6057,7 +8274,7 @@ Refactor only when needed.
 
 Only create reusable components when necessary. Ask if unsure.
 
-Check `components/ui/` first. Today it holds `Badge`, `Button`, `Chip`, `Cover`, `ProgressBar` (prompt 21), `Screen`, `SegmentedControl`, `Sheet` (a sheet route's scrim and frame, prompt 23a), `TextLink` (prompt 22; its `tone` is `muted` by default, or `destructive` for M11's Sign out and Delete account, prompt 25) and the `Body`/`Heading` type helpers. Add others there when a screen first needs them.
+Check `components/ui/` first. Today it holds `Badge`, `Button`, `Chip`, `Cover`, `MarqueeText` (2026-10-07), `ProgressBar` (prompt 21), `Screen`, `SegmentedControl`, `Sheet` (a sheet route's scrim and frame, prompt 23a), `TextLink` (prompt 22; its `tone` is `muted` by default, or `destructive` for M11's Sign out and Delete account, prompt 25) and the `Body`/`Heading` type helpers. Add others there when a screen first needs them.
 
 Components take data via props and do not fetch. Fetching lives in `hooks/`.
 
@@ -6192,6 +8409,50 @@ Command Prompt's `%LOCALAPPDATA%`, which PowerShell rejects.
   phone was on 8081 (`adb -d reverse --list` shows the mapping, and 8081's
   `/json/list` names the phone; 8082's lists no target).
 
+**Learned on 2026-10-06 (the owner's iPhone, in Expo Go):**
+- **The iPhone's live state can be read.** While Expo Go has the app open, the
+  iPhone is a debug target of this PC's Metro: `curl localhost:8081/json/list`
+  names it "host.exp.Exponent (iPhone)", and its `webSocketDebuggerUrl` takes a
+  Chrome DevTools Protocol client. Two traps:
+  - Metro's inspector refuses a client that sends no `Origin` (401), and
+    Expo's layer then drops one whose origin isn't its own server base URL,
+    which here is `http://127.0.0.1:8081`: not `localhost`, not the PC's
+    network address. A socket that opens and closes at once (1006) is that.
+  - React Native's `Promise` isn't a native one, so `awaitPromise` doesn't
+    wait. Start the work with `setTimeout`, put the result on `globalThis`,
+    and read it in a second call.
+- **What to do with it.** With `ws` (already in `node_modules`) and that
+  origin, `Runtime.evaluate` runs in the app. Metro's `__r.getModules()` is a
+  Map whose entries carry a `verboseName` (`src/lib/query-client.ts`), so
+  `__r(id)` reaches the app's own modules: the QueryClient (its cache, with
+  each query's time, state and observers), the Supabase client (its Realtime
+  channel) and the stores. React's DevTools hook (`__REACT_DEVTOOLS_GLOBAL_HOOK__`)
+  walks the fibers for what a screen renders, and `measureInWindow` gives where
+  it sits. The replayed console shows the `[catalog-sync]` log. Read only,
+  unless the owner has asked: a temporary in-memory change (a `setQueryData`,
+  a store `setState`) is restored at once, and nothing is written to the
+  account or the database.
+- **A lib edit reloads the whole app.** Fast Refresh can't apply a change to a
+  non-component module, so the app reloads and the iPhone drops off
+  `/json/list` for about 15 seconds.
+- **Two exports at once can fail.** `expo export` for both platforms in
+  parallel ran out of memory, and the iOS one then failed loading
+  `lightningcss`'s native binary. Run them one after the other.
+
+**Learned on 2026-10-07 (checking the tab bar on the iPhone):**
+- **Listed is not loaded.** After a reconnect the iPhone is back on
+  `/json/list` before its bundle has run: `__r` and the DevTools hook are
+  missing for a while. Poll until both exist and the hook has a fiber root.
+- **A tap without adb.** A tab's own `onPress` (the `TabItem` fiber's
+  Pressable, `memoizedProps.onPress`) emits `tabPress` and navigates as a
+  touch does. Route components are named by file, such as
+  `Profile(./(tabs)/profile.tsx)`. A host view with no ref has no public
+  instance; `nativeFabricUIManager.measureInWindow(fiber.stateNode.node, cb)`
+  measures it, and follows a scroll view's offset.
+- **Animation on the UI thread.** CDP can't read Reanimated's frames. A
+  temporary `useAnimatedReaction` that sends each value back with
+  `scheduleOnRN` traces every frame; remove it afterwards.
+
 ---
 
 ## Communication Style
@@ -6221,7 +8482,7 @@ Use:
 - AsyncStorage for local persistence
 - backend route handlers or Edge Functions for anything needing a service-role key
 
-**iOS is in scope** (decided by the owner on 2026-09-29; Decisions — 2026-09-29, "iOS in scope"). It is built after Android v1, through prompt 28 (an audit and plan, no code) and the iOS series it writes. Until then, what is Android-only stays Android-only: billing, new-chapter alerts, downloads and the `expo-audio` patch. Every V1 frame is a 393 × 852dp Android frame, so iOS layout, safe areas and App Store review specifics are settled in that series, not assumed.
+**iOS is in scope** (decided by the owner on 2026-09-29; Decisions — 2026-09-29, "iOS in scope"). The owner started it early, on 2026-10-06, on the `ios` branch. Prompt 28 (an audit and plan, no code) wrote the iOS series, 28a to 28h, on 2026-10-08, before the Android tag (Decisions — 2026-10-08, "Prompt 28 (review)" and "Prompt 28 as built"). Each prompt of the series is built on the `ios` branch with Android unchanged, and the `expo-audio` patch stays Android-only. (Billing's, new-chapter alerts' and offline downloads' code run on iOS too since 2026-10-06, on the `ios` branch; real purchases wait for App Store Connect, and alerts in the Talebrim app itself for the Apple account and a development build (in Expo Go on the iPhone they already run, as do Test Store purchases and downloads): Decisions — 2026-10-06, "iOS billing as built", "iOS alerts as built", "Alerts in Expo Go on the iPhone", "Test Store purchases in Expo Go" and "iOS downloads as built".) Every V1 frame is a 393 × 852dp Android frame, so iOS layout, safe areas and App Store review specifics are settled in that series, not assumed.
 
 ---
 

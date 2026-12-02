@@ -37,6 +37,7 @@ export const seedBooks: BookCatalogRow[] = [
     total_duration_seconds: 43200,
     created_at: "2026-01-10T00:00:00Z",
     updated_at: "2026-08-01T00:00:00Z",
+    published_at: "2026-01-10T00:00:00Z",
   },
   {
     id: "00000000-0000-0000-0000-000000000002",
@@ -59,6 +60,7 @@ export const seedBooks: BookCatalogRow[] = [
     total_duration_seconds: null,
     created_at: "2026-02-14T00:00:00Z",
     updated_at: "2026-07-20T00:00:00Z",
+    published_at: "2026-02-14T00:00:00Z",
   },
   {
     id: "00000000-0000-0000-0000-000000000003",
@@ -79,6 +81,7 @@ export const seedBooks: BookCatalogRow[] = [
     total_duration_seconds: 28800,
     created_at: "2025-11-02T00:00:00Z",
     updated_at: "2026-09-01T00:00:00Z",
+    published_at: "2025-11-02T00:00:00Z",
   },
   {
     id: "00000000-0000-0000-0000-000000000004",
@@ -99,6 +102,7 @@ export const seedBooks: BookCatalogRow[] = [
     total_duration_seconds: null,
     created_at: "2026-03-05T00:00:00Z",
     updated_at: "2026-08-15T00:00:00Z",
+    published_at: "2026-03-05T00:00:00Z",
   },
   {
     id: "00000000-0000-0000-0000-000000000005",
@@ -122,6 +126,7 @@ export const seedBooks: BookCatalogRow[] = [
     total_duration_seconds: 19800,
     created_at: "2026-04-18T00:00:00Z",
     updated_at: "2026-09-10T00:00:00Z",
+    published_at: "2026-04-18T00:00:00Z",
   },
 ];
 

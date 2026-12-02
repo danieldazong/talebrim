@@ -1,5 +1,6 @@
-import { router } from "expo-router";
-import { useState } from "react";
+import { useBottomTabBarHeight } from "expo-router/tabs";
+import { router, useScrollToTop } from "expo-router";
+import { useRef, useState } from "react";
 import { FlatList, StyleSheet, useWindowDimensions, View } from "react-native";
 
 import { ContinueSection } from "@/components/library/continue-card";
@@ -18,8 +19,7 @@ import {
 } from "@/components/library/library-states";
 import { Screen } from "@/components/ui";
 import { openResumeTarget } from "@/hooks/use-continue";
-import { useLibrary } from "@/hooks/use-library";
-import { useTabBarInset } from "@/hooks/use-tab-bar-inset";
+import { useLibrary, type LibraryGridBook } from "@/hooks/use-library";
 import type { LibrarySegment } from "@/lib/library";
 import { layout } from "@/theme";
 
@@ -42,7 +42,10 @@ function openBook(id: string) {
 }
 
 export default function Library() {
-  const tabBarInset = useTabBarInset();
+  const tabBarHeight = useBottomTabBarHeight();
+  // A tap on Library's tab while Library is on screen scrolls back to the top.
+  const listRef = useRef<FlatList<LibraryGridBook>>(null);
+  useScrollToTop(listRef);
   const { width, fontScale } = useWindowDimensions();
   // Screen state, never persisted. Books is the default.
   const [segment, setSegment] = useState<LibrarySegment>("books");
@@ -69,6 +72,7 @@ export default function Library() {
     // `edges=["top"]` only: the tab bar carries its own bottom inset, as on M3.
     <Screen edges={["top"]}>
       <FlatList
+        ref={listRef}
         className="no-scrollbar"
         data={ready?.books ?? []}
         keyExtractor={(book) => book.bookId}
@@ -97,7 +101,7 @@ export default function Library() {
         }
         ListEmptyComponent={emptyState}
         // The last row clears the mini player and the tab bar, as on M3.
-        contentContainerStyle={{ paddingBottom: tabBarInset + 16 }}
+        contentContainerStyle={{ paddingBottom: tabBarHeight + 16 }}
         showsVerticalScrollIndicator={false}
       />
     </Screen>

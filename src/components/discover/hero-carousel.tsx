@@ -16,6 +16,7 @@ import { scheduleOnRN } from "react-native-worklets";
 
 import { HeroCard } from "@/components/discover/hero-card";
 import { useHeroMayAdvance } from "@/hooks/use-hero-carousel";
+import { useReduceMotionEnabled } from "@/hooks/use-reduce-motion-enabled";
 import { track as trackEvent } from "@/lib/analytics";
 import { resolveCoverUrl } from "@/lib/covers";
 import { HERO_ADVANCE_MS, HERO_SETTLE_MS, HERO_SLIDE_MS, settlePage, wrapPage } from "@/lib/hero";
@@ -33,8 +34,12 @@ const SWIPE_SLOP = 12;
 
 const DOT_SIZE = 6;
 const DOT_ACTIVE_WIDTH = 16;
-/** `muted/40`, as the inactive dot was drawn before it animated. */
-const DOT_IDLE_COLOR = `${colors.muted}66`;
+/**
+ * `muted/60` (`99`): the dots say how many stories there are, so the ones not
+ * on show need 3:1 against `bg`. The `muted/40` they were drawn in measured
+ * 2.13:1; this is 3.31 (`contrast.test.ts`).
+ */
+const DOT_IDLE_COLOR = `${colors.muted}99`;
 
 /**
  * Slides the track to `target` (one of the copies included), then settles on
@@ -62,6 +67,8 @@ function slideTo(
 
 const SLIDE: WithTimingConfig = { duration: HERO_SLIDE_MS, easing: SLIDE_EASING };
 const SETTLE: WithTimingConfig = { duration: HERO_SETTLE_MS, easing: SETTLE_EASING };
+/** With Reduce Motion on, a swipe or a screen reader's step lands at once. */
+const INSTANT: WithTimingConfig = { duration: 0 };
 
 /** From the pan's start, on the JS thread: one event per swipe. */
 function trackSwipe() {
@@ -117,6 +124,9 @@ export function HeroCarousel({ books, publicCdnDomain, onPressBook }: HeroCarous
   // The app in front, no Reduce Motion, no screen reader (`useHeroMayAdvance()`).
   const mayAdvance = useHeroMayAdvance();
   const running = mayAdvance && !touching && !swiped && loops;
+  // The reader's own moves (a swipe let go, a screen reader's step) still
+  // follow them, but with Reduce Motion on they land without the glide.
+  const settle = useReduceMotionEnabled() ? INSTANT : SETTLE;
 
   // A new timer after each landing, so every story gets its full 7 seconds.
   // It counts only while Discover is on screen: focus events start and stop
@@ -160,7 +170,7 @@ export function HeroCarousel({ books, publicCdnDomain, onPressBook }: HeroCarous
     })
     .onEnd((event) => {
       const target = settlePage(dragStart.get(), position.get(), -event.velocityX / width, count);
-      slideTo(position, target, count, SETTLE, setPage);
+      slideTo(position, target, count, settle, setPage);
     })
     .onFinalize(() => {
       scheduleOnRN(setTouching, false);
@@ -179,7 +189,7 @@ export function HeroCarousel({ books, publicCdnDomain, onPressBook }: HeroCarous
 
   function onAccessibilityAction(event: AccessibilityActionEvent) {
     const step = event.nativeEvent.actionName === "increment" ? 1 : -1;
-    slideTo(position, page + step, count, SETTLE, setPage);
+    slideTo(position, page + step, count, settle, setPage);
   }
 
   return (

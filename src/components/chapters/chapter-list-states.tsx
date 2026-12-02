@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Text, View } from "react-native";
 
 import { Button } from "@/components/ui";
+import { CHECK_CONNECTION_LINE, OFFLINE_TITLE, TRY_AGAIN_LABEL } from "@/constants/copy";
 import { colors } from "@/theme";
 
 // M9's non-list states — prompt 20 step 12. All on `bg`, below the header,
@@ -42,13 +43,13 @@ type MessageStatus = "offline" | "failed" | "empty";
 const MESSAGES: Record<MessageStatus, Message> = {
   offline: {
     icon: "cloud-offline-outline",
-    message: "You're offline.",
+    message: OFFLINE_TITLE,
     caption: "This story's chapters aren't saved on this device yet. They'll load when you reconnect.",
   },
   failed: {
     icon: "alert-circle-outline",
     message: "We couldn't load the chapters.",
-    caption: "Check your connection and try again.",
+    caption: CHECK_CONNECTION_LINE,
   },
   empty: {
     icon: "book-outline",
@@ -75,7 +76,9 @@ export function ChapterListMessage({ status, onRetry }: ChapterListMessageProps)
       <Text className="font-ui text-muted text-center text-sm" maxFontSizeMultiplier={1.5}>
         {caption}
       </Text>
-      {status === "failed" ? <Button label="Retry" variant="secondary" className="mt-2" onPress={onRetry} /> : null}
+      {status === "failed" ? (
+        <Button label={TRY_AGAIN_LABEL} variant="secondary" className="mt-2" onPress={onRetry} />
+      ) : null}
     </View>
   );
 }

@@ -1,6 +1,14 @@
 /// <reference types="jest" />
 
-import { alertBookId, isAlertsFrom, permissionFrom, shouldAskForAlerts } from "@/lib/alerts";
+import {
+  ALERTS_UNAVAILABLE_LINE,
+  alertBookId,
+  alertsBlockedLine,
+  alertsStatusWords,
+  isAlertsFrom,
+  permissionFrom,
+  shouldAskForAlerts,
+} from "@/lib/alerts";
 
 // New-chapter alerts' pure rules (prompt 23a). The SDK and the server are
 // `lib/push.ts`'s, and are checked on the development build.
@@ -39,6 +47,46 @@ describe("shouldAskForAlerts", () => {
 
   it("never asks where push can't run", () => {
     expect(shouldAskForAlerts({ ...ask, available: false })).toBe(false);
+  });
+
+  it("never asks again after iOS's one prompt was refused: that is blocked", () => {
+    // iOS reports a refusal as denied, and it can't be asked again.
+    expect(permissionFrom({ granted: false, canAskAgain: false })).toBe("blocked");
+    expect(shouldAskForAlerts({ ...ask, permission: "blocked" })).toBe(false);
+  });
+});
+
+// Decisions — 2026-10-06, "iOS alerts as built". Android's words are pinned
+// verbatim: they are what they were before iOS.
+describe("the alerts rows' words", () => {
+  it("says the state, and nothing while the permission is read", () => {
+    for (const system of ["android", "ios"] as const) {
+      expect(alertsStatusWords("on", system)).toBe("On");
+      expect(alertsStatusWords("off", system)).toBe("Off");
+      expect(alertsStatusWords("loading", system)).toBe("");
+    }
+  });
+
+  it("names the phone's own settings when the system has blocked alerts", () => {
+    expect(alertsStatusWords("blocked", "android")).toBe("Off in Android settings");
+    expect(alertsStatusWords("blocked", "ios")).toBe("Off in Settings");
+  });
+
+  it("points to the mobile app, on either system, where push can't run", () => {
+    expect(alertsStatusWords("unavailable", "android")).toBe("In the Talebrim mobile app");
+    expect(alertsStatusWords("unavailable", "ios")).toBe("In the Talebrim mobile app");
+  });
+});
+
+describe("the alerts sheet's lines", () => {
+  it("tells a blocked reader where to turn alerts back on, in the system's words", () => {
+    expect(alertsBlockedLine("android")).toBe("Notifications for Talebrim are turned off in Android's settings.");
+    expect(alertsBlockedLine("ios")).toBe("Notifications for Talebrim are turned off in Settings.");
+  });
+
+  it("names no system where push can't run", () => {
+    expect(ALERTS_UNAVAILABLE_LINE).toBe("New chapter alerts work in the Talebrim mobile app.");
+    expect(ALERTS_UNAVAILABLE_LINE).not.toMatch(/Android|iPhone|iOS/);
   });
 });
 

@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Cover, SegmentedControl, type SegmentedOption } from "@/components/ui";
+import { useAnnounce, useAnnounceDownloadsDone } from "@/hooks/use-announce";
 import type { ChapterSortOrder, DownloadAllState } from "@/lib/chapter-list";
 import { colors, layout } from "@/theme";
 
@@ -141,6 +142,7 @@ export function ChapterSortBar({ order, onChange, download }: ChapterSortBarProp
  * it is disabled: nothing can download without a connection.
  */
 function DownloadAll({ state, online, preparing, onDownloadAll, onCancel }: DownloadAllSlot) {
+  useAnnounceDownloadsDone(state.kind);
   switch (state.kind) {
     case "hidden":
       return null;
@@ -211,11 +213,10 @@ function DownloadAll({ state, online, preparing, onDownloadAll, onCancel }: Down
 
 /** Why chapters failed to download, under the sort bar, until the reader tries again. */
 export function DownloadFailureLine({ message }: { message: string }) {
+  // It appears under a bar the focus is still on: said, so it has no live region.
+  useAnnounce(message);
   return (
-    <View
-      accessibilityLiveRegion="polite"
-      className="flex-row items-start gap-2 border-b border-raised px-4 py-2.5"
-    >
+    <View className="flex-row items-start gap-2 border-b border-raised px-4 py-2.5">
       <Ionicons name="alert-circle-outline" size={16} color={colors.muted} style={{ marginTop: 2 }} />
       <Text className="font-ui text-muted flex-1 text-[13px] leading-[18px]" maxFontSizeMultiplier={1.3}>
         {message}
@@ -224,10 +225,17 @@ export function DownloadFailureLine({ message }: { message: string }) {
   );
 }
 
-/** The sort bar while the list loads. */
+/**
+ * The sort bar while the list loads. Decorative: the rows' skeleton below it
+ * says "Loading chapters", so this one is left out for screen readers.
+ */
 export function ChapterSortBarSkeleton() {
   return (
-    <View className="border-b border-raised px-4 py-1">
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      className="border-b border-raised px-4 py-1"
+    >
       <View className={`h-11 rounded-pill bg-surface ${SORT_WIDTH}`} />
     </View>
   );

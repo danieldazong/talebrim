@@ -3,6 +3,7 @@ import { Pressable, Text, View, type LayoutChangeEvent } from "react-native";
 
 import { ReaderPill } from "@/components/reader/reader-pill";
 import type { ReaderFaces, ReaderPalette } from "@/components/reader/reader-theme";
+import { usePressed } from "@/hooks/use-pressed";
 import type { ReaderBlock, ReaderSpan } from "@/lib/chapter-text";
 
 /**
@@ -23,6 +24,29 @@ function Span({ span, faces }: { span: ReaderSpan; faces: ReaderFaces }) {
   if (span.bold) return <Text className={span.italic ? faces.boldItalic : faces.bold}>{span.text}</Text>;
   if (span.italic) return <Text className={faces.italic}>{span.text}</Text>;
   return span.text;
+}
+
+/**
+ * "Previous chapter", a component of its own so a finger on it re-renders only
+ * the link, never the whole chapter above it.
+ */
+function PreviousChapterLink({ palette, onPress }: { palette: ReaderPalette; onPress: () => void }) {
+  const { pressed, handlers } = usePressed();
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Previous chapter"
+      onPress={onPress}
+      {...handlers}
+      className="mt-2 min-h-11 justify-center px-4"
+      style={{ opacity: pressed ? 0.6 : 1 }}
+    >
+      <Text className={`font-ui-medium text-[15px] ${palette.text}`} maxFontSizeMultiplier={1.3}>
+        Previous chapter
+      </Text>
+    </Pressable>
+  );
 }
 
 type ChapterBodyProps = {
@@ -141,19 +165,7 @@ export const ChapterBody = memo(function ChapterBody({
               />
             )
           ) : null}
-          {onPrevious ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Previous chapter"
-              onPress={onPrevious}
-              className="mt-2 min-h-11 justify-center px-4"
-              style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
-            >
-              <Text className={`font-ui-medium text-[15px] ${palette.text}`} maxFontSizeMultiplier={1.3}>
-                Previous chapter
-              </Text>
-            </Pressable>
-          ) : null}
+          {onPrevious ? <PreviousChapterLink palette={palette} onPress={onPrevious} /> : null}
         </View>
       ) : null}
     </Pressable>

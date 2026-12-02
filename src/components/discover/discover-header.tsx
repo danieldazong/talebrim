@@ -5,6 +5,7 @@ import { Pressable, Text, View } from "react-native";
 
 import { images } from "@/constants/images";
 import { useUnreadUpdates } from "@/hooks/use-updates";
+import { updatesBellLabel } from "@/lib/updates";
 import { colors } from "@/theme";
 
 type DiscoverHeaderProps = {
@@ -28,6 +29,7 @@ const LOGO_SIZE = { width: 22, height: 20 };
  */
 export function DiscoverHeader({ onPressSearch }: DiscoverHeaderProps) {
   const unread = useUnreadUpdates();
+  const hasNew = unread.chapters + unread.stories > 0;
 
   return (
     <View className="flex-row items-center justify-between px-4 py-3">
@@ -49,20 +51,19 @@ export function DiscoverHeader({ onPressSearch }: DiscoverHeaderProps) {
           <Ionicons name="search" size={20} color={colors.body} />
         </Pressable>
 
-        {/* Updates (2026-09-30): new chapters of the stories on My List, with
+        {/* Updates (2026-09-30): new chapters of the stories on My List, and
+            since 2026-10-06 new stories the reader doesn't follow, with
             alerts' on/off row. A teal dot while any is new; the label says
-            how many, since a dot is colour alone. */}
+            what, since a dot is colour alone. */}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={
-            unread > 0 ? `Updates, ${unread} new ${unread === 1 ? "chapter" : "chapters"}` : "Updates"
-          }
+          accessibilityLabel={updatesBellLabel(unread)}
           hitSlop={8}
           onPress={() => router.push("/updates")}
           className="icon-btn icon-btn--round"
         >
           <Ionicons name="notifications-outline" size={20} color={colors.body} />
-          {unread > 0 ? (
+          {hasNew ? (
             <View
               pointerEvents="none"
               className="absolute right-2 top-2 h-2.5 w-2.5 rounded-pill border-2 border-bg bg-teal"

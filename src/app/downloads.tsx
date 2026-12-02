@@ -27,12 +27,22 @@ function goBack() {
   else router.replace("/");
 }
 
-/** A chapter opens in the reader when its text is downloaded, else in the player. Pushed, so back returns here. */
+/** A chapter's row opens in the reader when its text is downloaded, else in the player. Pushed, so back returns here. */
 function openChapter(entry: DownloadEntry) {
   router.push({
     pathname: entry.text ? "/reader/[chapterId]" : "/player/[chapterId]",
     params: { chapterId: entry.chapterId },
   });
+}
+
+/**
+ * The headphone beside a chapter with both parts: its narration, in the
+ * player, playing at once, as M7's resume button opens it. Without it the only
+ * way to the audio of a chapter with text was the reader's Listen. Pushed, so
+ * back returns here.
+ */
+function listenToChapter(entry: DownloadEntry) {
+  router.push({ pathname: "/player/[chapterId]", params: { chapterId: entry.chapterId, play: "1" } });
 }
 
 /** A book still downloading opens M9, where each chapter's progress and Cancel are. */
@@ -131,6 +141,7 @@ export default function DownloadsRoute() {
               online={online}
               now={now}
               onOpenChapter={openChapter}
+              onListenChapter={listenToChapter}
               onRemoveBook={removeBookDownloads}
             />
           )}
@@ -191,7 +202,7 @@ function NoDownloads() {
       <Text className="font-ui text-muted text-center text-sm" maxFontSizeMultiplier={1.5}>
         {downloadsAvailable()
           ? "Download chapters from a story's chapter list to read and listen with no connection."
-          : "Downloads work in the Talebrim app for Android."}
+          : "Downloads work in the Talebrim mobile app."}
       </Text>
     </View>
   );

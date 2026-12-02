@@ -46,6 +46,7 @@ export type CarouselBookRow = Pick<
   | "total_duration_seconds"
   | "created_at"
   | "updated_at"
+  | "published_at"
 >;
 
 /** The column subset M8's result rows render — `lib/queries/search.ts` selects exactly these. */

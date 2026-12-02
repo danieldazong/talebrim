@@ -220,10 +220,10 @@
 
 /* Bottom nav — three-item, AGENTS.md § Layout. Each tab fills an equal
    slot. The selected one is its dark glyph alone on an ember circle, which
-   slides from tab to tab (components/nav/tab-bar.tsx, where the circle is
-   drawn); the others are an outline icon over a `nav__label`. */
+   slides from tab to tab; the others are an outline icon over a `nav__label`.
+   No background: components/nav/tab-bar.tsx draws the glass and the circle. */
 @utility nav {
-  @apply h-14 flex-row rounded-pill bg-raised px-2;
+  @apply h-14 flex-row rounded-pill px-2;
 }
 @utility nav__item {
   @apply flex-1 items-center justify-center;

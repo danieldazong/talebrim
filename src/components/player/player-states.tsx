@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Text, View } from "react-native";
 
 import { Button } from "@/components/ui";
+import { CHECK_CONNECTION_LINE, OFFLINE_TITLE, TRY_AGAIN_LABEL } from "@/constants/copy";
 import { colors } from "@/theme";
 import type { PlayerStatus } from "@/types/states";
 
@@ -23,12 +24,12 @@ function messageFor(status: MessageStatus, chapterNumber: number | null): Messag
       return {
         icon: "alert-circle-outline",
         message: "We couldn't load this chapter.",
-        caption: "Check your connection and try again.",
+        caption: CHECK_CONNECTION_LINE,
       };
     case "offline":
       return {
         icon: "cloud-offline-outline",
-        message: "You're offline.",
+        message: OFFLINE_TITLE,
         caption: "This chapter isn't saved on this device yet. It will open when you reconnect.",
       };
     case "unavailable":
@@ -96,7 +97,7 @@ export function PlayerStateMessage({
         </Text>
       ) : null}
       {status === "failed" ? (
-        <Button label="Retry" variant="outlined" className="mt-2" onPress={onRetry} />
+        <Button label={TRY_AGAIN_LABEL} variant="outlined" className="mt-2" onPress={onRetry} />
       ) : null}
       {status === "unavailable" ? (
         <Button label="Go back" variant="outlined" className="mt-2" onPress={onBack} />

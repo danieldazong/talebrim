@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Pressable, Text, View } from "react-native";
 
 import type { ReaderPalette } from "@/components/reader/reader-theme";
+import { usePressed } from "@/hooks/use-pressed";
 
 type ReaderTopBarProps = {
   palette: ReaderPalette;
@@ -27,14 +28,18 @@ export function ReaderTopBar({
   onBack,
   onOpenSettings,
 }: ReaderTopBarProps) {
+  const back = usePressed();
+  const aa = usePressed();
+
   return (
     <View className={`h-16 flex-row items-center border-b px-4 ${palette.page} ${palette.hairline}`}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Back"
         onPress={onBack}
+        {...back.handlers}
         className="h-11 w-11 items-center justify-center"
-        style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+        style={{ opacity: back.pressed ? 0.6 : 1 }}
       >
         <Ionicons name="chevron-back" size={24} color={palette.colors.text} />
       </Pressable>
@@ -68,8 +73,9 @@ export function ReaderTopBar({
         accessibilityRole="button"
         accessibilityLabel="Reading settings"
         onPress={onOpenSettings}
+        {...aa.handlers}
         className="h-11 w-11 items-center justify-center"
-        style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+        style={{ opacity: aa.pressed ? 0.6 : 1 }}
       >
         <Text className={`font-ui-semibold text-base ${palette.text}`} maxFontSizeMultiplier={1.3}>
           Aa

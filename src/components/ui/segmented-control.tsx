@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
 export type SegmentedOption<T extends string> = {
@@ -36,8 +37,10 @@ const TRACK_CLASS = {
  * wrong segment, a known defect (AGENTS.md § Known design-file defects), so
  * the fill is derived from `value` and nothing else.
  *
- * 44dp tall: a `bg` track with 4dp of padding around 36dp segments, each
- * given 4dp of hit slop above and below to reach the 44dp touch target.
+ * 44dp tall: a track with 4dp of padding around the segments, each given 5dp
+ * of hit slop above and below to reach the 44dp touch target. The `bg` track
+ * leaves 36dp segments (46dp with the slop), the `surface` track's 1dp border
+ * leaves 34dp (44dp with it: 4dp left M7's and M9's controls 2dp short).
  */
 export function SegmentedControl<T extends string>({
   options,
@@ -47,6 +50,10 @@ export function SegmentedControl<T extends string>({
   track = "bg",
   className = "",
 }: SegmentedControlProps<T>) {
+  // Which segment a finger is on. Plain state, not a style function: beside a
+  // className a style function never renders (`hooks/use-pressed.ts`).
+  const [pressedValue, setPressedValue] = useState<T | null>(null);
+
   return (
     <View
       accessibilityRole="radiogroup"
@@ -61,12 +68,14 @@ export function SegmentedControl<T extends string>({
             accessibilityRole="radio"
             accessibilityLabel={option.label}
             accessibilityState={{ selected }}
-            hitSlop={{ top: 4, bottom: 4 }}
+            hitSlop={{ top: 5, bottom: 5 }}
             onPress={() => {
               if (!selected) onChange(option.value);
             }}
+            onPressIn={() => setPressedValue(option.value)}
+            onPressOut={() => setPressedValue(null)}
             className={`flex-1 items-center justify-center rounded-pill px-1 ${selected ? "bg-muted/25" : ""}`}
-            style={({ pressed }) => ({ opacity: pressed && !selected ? 0.7 : 1 })}
+            style={{ opacity: pressedValue === option.value && !selected ? 0.7 : 1 }}
           >
             {/* Shrinks rather than truncates at large system text sizes. */}
             <Text

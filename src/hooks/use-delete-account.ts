@@ -7,6 +7,7 @@ import { useIsOnline } from "@/hooks/use-downloads";
 import { useEntitlement } from "@/hooks/use-entitlement";
 import { flushAnalyticsWithin, resetAnalytics, track } from "@/lib/analytics";
 import { releaseAudio, stopForSignOut } from "@/lib/audio/player";
+import { storeOfEntitlement } from "@/lib/billing";
 import { confirmDestructive } from "@/lib/confirm";
 import { clearParityQueue, flushWithin } from "@/lib/parity/writer";
 import { DELETE_PROBLEMS, deleteAccountMessage, deleteOutcome, type DeleteOutcome } from "@/lib/profile";
@@ -111,9 +112,13 @@ export function useDeleteAccount() {
     }
     setProblem(null);
     const renews = entitlement.data?.active === true && entitlement.data.willRenew;
+    // The plan is cancelled where it is billed, not where the phone buys: a Google
+    // Play plan opened on an iPhone is still cancelled in Google Play. A plan with
+    // no store page (the Test Store, a promotional grant) keeps the Play words.
+    const billedBy = storeOfEntitlement(entitlement.data?.store ?? null) ?? "play";
     confirmDestructive({
       title: "Delete your account?",
-      message: deleteAccountMessage(renews),
+      message: deleteAccountMessage(renews, billedBy),
       action: "Delete account",
       onConfirm: () => void deleteNow(),
     });

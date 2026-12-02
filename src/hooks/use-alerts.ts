@@ -1,7 +1,7 @@
 import { useAuth } from "@clerk/expo";
 import { router, useFocusEffect, useNavigation } from "expo-router";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { AppState, Linking } from "react-native";
+import { AccessibilityInfo, AppState, Linking } from "react-native";
 
 import { track } from "@/lib/analytics";
 import { shouldAskForAlerts, type AlertsFrom, type AlertsPermission } from "@/lib/alerts";
@@ -25,15 +25,18 @@ function log(...args: unknown[]) {
 }
 
 export type AlertsView =
-  /** The web preview or Expo Go: alerts need the Android app. */
+  /** The web preview or Expo Go: alerts need the Talebrim mobile app. */
   | { status: "unavailable" }
   /** Reading the system's permission. */
   | { status: "loading" }
   /** The ask: "Notify me" or "Not now". */
   | { status: "off" }
   | { status: "on" }
-  /** Android's settings have notifications off for this app. */
+  /** The phone's settings have notifications off for this app. */
   | { status: "blocked" };
+
+/** The ask, as the sheet draws it while the system's prompt is up. */
+const ASKING: AlertsView = { status: "off" };
 
 export type AlertsSheet = {
   view: AlertsView;
@@ -48,8 +51,8 @@ export type AlertsSheet = {
 /**
  * Alerts on this phone for this account: what the sheet shows, and the
  * alerts rows on Updates and M11 (`alertsStatusWords()`). The system's
- * permission is read now, and again when the reader comes back from
- * Android's settings.
+ * permission is read now, and again when the reader comes back from the
+ * phone's settings.
  */
 export function useAlertsStatus(): AlertsView {
   const enabled = useNotificationsStore((state) => state.enabled);
@@ -86,12 +89,18 @@ export function useAlertsStatus(): AlertsView {
 /**
  * The alerts sheet (`app/alerts.tsx`): what it shows, and its answers. Each
  * answer closes it through `close`. Closing it any other way while it asks
- * (the scrim, Android back) counts as "Not now".
+ * (the scrim, the system's back) counts as "Not now".
  */
 export function useAlertsSheet(from: AlertsFrom, close: () => void): AlertsSheet {
   const navigation = useNavigation();
-  const view = useAlertsStatus();
+  const status = useAlertsStatus();
   const [requesting, setRequesting] = useState(false);
+  // The system's prompt takes the app out of the foreground and brings it
+  // back, which reads the permission again while "Notify me" is still waiting
+  // on it. Answered "Don't allow" (iOS's one prompt), the sheet would show
+  // "blocked" for a moment as it closes. While the prompt is up the sheet stays
+  // the ask, spinner and all, and `notifyMe()` decides what happens next.
+  const view = requesting ? ASKING : status;
   /** The reader answered: a close after it is no "Not now". */
   const answered = useRef(false);
   /** The ask was shown, once per open. */
@@ -103,7 +112,7 @@ export function useAlertsSheet(from: AlertsFrom, close: () => void): AlertsSheet
     track("notify_prompt_shown", { from });
   }, [view.status, from]);
 
-  // The scrim, Android back, or anything else that removes the sheet.
+  // The scrim, the system's back, or anything else that removes the sheet.
   useEffect(
     () =>
       navigation.addListener("beforeRemove", () => {
@@ -137,6 +146,8 @@ export function useAlertsSheet(from: AlertsFrom, close: () => void): AlertsSheet
     answered.current = true;
     useNotificationsStore.getState().setEnabled(true);
     track("notify_prompt_accepted", { from });
+    // The sheet closes on the button the focus was on: say what it did.
+    AccessibilityInfo.announceForAccessibility("New chapter alerts are on");
     close();
   }
 
@@ -146,6 +157,7 @@ export function useAlertsSheet(from: AlertsFrom, close: () => void): AlertsSheet
     useNotificationsStore.getState().setEnabled(false);
     track("alerts_turned_off", {});
     turnOffAlerts().catch((error: unknown) => log("turn off failed", error));
+    AccessibilityInfo.announceForAccessibility("New chapter alerts are off");
     close();
   }
 
@@ -200,8 +212,8 @@ function useNotificationsHydrated(): boolean {
 /**
  * The phone's token and the server, from the root navigator:
  * - at each sign-in, and each start signed in, the server learns whether this
- *   phone alerts this account (`syncAlerts()`). Alerts turned off in
- *   Android's settings since count as off, here too. Released otherwise, so
+ *   phone alerts this account (`syncAlerts()`). Alerts turned off in the
+ *   phone's settings since count as off, here too. Released otherwise, so
  *   a token a previous account left on this phone stops alerting it.
  * - when the phone's token changes, with alerts on, the new one is registered.
  * Offline, the next start tries again.

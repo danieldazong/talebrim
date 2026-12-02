@@ -3,6 +3,8 @@ import { Pressable, Text, View } from "react-native";
 
 import { PLAN_NAME } from "@/constants/plan";
 import type { PreviewChapter } from "@/hooks/use-book-detail";
+import { usePressed } from "@/hooks/use-pressed";
+import { measured } from "@/lib/chapter-list";
 import { formatDuration } from "@/lib/format";
 import { colors } from "@/theme";
 
@@ -32,18 +34,21 @@ type ChapterPreviewRowProps = {
  * the check mark with its "Read" label (a finished state nothing records).
  */
 export function ChapterPreviewRow({ chapter, onOpen }: ChapterPreviewRowProps) {
+  const press = usePressed();
   const locked = chapter.state.kind === "locked";
   const downloaded = chapter.state.kind === "downloaded";
   const heading = chapter.title
     ? `${chapter.number}. ${chapter.title}`
     : `Chapter ${chapter.number}`;
-  // An unmeasured file still says it is audio — "Duration unknown" alone
-  // would hide that the chapter is narrated. Never "00:00".
+  // An unmeasured file (no length, or a length of 0) still says it is audio —
+  // "Duration unknown" alone would hide that the chapter is narrated. Never
+  // "00:00", as on M9.
+  const seconds = measured(chapter.audioDurationSeconds);
   const audio = !chapter.hasAudio
     ? null
-    : chapter.audioDurationSeconds === null
+    : seconds === null
       ? "Audio · duration unknown"
-      : `${formatDuration(chapter.audioDurationSeconds)} audio`;
+      : `${formatDuration(seconds)} audio`;
 
   return (
     <Pressable
@@ -58,8 +63,11 @@ export function ChapterPreviewRow({ chapter, onOpen }: ChapterPreviewRowProps) {
         .filter((part) => part !== null)
         .join(". ")}
       onPress={() => onOpen(chapter)}
+      {...press.handlers}
       className="flex-row items-center gap-3 rounded-card border border-raised bg-surface px-4 py-3"
-      style={({ pressed }) => ({ minHeight: CHAPTER_ROW_HEIGHT, opacity: pressed ? 0.7 : 1 })}
+      // Opacity only. The old style function also set `minHeight: CHAPTER_ROW_HEIGHT`,
+      // which never applied on a device; it stays out so the layout doesn't move.
+      style={{ opacity: press.pressed ? 0.7 : 1 }}
     >
       <View className="flex-1">
         <Text

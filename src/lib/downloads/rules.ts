@@ -215,6 +215,39 @@ export function refreshParts(
   };
 }
 
+/**
+ * Whether M5 (`part` "text") or M6 (`part` "audio") reads a chapter from its
+ * download at once, instead of waiting on the live checks (Decisions —
+ * 2026-10-07, "Downloaded chapters open from the phone"). Offline, always:
+ * the entry is all there is, and the 30-day window then decides between
+ * opening it and saying to connect. Online, when the download has the part
+ * this screen shows and is within the window: the access check runs beside
+ * the open and wins if it finds the chapter locked (the download is deleted
+ * and the screen falls back to the live path), but it never holds the screen
+ * up. A connection that says it is up and answers nothing would otherwise
+ * leave the skeleton on screen for a minute or more, with the whole chapter
+ * already on the phone. A download without the part (narration only, opened
+ * in the reader) leaves the screen on the live path, which has the part.
+ */
+export function readsFromDownload(
+  entry: DownloadEntry,
+  part: "text" | "audio",
+  online: boolean,
+  now: number,
+): boolean {
+  if (!online) return true;
+  return entry[part] !== null && withinOfflineWindow(entry.verifiedAt, now);
+}
+
+/**
+ * How long M5 and M6 wait, opening a download, for the server's copy of the
+ * reading place (another device may have left a newer one) before opening at
+ * this phone's own. Two seconds covers a normal answer on this project's
+ * small instance (about 450 ms a request); a dead connection costs no more.
+ * The newer place, if it comes, applies on the next open, as it always has.
+ */
+export const DOWNLOAD_PLACE_WAIT_MS = 2_000;
+
 /** A download the player can use with no network: narration on disk, within its window. */
 export function playableOffline(entry: DownloadEntry, now: number): boolean {
   return entry.audio !== null && withinOfflineWindow(entry.verifiedAt, now);
@@ -264,8 +297,8 @@ export function downloadCandidates(
 /**
  * M4's download button (Decisions — 2026-09-30), from M9's "Download all"
  * state for the book. What it shows, and what a tap does:
- * - unavailable: downloads don't run here (iOS, the web): opens Downloads,
- *   which says they work in the Android app
+ * - unavailable: downloads don't run here (the web preview): opens Downloads,
+ *   which says they work in the mobile app
  * - loading: the chapter list isn't known yet: disabled
  * - offline: nothing can download: disabled
  * - ready: downloads the book, after the size confirmation

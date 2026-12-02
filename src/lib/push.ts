@@ -1,21 +1,35 @@
 // New-chapter alerts — prompt 23a. The app's one push client.
 // No React, no hooks, no JSX (AGENTS.md § lib/).
 //
-// Android only while iOS scope is open (AGENTS.md § Important Constraints).
-// Push runs only in an Android build made from this project: not in the web
-// build's server render (no `window`: the trap prompt 21a's analytics fell
-// into), not on the web, and not in Expo Go, whose Android build dropped
-// remote push in SDK 53. Everywhere else every call below is a no-op.
+// Android and iOS (iOS since 2026-10-06: Decisions — 2026-10-06, "iOS alerts
+// as built"). Push runs in an Android build made from this project, and on
+// the iPhone in a build made from it or in Expo Go (the same day: Decisions —
+// 2026-10-06, "Alerts in Expo Go on the iPhone"). Not in the web build's
+// server render (no `window`: the trap prompt 21a's analytics fell into), not
+// on the web, and not in Expo Go on Android, which dropped remote push in SDK
+// 53 and throws when asked for a token. Everywhere else every call below is a
+// no-op.
+//
+// In Expo Go on the iPhone the token belongs to Expo Go, not to Talebrim: an
+// alert arrives as Expo Go's, over Expo's own Apple key. That is how an iPhone
+// without the Apple Developer Program tests alerts. A reader's phone never
+// runs Expo Go, so it changes nothing for them.
+//
+// Android's alerts go through Firebase, iOS's through Apple's push service
+// (APNs), whose key EAS makes for the app at its first iOS build. Both give
+// the same kind of Expo push token, and the server holds both through the one
+// `set_push_token()`.
 //
 // `expo-notifications` (57.0.21) is `require`d on first use, never imported
 // at the top: importing it logs a warning in Expo Go, and it starts its own
 // token bookkeeping at import.
 //
 // This module makes the app's one permission request, from the alerts
-// sheet's "Notify me" and nowhere else; playback never asks. The "New
-// chapters" channel is created there, and when a reader with alerts on signs
-// in, never at launch: on Android 13+ the system ties its prompt to the
-// first channel.
+// sheet's "Notify me" and nowhere else; playback never asks. On Android the
+// "New chapters" channel is created there, and when a reader with alerts on
+// signs in, never at launch: on Android 13+ the system ties its prompt to the
+// first channel. iOS has no channels, and shows its prompt once: a refusal
+// there can only be undone in Settings.
 //
 // The server knows a phone's token only through `set_push_token()`
 // (dashboard migration 20260928120000), which keeps one account per phone.
@@ -29,9 +43,9 @@
 import { isRunningInExpoGo } from "expo";
 import Constants from "expo-constants";
 import type * as Notifications from "expo-notifications";
-import { Platform } from "react-native";
+import { LogBox, Platform } from "react-native";
 
-import { alertBookId, permissionFrom, type AlertsPermission } from "@/lib/alerts";
+import { alertBookId, permissionFrom, type AlertsPermission, type AlertsSystem } from "@/lib/alerts";
 import { supabase } from "@/lib/supabase";
 
 /**
@@ -63,11 +77,32 @@ export const ALERTS_CHANNEL_ID = "chapter-alerts";
  */
 const OLD_ALERTS_CHANNEL_ID = "new-chapters";
 
-const AVAILABLE = typeof window !== "undefined" && Platform.OS === "android" && !isRunningInExpoGo();
+const AVAILABLE =
+  typeof window !== "undefined" &&
+  (Platform.OS === "ios" || (Platform.OS === "android" && !isRunningInExpoGo()));
 
 export function pushAvailable(): boolean {
   return AVAILABLE;
 }
+
+/**
+ * The system this phone runs, for the words around its notification settings
+ * (`lib/alerts.ts`). Meaningful where push runs; the web gets Android's, and
+ * never shows them.
+ */
+export function alertsSystem(): AlertsSystem {
+  return Platform.OS === "ios" ? "ios" : "android";
+}
+
+/**
+ * What iOS is asked for: an alert and its sound, never a badge (no alert sets
+ * one). iOS shows its prompt once, whatever is asked, so the options are
+ * settled here. Android reads none of it: `expo-notifications` passes only the
+ * running platform's own key to the system.
+ */
+const PERMISSION_REQUEST: Notifications.NotificationPermissionsRequest = {
+  ios: { allowAlert: true, allowBadge: false, allowSound: true },
+};
 
 type Sdk = typeof Notifications;
 
@@ -75,8 +110,9 @@ let sdk: Sdk | null = null;
 /** This phone's Expo push token, once fetched this session. */
 let phoneToken: string | null = null;
 /**
- * The device (Firebase) token behind it: the last one this module fetched or
- * the SDK reported. A report of the same token is no change (`onPushTokenChange()`).
+ * The device token behind it (Firebase's on Android, APNs's on iOS): the last
+ * one this module fetched or the SDK reported. A report of the same token is
+ * no change (`onPushTokenChange()`).
  */
 let deviceToken: string | null = null;
 /** Calls to `set_push_token()`, one at a time. */
@@ -94,6 +130,15 @@ function log(...args: unknown[]) {
  */
 function load(): Sdk {
   if (sdk !== null) return sdk;
+  // In Expo Go the SDK warns, in development, that it isn't fully supported
+  // there (on import, and again at the first token). Push is meant to run
+  // there on the iPhone, so the two are kept out of LogBox, before either fires.
+  if (isRunningInExpoGo()) {
+    LogBox.ignoreLogs([
+      "functionality is not fully supported in Expo Go",
+      "Android Push notifications (remote notifications)",
+    ]);
+  }
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only where push can run (see above)
   const loaded = require("expo-notifications") as Sdk;
   loaded.setNotificationHandler({
@@ -115,8 +160,10 @@ function load(): Sdk {
  * on a secure lock screen (every live book is `mature_17`). Creating it again
  * only updates its name and description; the reader's own settings for it
  * stand. The first, default-importance channel is deleted on the way.
+ * Channels are Android's: iOS has none, and shows every alert as the app's.
  */
 async function ensureChannel(client: Sdk): Promise<void> {
+  if (Platform.OS !== "android") return;
   await client.setNotificationChannelAsync(ALERTS_CHANNEL_ID, {
     name: "New chapters",
     description: "New chapters of the stories on your My List.",
@@ -133,7 +180,9 @@ function deviceTokenText(token: Notifications.DevicePushToken): string | null {
 
 /**
  * The phone's Expo push token. Asks Expo's server the first time in a session,
- * so it needs the network then. Android needs no permission for it.
+ * so it needs the network then. It needs no permission on either system: the
+ * permission only lets an alert show. (iOS also builds it for the right Apple
+ * environment, development or production, from the build's own profile.)
  *
  * The device token is fetched here and handed on, so the Expo token is made
  * from exactly that token, and the report the fetch sets off is known as no
@@ -158,7 +207,14 @@ async function getPhoneToken(client: Sdk): Promise<string> {
 function setServerToken(enabled: boolean): Promise<void> {
   const run = serverQueue.then(async () => {
     const token = await getPhoneToken(load());
-    const { error } = await supabase.rpc("set_push_token", { p_token: token, p_enabled: enabled });
+    // The platform is the server's label for the token (dashboard migration
+    // 20261006190000). A build before it sent none, and the server then read
+    // 'android'; an iPhone's alerts would have carried that wrong label.
+    const { error } = await supabase.rpc("set_push_token", {
+      p_token: token,
+      p_enabled: enabled,
+      p_platform: alertsSystem(),
+    });
     if (error) throw error;
   });
   serverQueue = run.catch(() => undefined);
@@ -172,7 +228,7 @@ export async function getAlertsPermission(): Promise<AlertsPermission> {
 }
 
 /**
- * "Notify me": the channel, then the system's prompt if it can still be
+ * "Notify me": Android's channel, then the system's prompt if it can still be
  * shown, then, once granted, the token to the server. Returns the permission
  * it ended with; alerts are on only when that is "granted". The registration
  * isn't waited for: offline, the next start registers (`syncAlerts()`).
@@ -182,7 +238,7 @@ export async function requestAlerts(): Promise<AlertsPermission> {
   const client = load();
   await ensureChannel(client);
   let permission = permissionFrom(await client.getPermissionsAsync());
-  if (permission === "can_ask") permission = permissionFrom(await client.requestPermissionsAsync());
+  if (permission === "can_ask") permission = permissionFrom(await client.requestPermissionsAsync(PERMISSION_REQUEST));
   if (permission === "granted") {
     setServerToken(true).catch((error: unknown) => log("register failed", error));
   }
@@ -198,7 +254,7 @@ export function turnOffAlerts(): Promise<void> {
 /**
  * Each sign-in, each start signed in, and each change of the phone's token:
  * tells the server whether this phone alerts this account. `on` registers it,
- * with the channel created again in case Android's data was cleared.
+ * with Android's channel created again in case its data was cleared.
  * Otherwise it is released, so a token another account left on this phone (a
  * sign-out that never reached the server) stops alerting it. Throws when the
  * server can't be reached; the next start tries again.

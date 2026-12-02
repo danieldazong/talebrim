@@ -1,11 +1,11 @@
 /// <reference types="jest" />
 
-import { alertsStatusWords } from "@/lib/alerts";
 import {
   accountIdentity,
   accountSpokenLabel,
   deleteAccountMessage,
   deleteOutcome,
+  genresLine,
   planLabel,
   planState,
   signOutMessage,
@@ -116,6 +116,23 @@ describe("accountIdentity", () => {
   });
 });
 
+describe("genresLine", () => {
+  it("says none are picked", () => {
+    expect(genresLine([])).toBe("None picked");
+  });
+
+  it("names up to three picks, in words", () => {
+    expect(genresLine(["romance"])).toBe("Romance");
+    expect(genresLine(["romance", "dark_romance", "sci_fi"])).toBe("Romance, Dark Romance, Sci-fi");
+  });
+
+  it("counts the rest", () => {
+    expect(genresLine(["romance", "werewolf", "vampire", "fantasy", "hfy"])).toBe(
+      "Romance, Werewolf, Vampire and 2 more",
+    );
+  });
+});
+
 describe("planState and planLabel", () => {
   it("reads an active entitlement as Unlimited, the plan's name without Talebrim", () => {
     expect(planState({ active: true }, false)).toBe("ad_free");
@@ -175,14 +192,19 @@ describe("signOutMessage", () => {
 
 describe("deleteAccountMessage", () => {
   it("says what goes, and that it can't be undone", () => {
-    expect(deleteAccountMessage(false)).toBe(
-      "Your account, reading places, My List and unlocked chapters are deleted, and downloads are removed from this phone. This can't be undone.",
-    );
+    for (const store of ["play", "app"] as const) {
+      expect(deleteAccountMessage(false, store)).toBe(
+        "Your account, reading places, My List and unlocked chapters are deleted, and downloads are removed from this phone. This can't be undone.",
+      );
+    }
   });
 
-  it("tells a subscriber whose plan renews to cancel it first", () => {
-    expect(deleteAccountMessage(true)).toMatch(
+  it("tells a subscriber whose plan renews to cancel it first, in the store that bills it", () => {
+    expect(deleteAccountMessage(true, "play")).toMatch(
       /This can't be undone\.\n\nYour Talebrim Unlimited subscription isn't cancelled by this: cancel it in Google Play first\.$/,
+    );
+    expect(deleteAccountMessage(true, "app")).toMatch(
+      /This can't be undone\.\n\nYour Talebrim Unlimited subscription isn't cancelled by this: cancel it in your Apple Account settings first\.$/,
     );
   });
 });
@@ -195,16 +217,6 @@ describe("deleteOutcome", () => {
     expect(deleteOutcome(500)).toBe("failed");
     expect(deleteOutcome(502)).toBe("failed");
     expect(deleteOutcome(null)).toBe("failed");
-  });
-});
-
-describe("alertsStatusWords", () => {
-  it("says the state, and nothing while the permission is read", () => {
-    expect(alertsStatusWords("on")).toBe("On");
-    expect(alertsStatusWords("off")).toBe("Off");
-    expect(alertsStatusWords("blocked")).toBe("Off in Android settings");
-    expect(alertsStatusWords("unavailable")).toBe("In the Talebrim app for Android");
-    expect(alertsStatusWords("loading")).toBe("");
   });
 });
 

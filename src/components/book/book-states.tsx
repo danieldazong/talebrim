@@ -4,6 +4,7 @@ import { Text, View } from "react-native";
 import { BOOK_CONTENT_TOP, BOOK_COVER_WIDTH } from "@/components/book/book-header";
 import { CHAPTER_ROW_HEIGHT } from "@/components/book/chapter-preview-row";
 import { Button } from "@/components/ui";
+import { CHECK_CONNECTION_LINE, OFFLINE_TITLE, TRY_AGAIN_LABEL } from "@/constants/copy";
 import { colors } from "@/theme";
 
 // M4's non-content states — prompt 12 step 15. All on the `bg` surface.
@@ -73,13 +74,32 @@ export function BookNotFound({ onBack }: BookNotFoundProps) {
   return (
     <View className="flex-1 items-center justify-center gap-3 px-8" accessibilityLiveRegion="polite">
       <Ionicons name="book-outline" size={32} color={colors.muted} />
-      <Text className="text-heading text-center text-xl" maxFontSizeMultiplier={1.3}>
+      <Text accessibilityRole="header" className="text-heading text-center text-xl" maxFontSizeMultiplier={1.3}>
         This story isn&apos;t available
       </Text>
       <Text className="font-ui text-muted text-center text-sm" maxFontSizeMultiplier={1.5}>
         It may have been taken down, or the link is out of date.
       </Text>
       <Button label="Go back" variant="secondary" className="mt-2" onPress={onBack} />
+    </View>
+  );
+}
+
+/**
+ * Offline with the story never fetched (prompt 26 step 5): a paused query has
+ * no data and is not an error. Not available's twin, without its button: no
+ * retry is needed, the story loads by itself on reconnect.
+ */
+export function BookOffline() {
+  return (
+    <View className="flex-1 items-center justify-center gap-3 px-8" accessibilityLiveRegion="polite">
+      <Ionicons name="cloud-offline-outline" size={32} color={colors.muted} />
+      <Text className="font-ui text-body text-center text-base" maxFontSizeMultiplier={1.5}>
+        {OFFLINE_TITLE}
+      </Text>
+      <Text className="font-ui text-muted text-center text-sm" maxFontSizeMultiplier={1.5}>
+        This story isn&apos;t saved on this device yet. It will load when you reconnect.
+      </Text>
     </View>
   );
 }
@@ -92,14 +112,29 @@ type RetryProps = {
 export function BookError({ onRetry }: RetryProps) {
   return (
     <View className="flex-1 items-center justify-center gap-3 px-8" accessibilityLiveRegion="polite">
-      <Ionicons name="cloud-offline-outline" size={32} color={colors.muted} />
+      <Ionicons name="alert-circle-outline" size={32} color={colors.muted} />
       <Text className="font-ui text-body text-center text-base" maxFontSizeMultiplier={1.5}>
         We couldn&apos;t load this story.
       </Text>
       <Text className="font-ui text-muted text-center text-sm" maxFontSizeMultiplier={1.5}>
-        Check your connection and try again.
+        {CHECK_CONNECTION_LINE}
       </Text>
-      <Button label="Retry" variant="secondary" className="mt-2" onPress={onRetry} />
+      <Button label={TRY_AGAIN_LABEL} variant="secondary" className="mt-2" onPress={onRetry} />
+    </View>
+  );
+}
+
+/** Offline with the chapters never fetched — inline, while the header stays on screen. */
+export function ChaptersOffline() {
+  return (
+    <View
+      className="items-center gap-3 rounded-card border border-raised px-4 py-6"
+      accessibilityLiveRegion="polite"
+    >
+      <Ionicons name="cloud-offline-outline" size={24} color={colors.muted} />
+      <Text className="font-ui text-body text-center text-sm" maxFontSizeMultiplier={1.5}>
+        {`${OFFLINE_TITLE} The chapters will load when you reconnect.`}
+      </Text>
     </View>
   );
 }
@@ -111,11 +146,11 @@ export function ChaptersError({ onRetry }: RetryProps) {
       className="items-center gap-3 rounded-card border border-raised px-4 py-6"
       accessibilityLiveRegion="polite"
     >
-      <Ionicons name="cloud-offline-outline" size={24} color={colors.muted} />
+      <Ionicons name="alert-circle-outline" size={24} color={colors.muted} />
       <Text className="font-ui text-body text-center text-sm" maxFontSizeMultiplier={1.5}>
-        We couldn&apos;t load the chapters. Check your connection and try again.
+        {`We couldn't load the chapters. ${CHECK_CONNECTION_LINE}`}
       </Text>
-      <Button label="Retry" variant="secondary" onPress={onRetry} />
+      <Button label={TRY_AGAIN_LABEL} variant="secondary" onPress={onRetry} />
     </View>
   );
 }

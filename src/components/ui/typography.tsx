@@ -4,10 +4,11 @@ type Props = {
   className?: string;
 } & Omit<TextProps, "className">;
 
-/** Fraunces heading in champagne — AGENTS.md § Design System. */
+/** Fraunces heading in champagne — AGENTS.md § Design System. A heading to screen readers. */
 export function Heading({ className = "", ...rest }: Props) {
   return (
     <Text
+      accessibilityRole="header"
       className={`text-heading text-3xl leading-9 ${className}`}
       maxFontSizeMultiplier={1.3}
       {...rest}

@@ -1,8 +1,9 @@
 import { useUser } from "@clerk/expo";
 import * as Application from "expo-application";
-import { router } from "expo-router";
-import { useState } from "react";
-import { Linking, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { router, useScrollToTop } from "expo-router";
+import { useBottomTabBarHeight } from "expo-router/tabs";
+import { useRef, useState } from "react";
+import { AccessibilityInfo, Linking, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { AccountCard, AccountCardSkeleton } from "@/components/profile/account-card";
 import { SettingsGroup, SettingsHeading, SettingsRow } from "@/components/profile/settings-row";
@@ -12,20 +13,30 @@ import { THEME_LABEL } from "@/components/reader/reader-theme";
 import { Screen, TextLink } from "@/components/ui";
 import { LEGAL_URLS } from "@/constants/legal";
 import { useAlertsStatus } from "@/hooks/use-alerts";
+import { useAnnounce } from "@/hooks/use-announce";
 import { useDeleteAccount } from "@/hooks/use-delete-account";
 import { useDownloadEntries } from "@/hooks/use-downloads";
 import { useEntitlement, useFreeReaderPreview } from "@/hooks/use-entitlement";
 import { useIsDeveloper } from "@/hooks/use-is-developer";
 import { usePurchase } from "@/hooks/use-purchase";
 import { useSignOut } from "@/hooks/use-sign-out";
-import { useTabBarInset } from "@/hooks/use-tab-bar-inset";
 import { alertsStatusWords } from "@/lib/alerts";
 import { isAnalyticsOptedOut, optInToAnalytics, optOutOfAnalytics, track } from "@/lib/analytics";
+import { storeWords } from "@/lib/billing";
 import { confirmDestructive } from "@/lib/confirm";
 import { setFreeReaderPreview } from "@/lib/dev-preview";
 import { openPlans } from "@/lib/paywall";
-import { RESTORE_SUCCEEDED, accountIdentity, planState, signOutMessage, versionLine } from "@/lib/profile";
-import { billingAvailable, billingUnavailableLine } from "@/lib/revenuecat";
+import {
+  RESTORE_SUCCEEDED,
+  accountIdentity,
+  genresLine,
+  planState,
+  signOutMessage,
+  versionLine,
+} from "@/lib/profile";
+import { alertsSystem } from "@/lib/push";
+import { billingAvailable, billingStore, billingUnavailableLine } from "@/lib/revenuecat";
+import { useOnboardingStore } from "@/store/onboarding-store";
 import { useReaderStore } from "@/store/reader-store";
 import { layout } from "@/theme";
 
@@ -44,7 +55,10 @@ function openLink(url: string) {
 }
 
 export default function Profile() {
-  const tabBarInset = useTabBarInset();
+  const tabBarHeight = useBottomTabBarHeight();
+  // A tap on Profile's tab while Profile is on screen scrolls back to the top.
+  const scrollRef = useRef<ScrollView>(null);
+  useScrollToTop(scrollRef);
   const { isLoaded, user } = useUser();
   const isDeveloper = useIsDeveloper();
   const entitlement = useEntitlement();
@@ -55,9 +69,10 @@ export default function Profile() {
     // `edges=["top"]` only: the tab bar carries its own bottom inset, as on M7.
     <Screen edges={["top"]}>
       <ScrollView
+        ref={scrollRef}
         className="no-scrollbar"
         // The last line clears the mini player and the tab bar, as on M7.
-        contentContainerStyle={[styles.content, { paddingBottom: tabBarInset + 16 }]}
+        contentContainerStyle={[styles.content, { paddingBottom: tabBarHeight + 16 }]}
         showsVerticalScrollIndicator={false}
       >
         <Text accessibilityRole="header" className="text-heading text-[26px] leading-8" maxFontSizeMultiplier={1.3}>
@@ -113,6 +128,7 @@ function ReadingSection() {
   const setFontSize = useReaderStore((state) => state.setFontSize);
   const setLineSpacing = useReaderStore((state) => state.setLineSpacing);
   const setAtkinsonEnabled = useReaderStore((state) => state.setAtkinsonEnabled);
+  const genres = genresLine(useOnboardingStore((state) => state.selectedGenres));
   const [sheetOpen, setSheetOpen] = useState(false);
 
   const fontName = atkinsonEnabled ? "Atkinson Hyperlegible" : "Literata";
@@ -145,7 +161,17 @@ function ReadingSection() {
           onPress={openSheet}
           accessibilityLabel={`Theme, ${themeName}. Opens reading settings.`}
         />
-        {/* Every platform: off Android, Downloads says they need the Android app. */}
+        {/* The genres behind "Picked for You". M2 never shows again, so this is
+            where they change (the owner's recommendation, 2026-10-08). */}
+        <SettingsRow
+          icon="pricetags-outline"
+          label="Your genres"
+          detail={genres}
+          trailing={CHEVRON}
+          onPress={() => router.push({ pathname: "/your-genres", params: { from: "profile" } })}
+          accessibilityLabel={`Your genres, ${genres}. Opens your genres.`}
+        />
+        {/* Every platform: on the web preview, Downloads says they need the mobile app. */}
         <SettingsRow
           icon="download-outline"
           label="Downloads & offline storage"
@@ -180,13 +206,15 @@ function AccountSection() {
   const { running, message, restore } = usePurchase("profile");
   const [restoreNote, setRestoreNote] = useState<string | null>(null);
   const alerts = useAlertsStatus();
-  const alertsWords = alertsStatusWords(alerts.status);
+  const alertsWords = alertsStatusWords(alerts.status, alertsSystem());
   // PostHog keeps the opt-out on the device, so sign-out keeps it too.
   const [analyticsOn, setAnalyticsOn] = useState(() => !isAnalyticsOptedOut());
 
   async function restorePurchase() {
     if (!billingAvailable()) {
-      setRestoreNote(billingUnavailableLine());
+      const line = billingUnavailableLine();
+      setRestoreNote(line);
+      AccessibilityInfo.announceForAccessibility(line);
       return;
     }
     setRestoreNote(null);
@@ -219,7 +247,8 @@ function AccountSection() {
           trailing={running === "restore" ? { kind: "spinner" } : CHEVRON}
           disabled={running !== null}
           onPress={() => void restorePurchase()}
-          accessibilityLabel="Restore purchase from your Google account"
+          // The account of the store this phone pays through, as M10's Restore says it.
+          accessibilityLabel={`Restore purchase from your ${storeWords(billingStore() ?? "play").account}`}
         />
         <SettingsRow
           icon="notifications-outline"
@@ -240,9 +269,10 @@ function AccountSection() {
         />
       </SettingsGroup>
 
+      {/* Said to a screen reader where it is set: `usePurchase` for a restore's
+          result, above for "not available". So it has no live region. */}
       {restoreLine ? (
         <Text
-          accessibilityLiveRegion="polite"
           className="font-ui text-body mt-3 px-1 text-sm leading-5"
           maxFontSizeMultiplier={1.5}
         >
@@ -316,6 +346,8 @@ function Footer({ showHealthProbe }: { showHealthProbe: boolean }) {
   const deletion = useDeleteAccount();
   const [signingOut, setSigningOut] = useState(false);
   const busy = signingOut || deletion.deleting;
+  // Deleting is refused or fails with focus on the link that asked: say why.
+  useAnnounce(deletion.message);
 
   // The app's only sign-out path. It records and flushes first, signs out
   // of Clerk, then clears the phone: downloads included, so it says so.
@@ -359,7 +391,6 @@ function Footer({ showHealthProbe }: { showHealthProbe: boolean }) {
       />
       {deletion.message ? (
         <Text
-          accessibilityLiveRegion="polite"
           className="font-ui text-body px-4 text-center text-sm leading-5"
           maxFontSizeMultiplier={1.5}
         >

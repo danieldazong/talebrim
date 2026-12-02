@@ -3,7 +3,10 @@ import { Fragment } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Badge, Button, Cover } from "@/components/ui";
+import { OFFLINE_TITLE } from "@/constants/copy";
 import type { ChapterTarget } from "@/hooks/use-book-detail";
+import { useAnnounceDownloadsDone } from "@/hooks/use-announce";
+import { usePressed } from "@/hooks/use-pressed";
 import type { DownloadButton } from "@/lib/downloads/rules";
 import { formatDurationCompact } from "@/lib/format";
 import { genreLabel, maturityLabel } from "@/lib/labels";
@@ -45,7 +48,7 @@ type BookTopBarProps = {
 function downloadLabel(button: DownloadButton): { label: string; disabled: boolean; busy: boolean } {
   switch (button.kind) {
     case "unavailable":
-      return { label: "Download. Downloads work in the Talebrim app for Android. Opens Downloads", disabled: false, busy: false };
+      return { label: "Download. Downloads work in the Talebrim mobile app. Opens Downloads", disabled: false, busy: false };
     case "loading":
       return { label: "Download. Loading chapters", disabled: true, busy: true };
     case "offline":
@@ -100,6 +103,7 @@ function DownloadIcon({ button }: { button: DownloadButton }) {
  * step 14), and Read stays M4's one ember action.
  */
 function BookDownloadButton({ button, onPress }: BookDownload) {
+  useAnnounceDownloadsDone(button.kind);
   if (button.kind === "hidden") return null;
   const { label, disabled, busy } = downloadLabel(button);
   const dimmed = button.kind === "loading" || button.kind === "offline";
@@ -132,14 +136,18 @@ function BookDownloadButton({ button, onPress }: BookDownload) {
  * a chapter.
  */
 export function BookTopBar({ onBack, onShare, myList, download }: BookTopBarProps) {
+  const back = usePressed();
+  const share = usePressed();
+
   return (
     <View pointerEvents="box-none" className="absolute inset-x-3 top-3.5 flex-row justify-between">
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Back"
         onPress={onBack}
+        {...back.handlers}
         className="icon-btn icon-btn--round icon-btn--outline"
-        style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
+        style={{ opacity: back.pressed ? 0.7 : 1 }}
       >
         <Ionicons name="chevron-back" size={22} color={colors.body} />
       </Pressable>
@@ -173,8 +181,9 @@ export function BookTopBar({ onBack, onShare, myList, download }: BookTopBarProp
             accessibilityRole="button"
             accessibilityLabel="Share this story"
             onPress={onShare}
+            {...share.handlers}
             className="icon-btn icon-btn--round icon-btn--outline"
-            style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
+            style={{ opacity: share.pressed ? 0.7 : 1 }}
           >
             <Ionicons name="share-social-outline" size={20} color={colors.body} />
           </Pressable>
@@ -218,6 +227,8 @@ function actionLabel(action: "Read" | "Listen", target: ChapterTarget): string {
       return `${action}. Loading chapters.`;
     case "failed":
       return `${action}. Chapters couldn't load.`;
+    case "offline":
+      return `${action}. ${OFFLINE_TITLE}`;
     case "none":
       return action === "Read"
         ? "Read. This story has no chapters yet."

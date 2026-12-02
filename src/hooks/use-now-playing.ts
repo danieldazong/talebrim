@@ -3,13 +3,14 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useLoadedPhase } from "@/hooks/use-audio";
-import { useDownloadEntry, useIsOnline, useVerifyOnOpen } from "@/hooks/use-downloads";
+import { useDownloadOpening } from "@/hooks/use-download-opening";
+import { useElapsed } from "@/hooks/use-elapsed";
 import { useEntitlement } from "@/hooks/use-entitlement";
 import { useRowCheck } from "@/hooks/use-row-check";
 import { retryLoaded, type LoadedChapter } from "@/lib/audio/player";
 import { audioRestoreMs, newerPosition } from "@/lib/audio/rules";
 import { resolveCoverUrl } from "@/lib/covers";
-import { withinOfflineWindow } from "@/lib/downloads/rules";
+import { DOWNLOAD_PLACE_WAIT_MS } from "@/lib/downloads/rules";
 import type { RestorePoint } from "@/lib/parity/convert";
 import { adoptServerPosition } from "@/lib/parity/writer";
 import { appSettingsOptions } from "@/lib/queries/app-settings";
@@ -137,8 +138,11 @@ function settled(
  * the player's, not a query's.
  *
  * A downloaded chapter never waits for a signed URL: it plays from its file,
- * and its text's length is in the index. Offline, it opens from the index
- * entry alone (prompt 24 step 9), or says to connect once past its 30 days.
+ * and its text's length is in the index. It opens from its download at once,
+ * online or off (Decisions — 2026-10-07, "Downloaded chapters open from the
+ * phone"): from the index entry alone (prompt 24 step 9), or saying to
+ * connect once offline past its 30 days. The access check runs beside it and
+ * never in front of it.
  */
 export function useNowPlaying(chapterId: string) {
   const { userId } = useAuth();
@@ -146,21 +150,13 @@ export function useNowPlaying(chapterId: string) {
   const isLoaded = loadedPhase !== null;
 
   // Downloads (prompt 24 step 9), as M5 has them: the index is waited for,
-  // and offline a download opens from its entry, its last online check
-  // within its 30 days standing in for the lock check. Taken the moment the
-  // phone is seen offline, then held for the rest of the open.
-  const download = useDownloadEntry(chapterId);
-  const online = useIsOnline();
-  const [openedAt] = useState(() => Date.now());
-  const [opening, setOpening] = useState<{ copy: DownloadEntry | null }>({ copy: null });
-  if (opening.copy === null && download && !online) setOpening({ copy: download });
-  const copy = opening.copy;
-  const copyExpired = copy !== null && !withinOfflineWindow(copy.verifiedAt, openedAt);
+  // and a download opens from its entry and its file, online or off, its
+  // last online check within its 30 days standing in for the lock check. The
+  // access check runs beside the open (`useDownloadOpening()`).
+  const { download, copy, offline: openedOffline, expired: copyExpired } = useDownloadOpening(chapterId, "audio");
   // A downloaded chapter plays from its file: never a signed URL for it.
   const localCopy = copy ?? download ?? null;
   const hasFile = localCopy?.audio != null;
-  // Online, a download is checked again as it opens, never waited on.
-  useVerifyOnOpen(chapterId, download);
 
   const chapter = useQuery(chapterDetailOptions(chapterId));
   // A cached row can be from before the owner locked the chapter: it decides
@@ -260,8 +256,13 @@ export function useNowPlaying(chapterId: string) {
     // One try: a missing position must not hold the chapter through retries.
     retry: false,
   });
+  // A download opens at this phone's own place once the server has had
+  // `DOWNLOAD_PLACE_WAIT_MS` to answer: a connection that never does must not
+  // hold a chapter that is already on the phone.
+  const placeWaitedOut = useElapsed(DOWNLOAD_PLACE_WAIT_MS, copy !== null);
   const positionAnswered =
     !userId ||
+    placeWaitedOut ||
     (!serverPosition.isFetching &&
       (serverPosition.status !== "pending" || serverPosition.fetchStatus === "paused"));
   // Latched, so a later refetch never sends an open chapter back to the skeleton.
@@ -392,7 +393,7 @@ export function useNowPlaying(chapterId: string) {
           isLoaded,
           hasBookmark,
           hasText: open.hasText !== false,
-          openedOffline: copy !== null,
+          openedOffline,
         },
       },
       waitingOn: [],

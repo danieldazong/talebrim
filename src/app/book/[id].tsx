@@ -7,6 +7,7 @@ import {
   BookDetailSkeleton,
   BookError,
   BookNotFound,
+  BookOffline,
 } from "@/components/book/book-states";
 import { BookSynopsis } from "@/components/book/book-synopsis";
 import { Screen } from "@/components/ui";
@@ -150,6 +151,10 @@ function BookDetail({ bookId }: { bookId: string }) {
         // Unpublished or invisible to this reader — including a book the
         // dashboard unpublishes while it is open, since catalog sync refetches it.
         <BookNotFound onBack={goBack} />
+      ) : book.fetchStatus === "paused" ? (
+        // The story was never fetched and the phone is offline: its own state,
+        // not a skeleton waiting forever and not an error (prompt 26 step 5).
+        <BookOffline />
       ) : book.isError && !book.isFetching ? (
         <BookError onRetry={() => void book.refetch()} />
       ) : (

@@ -1,5 +1,6 @@
 import { Pressable, ScrollView, Text, View } from "react-native";
 
+import { TAB_ROLE } from "@/constants/accessibility";
 import type { DiscoverTab } from "@/lib/discover-tabs";
 import { layout } from "@/theme";
 
@@ -41,7 +42,7 @@ export function GenreTabStrip({ tabs, value, onChange }: GenreTabStripProps) {
           return (
             <Pressable
               key={tab.id}
-              accessibilityRole="tab"
+              accessibilityRole={TAB_ROLE}
               accessibilityLabel={tab.label}
               accessibilityState={{ selected: isActive }}
               hitSlop={8}

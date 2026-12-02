@@ -27,6 +27,7 @@ function book(id: string | null, title = `Title ${id}`): CarouselBookRow {
     total_duration_seconds: null,
     created_at: null,
     updated_at: null,
+    published_at: null,
   };
 }
 

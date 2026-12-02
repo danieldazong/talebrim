@@ -12,6 +12,7 @@ import {
   nextDownloadedChapter,
   OFFLINE_WINDOW_MS,
   planReconcile,
+  readsFromDownload,
   refreshParts,
   totalDownloadSize,
   withinOfflineWindow,
@@ -71,6 +72,44 @@ describe("the 30-day window", () => {
     expect(withinOfflineWindow(NOW - OFFLINE_WINDOW_MS, NOW)).toBe(true);
     expect(withinOfflineWindow(NOW - OFFLINE_WINDOW_MS - 1, NOW)).toBe(false);
     expect(OFFLINE_WINDOW_MS).toBe(30 * DAY);
+  });
+});
+
+describe("opening a chapter from its download (2026-10-07)", () => {
+  const fresh = entry("c1");
+  const stale = entry("c1", { verifiedAt: NOW - OFFLINE_WINDOW_MS - 1 });
+  const audioOnly = entry("c1", { text: null, hasText: false });
+  const textOnly = entry("c1", { audio: null, hasAudio: false });
+
+  it("reads from the download online, within its window, without waiting on the live checks", () => {
+    expect(readsFromDownload(fresh, "text", true, NOW)).toBe(true);
+    expect(readsFromDownload(fresh, "audio", true, NOW)).toBe(true);
+    expect(readsFromDownload(entry("c1", { verifiedAt: NOW - OFFLINE_WINDOW_MS }), "text", true, NOW)).toBe(true);
+  });
+
+  it("reads from it offline, always: a download past its window then says to connect", () => {
+    expect(readsFromDownload(fresh, "text", false, NOW)).toBe(true);
+    expect(readsFromDownload(stale, "text", false, NOW)).toBe(true);
+    expect(readsFromDownload(stale, "audio", false, NOW)).toBe(true);
+  });
+
+  it("leaves a download past its window to the live checks while online", () => {
+    expect(readsFromDownload(stale, "text", true, NOW)).toBe(false);
+    expect(readsFromDownload(stale, "audio", true, NOW)).toBe(false);
+  });
+
+  it("leaves a screen to the live path, online, when the download lacks the part it shows", () => {
+    // Narration only, opened in the reader: the text is read through the live checks.
+    expect(readsFromDownload(audioOnly, "text", true, NOW)).toBe(false);
+    expect(readsFromDownload(audioOnly, "audio", true, NOW)).toBe(true);
+    // Text only, opened in the player: the narration is signed through the live checks.
+    expect(readsFromDownload(textOnly, "audio", true, NOW)).toBe(false);
+    expect(readsFromDownload(textOnly, "text", true, NOW)).toBe(true);
+  });
+
+  it("still reads from the download offline when it lacks the part: the screen then says there is none", () => {
+    expect(readsFromDownload(audioOnly, "text", false, NOW)).toBe(true);
+    expect(readsFromDownload(textOnly, "audio", false, NOW)).toBe(true);
   });
 });
 

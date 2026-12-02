@@ -4,7 +4,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Text, View } from "react-native";
 
 import { Button } from "@/components/ui";
-import { formatDurationCompact } from "@/lib/format";
+import { formatDurationCompact, titleCase } from "@/lib/format";
 import { genreLabel } from "@/lib/labels";
 import { colors, heroCardFadeGradient, radius } from "@/theme";
 import type { CarouselBookRow } from "@/types/catalog";
@@ -49,8 +49,11 @@ export function HeroCard({ book, coverUrl, onPress }: HeroCardProps) {
           cachePolicy="memory-disk"
           priority="high"
         >
+          {/* `bg/80`, not 70: cover art puts its lettering at the top, under this
+              badge, and over white lettering the teal label measured 4.45:1 on
+              `bg/70` against AA's 4.5 (`contrast.test.ts` pins it on 80). */}
           <View
-            className="flex-row items-center gap-1 self-start rounded-pill bg-bg/70 px-3 py-1.5"
+            className="flex-row items-center gap-1 self-start rounded-pill bg-bg/80 px-3 py-1.5"
             style={{ margin: 16 }}
           >
             <Ionicons name="star" size={12} color={colors.teal} />
@@ -92,8 +95,12 @@ export function HeroCard({ book, coverUrl, onPress }: HeroCardProps) {
           </View>
         ) : null}
 
-        <Text className="text-heading text-2xl" maxFontSizeMultiplier={1.3}>
-          {book.title ?? "Untitled"}
+        {/* Title Case whatever case the admin typed: the dashboard stores the
+            title as written, and a pasted all-caps one shouts across the card.
+            The last two words are joined (no-break space), so a two-line title
+            never ends on a lone word. */}
+        <Text className="text-heading text-base leading-[22px]" maxFontSizeMultiplier={1.3}>
+          {titleCase(book.title ?? "Untitled").replace(/ (\S+)$/, "\u00A0$1")}
         </Text>
 
         <Text className="font-ui text-muted text-sm" maxFontSizeMultiplier={1.5}>
@@ -101,9 +108,13 @@ export function HeroCard({ book, coverUrl, onPress }: HeroCardProps) {
           {book.chapter_count !== null ? ` · ${book.chapter_count} Chapters` : ""}
         </Text>
 
-        <View className="flex-row items-center justify-between">
+        {/* Wraps: where the two don't fit on one line (large text, a narrow
+            phone), "Audio Parity" goes under the button instead of off the card. */}
+        <View className="flex-row flex-wrap items-center justify-between gap-x-3 gap-y-3">
           <Button
             label="Read or Listen"
+            // Names the story, so the button is never just "Read or Listen".
+            accessibilityLabel={`Read or listen to ${titleCase(book.title ?? "Untitled")}`}
             variant="primary"
             icon={<Ionicons name="play" size={16} color={colors.ink} />}
             onPress={() => book.id && onPress(book.id)}

@@ -1,7 +1,10 @@
 import { Ionicons } from "@expo/vector-icons";
+import type { BlurView as BlurViewComponent } from "expo-blur";
+import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
+import { LinearGradient } from "expo-linear-gradient";
 import type { BottomTabBarProps } from "expo-router/tabs";
-import { memo, useEffect } from "react";
-import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
+import { memo, useEffect, useRef } from "react";
+import { Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import Animated, {
   Easing,
   Extrapolation,
@@ -9,11 +12,14 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withSequence,
+  withSpring,
   withTiming,
   type SharedValue,
 } from "react-native-reanimated";
 
-import { colors } from "@/theme";
+import { TAB_ROLE } from "@/constants/accessibility";
+import { colors, tabGlass } from "@/theme";
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -26,30 +32,56 @@ const TAB_ICON: Record<string, { active: IconName; inactive: IconName }> = {
 const ICON_SIZE = 22;
 /** The ember circle behind the selected tab's icon: a touch target's 44dp. */
 const CIRCLE_SIZE = 44;
-/** The circle's slide to the tab just selected: a move across the bar, so ease-in-out. */
-const SLIDE = { duration: 250, easing: Easing.bezier(0.77, 0, 0.175, 1) };
+/** Half the bar's 56dp: a capsule. */
+const BAR_RADIUS = 28;
+/** The circle's move: a spring that lands with a little give. */
+const SLIDE = { duration: 520, dampingRatio: 0.72 };
+/** While it moves the circle stretches along the bar, then wobbles back to round as it lands. */
+const STRETCH_IN = { duration: 140, easing: Easing.out(Easing.quad) };
+const STRETCH_OUT = { duration: 600, dampingRatio: 0.45 };
+/** A touched tab sinks a little, and springs back when the finger lifts. */
+const PRESS_IN = { duration: 160, dampingRatio: 1 };
+const PRESS_OUT = { duration: 420, dampingRatio: 0.5 };
 /**
  * How far the circle is from a tab, in tabs, while each of the tab's two looks
- * fades. On a phone a tab is about 115dp wide. The filled icon is gone by 0.1
- * (11dp), before it can stick out past the circle's edge; the outline icon and
- * the label come back as the circle clears them, by 0.45 (52dp).
+ * fades. On a phone a tab is about 115dp wide. The filled icon is gone by 0.16
+ * (18dp), while the stretched circle still covers it, and starts fading only
+ * past 0.06, so the spring's overshoot doesn't flicker it; the outline icon and
+ * the label come back as the circle clears them, by 0.5.
  */
-const SELECTED_FADE = [0, 0.1];
-const IDLE_FADE = [0.15, 0.45];
+const SELECTED_FADE = [0.06, 0.16];
+const IDLE_FADE = [0.2, 0.5];
+/** iOS 26 and later draw Liquid Glass themselves; elsewhere `GlassSurface` draws it. */
+const LIQUID_GLASS = isLiquidGlassAvailable();
+/** How strongly iOS before 26 blurs what scrolls beneath the glass (0–100). */
+const BLUR_INTENSITY = 80;
+const BlurView = loadBlurView();
+
+/**
+ * Before iOS 26, iOS blurs what's beneath the glass through expo-blur. Loaded
+ * only there: Android's development build doesn't carry its native view.
+ */
+function loadBlurView(): typeof BlurViewComponent | null {
+  if (Platform.OS !== "ios" || LIQUID_GLASS) return null;
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- iOS only, see above
+  return (require("expo-blur") as { BlurView: typeof BlurViewComponent }).BlurView;
+}
 
 type TabRoute = BottomTabBarProps["state"]["routes"][number];
 
 /**
- * Custom tab bar — AGENTS.md prompt 08 steps 2–4, and Decisions — 2026-10-03,
- * "The tab bar's sliding circle". The selected tab is its icon alone on an
- * ember circle; the others show an outline icon over their label. The circle
- * slides to the tab just selected.
+ * Custom tab bar — AGENTS.md prompt 08 steps 2–4, Decisions — 2026-10-03,
+ * "The tab bar's sliding circle", and 2026-10-07, "Liquid Glass tab bar". A
+ * glass capsule; the selected tab is its icon alone on an ember glass circle,
+ * the others an outline icon over their label. The circle springs to the tab
+ * just selected, stretching as it travels and wobbling back to round as it
+ * lands.
  *
  * One shared value, `position`, says where the circle is, and the circle and
  * every tab's look follow it on the UI thread: a tab turns as the circle
  * reaches it or leaves it, the ones it passes over included, and a tap while it
  * moves sends it on from where it is. With Reduce Motion (Remove animations on
- * Android) the circle moves at once.
+ * Android) the circle moves at once, and a pressed tab doesn't sink.
  *
  * Reads the bottom safe-area inset from `insets` (the `BottomTabBarProps`
  * React Navigation already measures) rather than hardcoding a bar height for
@@ -59,19 +91,33 @@ export function TabBar({ state, descriptors, navigation, insets }: BottomTabBarP
   const reduceMotion = useReducedMotion();
   // In tabs: 0 is under the first tab, 1 under the second.
   const position = useSharedValue(state.index);
+  // 0 at rest, 1 at the height of a move, briefly below 0 in the landing wobble.
+  const stretch = useSharedValue(0);
   // One tab's width, from the row's layout; until it is known, the circle hides.
   const tabWidth = useSharedValue(0);
+  const shownIndex = useRef(state.index);
   const count = state.routes.length;
 
   useEffect(() => {
-    position.set(reduceMotion ? state.index : withTiming(state.index, SLIDE));
-  }, [position, reduceMotion, state.index]);
+    if (shownIndex.current === state.index) return;
+    shownIndex.current = state.index;
+    if (reduceMotion) {
+      position.set(state.index);
+      return;
+    }
+    position.set(withSpring(state.index, SLIDE));
+    stretch.set(withSequence(withTiming(1, STRETCH_IN), withSpring(0, STRETCH_OUT)));
+  }, [position, stretch, reduceMotion, state.index]);
 
   const circleStyle = useAnimatedStyle(() => {
     const width = tabWidth.get();
     return {
       opacity: width > 0 ? 1 : 0,
-      transform: [{ translateX: (position.get() + 0.5) * width - CIRCLE_SIZE / 2 }],
+      transform: [
+        { translateX: (position.get() + 0.5) * width - CIRCLE_SIZE / 2 },
+        { scaleX: 1 + 0.3 * stretch.get() },
+        { scaleY: 1 - 0.12 * stretch.get() },
+      ],
     };
   });
 
@@ -84,10 +130,13 @@ export function TabBar({ state, descriptors, navigation, insets }: BottomTabBarP
       className="nav mx-4"
       style={{ marginBottom: Math.max(insets.bottom, 8) }}
     >
+      <GlassSurface glass={tabGlass.bar} radius={BAR_RADIUS} blur />
       <View className="flex-1 flex-row" onLayout={onLayout}>
         {/* Under the tabs, so the selected tab's icon draws on it; touches pass through. */}
         <View className="absolute inset-0 justify-center" style={{ pointerEvents: "none" }}>
-          <Animated.View style={[styles.circle, circleStyle]} />
+          <Animated.View style={[styles.circle, circleStyle]}>
+            <GlassSurface glass={tabGlass.circle} radius={CIRCLE_SIZE / 2} />
+          </Animated.View>
         </View>
         {state.routes.map((route, index) => {
           const { options } = descriptors[route.key];
@@ -109,6 +158,58 @@ export function TabBar({ state, descriptors, navigation, insets }: BottomTabBarP
           );
         })}
       </View>
+    </View>
+  );
+}
+
+/**
+ * A glass layer filling its parent: Liquid Glass where iOS 26 has it. Before
+ * iOS 26 (`blur`, the bar), a blur of what scrolls beneath under a light tint
+ * (`frost`). The circle (no `blur`) moves and stretches, which a blur doesn't
+ * like, so it is a translucent tint over the bar's blur. Android and the web,
+ * with no blur, lay a stronger tint (`fill`). All get a light rim and a sheen
+ * along the top and bottom edges.
+ */
+function GlassSurface({
+  glass,
+  radius,
+  blur = false,
+}: {
+  glass: (typeof tabGlass)[keyof typeof tabGlass];
+  radius: number;
+  blur?: boolean;
+}) {
+  if (LIQUID_GLASS) {
+    return (
+      <GlassView
+        glassEffectStyle="regular"
+        tintColor={glass.tint}
+        colorScheme="dark"
+        style={[StyleSheet.absoluteFill, { borderRadius: radius }]}
+      />
+    );
+  }
+  const frosted = blur && BlurView !== null;
+  return (
+    <View
+      style={[
+        StyleSheet.absoluteFill,
+        {
+          borderRadius: radius,
+          borderWidth: 1,
+          borderColor: glass.rim,
+          backgroundColor: frosted ? undefined : BlurView ? glass.frost : glass.fill,
+          overflow: "hidden",
+        },
+      ]}
+    >
+      {frosted && BlurView ? (
+        <>
+          <BlurView tint="systemUltraThinMaterialDark" intensity={BLUR_INTENSITY} style={StyleSheet.absoluteFill} />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: glass.frost }]} />
+        </>
+      ) : null}
+      <LinearGradient colors={glass.sheen} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
     </View>
   );
 }
@@ -137,12 +238,17 @@ const TabItem = memo(function TabItem({
   navigation,
 }: TabItemProps) {
   const icons = TAB_ICON[route.name];
+  const reduceMotion = useReducedMotion();
+  // 1 while a finger is down on the tab.
+  const pressed = useSharedValue(0);
 
   const selectedStyle = useAnimatedStyle(() => ({
     opacity: interpolate(Math.abs(position.get() - index), SELECTED_FADE, [1, 0], Extrapolation.CLAMP),
+    transform: [{ scale: 1 - 0.12 * pressed.get() }],
   }));
   const idleStyle = useAnimatedStyle(() => ({
     opacity: interpolate(Math.abs(position.get() - index), IDLE_FADE, [0, 1], Extrapolation.CLAMP),
+    transform: [{ scale: 1 - 0.12 * pressed.get() }],
   }));
 
   function onPress() {
@@ -158,10 +264,17 @@ const TabItem = memo(function TabItem({
 
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={TAB_ROLE}
       accessibilityState={isFocused ? { selected: true } : {}}
       accessibilityLabel={label}
       onPress={onPress}
+      // The sink under a finger is motion: with Reduce Motion on, the tab holds still.
+      onPressIn={() => {
+        if (!reduceMotion) pressed.set(withSpring(1, PRESS_IN));
+      }}
+      onPressOut={() => {
+        if (!reduceMotion) pressed.set(withSpring(0, PRESS_OUT));
+      }}
       className="nav__item"
     >
       <Animated.View style={[styles.idle, idleStyle]}>
@@ -181,8 +294,6 @@ const styles = StyleSheet.create({
   circle: {
     width: CIRCLE_SIZE,
     height: CIRCLE_SIZE,
-    borderRadius: CIRCLE_SIZE / 2,
-    backgroundColor: colors.ember,
   },
   idle: { alignItems: "center", gap: 2 },
   // Centred on the slot, where the circle stops.

@@ -24,7 +24,8 @@ type DownloadingBookProps = {
  */
 export function DownloadingBook({ info, online, onOpen, onCancel }: DownloadingBookProps) {
   const { book, done, total, progress } = info;
-  const percent = progress === null ? null : Math.floor(progress * 100);
+  // No percentage, rather than "NaN%", for a progress that isn't a number.
+  const percent = progress === null || !Number.isFinite(progress) ? null : Math.floor(progress * 100);
   const status = online ? "Downloading" : "Waiting for a connection";
   const detail = [status, `${done} of ${total}`, online && percent !== null ? `${percent}%` : null]
     .filter((part) => part !== null)

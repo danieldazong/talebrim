@@ -4,6 +4,7 @@ export {
   collageFadeGradient,
   heroCardFadeGradient,
   readerColors,
+  tabGlass,
   type ColorName,
 } from "./colors";
 export {

@@ -189,6 +189,7 @@ export type Database = {
           genres: string[]
           id: string
           maturity: Database["public"]["Enums"]["maturity"]
+          published_at: string | null
           short_description: string | null
           status: Database["public"]["Enums"]["book_status"]
           synopsis: string | null
@@ -207,6 +208,7 @@ export type Database = {
           genres?: string[]
           id?: string
           maturity?: Database["public"]["Enums"]["maturity"]
+          published_at?: string | null
           short_description?: string | null
           status?: Database["public"]["Enums"]["book_status"]
           synopsis?: string | null
@@ -225,6 +227,7 @@ export type Database = {
           genres?: string[]
           id?: string
           maturity?: Database["public"]["Enums"]["maturity"]
+          published_at?: string | null
           short_description?: string | null
           status?: Database["public"]["Enums"]["book_status"]
           synopsis?: string | null
@@ -658,6 +661,7 @@ export type Database = {
           genres: string[] | null
           id: string | null
           maturity: Database["public"]["Enums"]["maturity"] | null
+          published_at: string | null
           short_description: string | null
           synopsis: string | null
           title: string | null
@@ -833,7 +837,7 @@ export type Database = {
         }[]
       }
       set_push_token: {
-        Args: { p_enabled: boolean; p_token: string }
+        Args: { p_enabled: boolean; p_platform?: string; p_token: string }
         Returns: undefined
       }
     }

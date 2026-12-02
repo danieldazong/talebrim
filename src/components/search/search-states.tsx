@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 
 import { Button } from "@/components/ui";
@@ -6,12 +7,14 @@ import {
   SEARCH_COVER_WIDTH,
   SEARCH_RESULT_ROW_HEIGHT,
 } from "@/components/search/search-result-row";
+import { CHECK_CONNECTION_LINE, OFFLINE_TITLE, TRY_AGAIN_LABEL } from "@/constants/copy";
 import { colors } from "@/theme";
 
 // M8's non-result states — prompt 11 step 8. Each is built to be told apart
 // at a glance: idle is a left-aligned list (or prompt) with no icon; no
 // results is centred with a search glyph, the typed term and an outlined
-// "Clear search"; error is centred with an offline glyph and a filled Retry.
+// "Clear search"; offline is centred with an offline glyph and no button;
+// error is centred with an alert glyph and "Try again".
 
 const SKELETON_ROWS = [0, 1, 2, 3, 4, 5];
 
@@ -61,6 +64,10 @@ type SearchIdleProps = {
  * M8); otherwise a short prompt. Empty input is never "no results".
  */
 export function SearchIdle({ recentSearches, onSelect, onRemove }: SearchIdleProps) {
+  // The recent search a finger is on. Plain state beside a className: a style
+  // function never renders there (`hooks/use-pressed.ts`).
+  const [pressedTerm, setPressedTerm] = useState<string | null>(null);
+
   return (
     <ScrollView
       className="no-scrollbar"
@@ -71,7 +78,7 @@ export function SearchIdle({ recentSearches, onSelect, onRemove }: SearchIdlePro
     >
       {recentSearches.length === 0 ? (
         <View className="gap-2">
-          <Text className="text-heading text-lg" maxFontSizeMultiplier={1.3}>
+          <Text accessibilityRole="header" className="text-heading text-lg" maxFontSizeMultiplier={1.3}>
             Find your next story
           </Text>
           <Text className="font-ui text-muted text-[15px]" maxFontSizeMultiplier={1.5}>
@@ -93,8 +100,10 @@ export function SearchIdle({ recentSearches, onSelect, onRemove }: SearchIdlePro
                 accessibilityRole="button"
                 accessibilityLabel={`Search for ${term}`}
                 onPress={() => onSelect(term)}
+                onPressIn={() => setPressedTerm(term)}
+                onPressOut={() => setPressedTerm(null)}
                 className="min-h-12 flex-1 flex-row items-center gap-3"
-                style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
+                style={{ opacity: pressedTerm === term ? 0.7 : 1 }}
               >
                 <Ionicons name="time-outline" size={18} color={colors.muted} />
                 <Text
@@ -145,6 +154,25 @@ export function SearchNoResults({ term, scope, onClear }: SearchNoResultsProps) 
   );
 }
 
+/**
+ * Offline with the term not cached (prompt 26 step 5): a paused query has no
+ * data and is not an error. No button: the search runs again by itself on
+ * reconnect.
+ */
+export function SearchOffline() {
+  return (
+    <View className="items-center gap-3 px-8 pt-16" accessibilityLiveRegion="polite">
+      <Ionicons name="cloud-offline-outline" size={32} color={colors.muted} />
+      <Text className="font-ui text-body text-center text-base" maxFontSizeMultiplier={1.5}>
+        {OFFLINE_TITLE}
+      </Text>
+      <Text className="font-ui text-muted text-center text-sm" maxFontSizeMultiplier={1.5}>
+        Results will load when you reconnect.
+      </Text>
+    </View>
+  );
+}
+
 type SearchErrorProps = {
   onRetry: () => void;
 };
@@ -153,14 +181,14 @@ type SearchErrorProps = {
 export function SearchError({ onRetry }: SearchErrorProps) {
   return (
     <View className="items-center gap-3 px-8 pt-16" accessibilityLiveRegion="polite">
-      <Ionicons name="cloud-offline-outline" size={32} color={colors.muted} />
+      <Ionicons name="alert-circle-outline" size={32} color={colors.muted} />
       <Text className="font-ui text-body text-center text-base" maxFontSizeMultiplier={1.5}>
         We couldn&apos;t search right now.
       </Text>
       <Text className="font-ui text-muted text-center text-sm" maxFontSizeMultiplier={1.5}>
-        Check your connection and try again.
+        {CHECK_CONNECTION_LINE}
       </Text>
-      <Button label="Retry" variant="secondary" className="mt-2" onPress={onRetry} />
+      <Button label={TRY_AGAIN_LABEL} variant="secondary" className="mt-2" onPress={onRetry} />
     </View>
   );
 }

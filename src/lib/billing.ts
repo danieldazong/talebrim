@@ -27,18 +27,76 @@ import { formatDate } from "@/lib/format";
  */
 export function billingKeyUsable(key: string, isDevelopmentBuild: boolean): boolean {
   if (key.length === 0) return false;
-  return isDevelopmentBuild || !key.startsWith("test_");
+  return isDevelopmentBuild || !isTestStoreKey(key);
 }
 
 /**
- * What M10 and M11's Restore say where billing can't run. Inside the Android
- * app (no key yet, or a test key refused in a store build) the plan is on its
- * way. On the web preview and in Expo Go it lives in the Android app.
+ * RevenueCat's Test Store keys start with `test_`. They sell simulated
+ * purchases, so they are also the only keys the SDK takes in Expo Go, where it
+ * runs in a browser mode with no StoreKit and no Play Billing: any other key
+ * makes it throw (`lib/revenuecat.ts`).
  */
-export function billingUnavailableMessage(where: { androidApp: boolean }): string {
-  return where.androidApp
-    ? `${PLAN_NAME} is coming soon.`
-    : "Subscriptions are available in the Talebrim app for Android.";
+export function isTestStoreKey(key: string): boolean {
+  return key.startsWith("test_");
+}
+
+/**
+ * What M10 and M11's Restore say where billing can't run. Inside a store app
+ * (Android or iOS: no key yet, or a test key refused in a store build) the
+ * plan is on its way. On the web preview and in Expo Go it lives in the
+ * Talebrim mobile app.
+ */
+export function billingUnavailableMessage(where: { storeApp: boolean }): string {
+  return where.storeApp ? `${PLAN_NAME} is coming soon.` : "Subscriptions are available in the Talebrim mobile app.";
+}
+
+// --- The stores ------------------------------------------------------------
+
+/**
+ * The store a build sells through: Google Play on Android, the App Store on
+ * iOS. What a reader is told about paying, restoring and cancelling follows it
+ * (`storeWords()`), so nothing says "Google Play" on an iPhone.
+ */
+export type Store = "play" | "app";
+
+const STORE_WORDS: Record<Store, { name: string; account: string; cancelIn: string }> = {
+  play: { name: "Google Play", account: "Google account", cancelIn: "Google Play" },
+  app: { name: "the App Store", account: "Apple Account", cancelIn: "your Apple Account settings" },
+};
+
+/** What the app calls a store, the reader's account there, and where they cancel. */
+export function storeWords(store: Store): { name: string; account: string; cancelIn: string } {
+  return STORE_WORDS[store];
+}
+
+/**
+ * The store an entitlement was bought through, from the SDK's own names for
+ * them. Null for a promotional grant, the Test Store and the rest: no store's
+ * page manages those.
+ */
+export function storeOfEntitlement(entitlementStore: string | null): Store | null {
+  switch (entitlementStore) {
+    case "PLAY_STORE":
+      return "play";
+    case "APP_STORE":
+    case "MAC_APP_STORE":
+      return "app";
+    default:
+      return null;
+  }
+}
+
+/**
+ * The other store, when the reader's plan was bought through it: a Google Play
+ * plan on an iPhone, or an App Store plan on an Android phone. RevenueCat
+ * carries the plan across (one account, one App User ID), but only the store
+ * that took the payment can change or cancel it, and a second purchase here
+ * would bill the reader twice.
+ */
+export function boughtElsewhere(entitlement: Pick<Entitlement, "active" | "store">, deviceStore: Store): Store | null {
+  if (!entitlement.active) return null;
+  const bought = storeOfEntitlement(entitlement.store);
+  return bought !== null && bought !== deviceStore ? bought : null;
 }
 
 // --- Entitlement -----------------------------------------------------------
@@ -182,7 +240,7 @@ export function parsePeriod(iso: string | null): BillingPeriod | null {
   const match = iso === null ? null : /^P(\d+)([DWMY])$/.exec(iso);
   if (match === null) return null;
   const count = Number(match[1]);
-  if (count <= 0) return null;
+  if (!Number.isFinite(count) || count <= 0) return null;
   switch (match[2]) {
     case "D":
       return count % 7 === 0 ? { unit: "week", count: count / 7 } : { unit: "day", count };
@@ -259,15 +317,20 @@ export type Plan = {
   spoken: string;
   /**
    * The line under the button, with the amount billed: "$9.99 every month.
-   * Renews automatically until you cancel in Google Play."; null without a
-   * period.
+   * Renews automatically until you cancel in Google Play." (the App Store's
+   * own words on an iPhone); null without a period.
    */
   renewal: string | null;
 };
 
-/** How much cheaper per week than `base`, in whole percent, rounded down so it never overstates. */
+/**
+ * How much cheaper per week than `base`, in whole percent, rounded down so it
+ * never overstates. A price that is missing, below zero or not a number saves
+ * nothing: no "Save NaN%".
+ */
 function savingPercent(perWeek: number | null, basePerWeek: number | null): number {
-  if (perWeek === null || basePerWeek === null || basePerWeek <= 0) return 0;
+  if (perWeek === null || basePerWeek === null) return 0;
+  if (!Number.isFinite(perWeek) || !Number.isFinite(basePerWeek) || perWeek < 0 || basePerWeek <= 0) return 0;
   return Math.max(0, Math.floor((1 - perWeek / basePerWeek) * 100 + 1e-9));
 }
 
@@ -282,9 +345,10 @@ function billedEvery(period: BillingPeriod | null): string | null {
  *
  * Savings are per week of access against the shortest plan, from the
  * store's own per-week prices. A plan that saves gets "Save N%"; the one that
- * saves most gets "Best value" instead. No saving, no badge.
+ * saves most gets "Best value" instead. No saving, no badge. `store` is the
+ * one this build sells through: it words where the reader cancels.
  */
-export function plansFrom(packages: readonly PlanPackage[]): Plan[] {
+export function plansFrom(packages: readonly PlanPackage[], store: Store): Plan[] {
   const ordered = packages
     .map((pkg) => ({ pkg, period: parsePeriod(pkg.product.subscriptionPeriod) }))
     .sort((a, b) => (a.period ? periodDays(a.period) : Infinity) - (b.period ? periodDays(b.period) : Infinity));
@@ -325,7 +389,7 @@ export function plansFrom(packages: readonly PlanPackage[]): Plan[] {
       renewal:
         period === null
           ? null
-          : `${pkg.product.priceString} every ${everyPeriod(period)}. Renews automatically until you cancel in Google Play.`,
+          : `${pkg.product.priceString} every ${everyPeriod(period)}. Renews automatically until you cancel in ${storeWords(store).cancelIn}.`,
     };
   });
 }
@@ -376,6 +440,17 @@ export function playSubscriptionsUrl(packageName: string, subscriptionId: string
   const query = [`package=${encodeURIComponent(packageName)}`];
   if (subscriptionId !== null) query.push(`sku=${encodeURIComponent(subscriptionId)}`);
   return `https://play.google.com/store/account/subscriptions?${query.join("&")}`;
+}
+
+/** The App Store's page of the reader's subscriptions (it opens Settings' Subscriptions on an iPhone). */
+export const APP_STORE_SUBSCRIPTIONS_URL = "https://apps.apple.com/account/subscriptions";
+
+/**
+ * Where `store` lists the reader's subscriptions: the page "Manage in …" and
+ * "Cancel subscription" open when RevenueCat has no management URL yet.
+ */
+export function subscriptionsUrl(store: Store, packageName: string, subscriptionId: string | null): string {
+  return store === "play" ? playSubscriptionsUrl(packageName, subscriptionId) : APP_STORE_SUBSCRIPTIONS_URL;
 }
 
 /** What M10 selects before the reader picks: their own plan, else "Best value", else the first. */
@@ -440,28 +515,37 @@ export function outcomeOfError(error: unknown): PurchaseOutcome {
 }
 
 /**
- * A purchase the store completed. Until the entitlement is active, Google
- * Play is still confirming it, which the listener brings in when it lands.
+ * A purchase the store completed. Until the entitlement is active, the store
+ * is still confirming it, which the listener brings in when it lands.
  */
 export function outcomeOfPurchase(entitlement: Entitlement): PurchaseOutcome {
   return entitlement.active ? { kind: "success" } : { kind: "failed", failure: "pending" };
 }
 
-/** What the screen says about a failure. Never a raw store code. */
-export function failureMessage(failure: PurchaseFailure): string {
+/**
+ * What the screen says about a failure, in the words of the store this build
+ * sells through. Never a raw store code. On the App Store a pending purchase is
+ * Ask to Buy: a parent has to approve it.
+ */
+export function failureMessage(failure: PurchaseFailure, store: Store): string {
+  const { name, account } = storeWords(store);
   switch (failure) {
     case "pending":
-      return "Google Play is still confirming your purchase. Your chapters open as soon as it's done.";
+      return store === "play"
+        ? "Google Play is still confirming your purchase. Your chapters open as soon as it's done."
+        : "Your purchase is waiting for approval. Your chapters open as soon as it's approved.";
     case "already_owned":
-      return "This Google account already has a subscription. Tap Restore purchase to use it here.";
+      return `This ${account} already has a subscription. Tap Restore purchase to use it here.`;
     case "store_unavailable":
-      return "Google Play can't take payments on this device right now.";
+      return `${store === "play" ? name : "The App Store"} can't take payments on this device right now.`;
     case "network":
-      return "We couldn't reach Google Play. Check your connection and try again.";
+      return `We couldn't reach ${name}. Check your connection and try again.`;
     case "other":
       return "The purchase didn't go through. Please try again.";
   }
 }
 
 /** A restore that found no active subscription. */
-export const NOTHING_TO_RESTORE = "No active subscription was found for this Google account.";
+export function nothingToRestore(store: Store): string {
+  return `No active subscription was found for this ${storeWords(store).account}.`;
+}

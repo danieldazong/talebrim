@@ -2,11 +2,12 @@ import { useAuth } from "@clerk/expo";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { useDownloadEntry, useIsOnline, useVerifyOnOpen } from "@/hooks/use-downloads";
+import { useDownloadOpening } from "@/hooks/use-download-opening";
+import { useElapsed } from "@/hooks/use-elapsed";
 import { useEntitlement } from "@/hooks/use-entitlement";
 import { useRowCheck } from "@/hooks/use-row-check";
 import { parseChapterText, unsupportedMarks, type ReaderBlock } from "@/lib/chapter-text";
-import { withinOfflineWindow } from "@/lib/downloads/rules";
+import { DOWNLOAD_PLACE_WAIT_MS } from "@/lib/downloads/rules";
 import { textRestoreOffset, type RestorePoint } from "@/lib/parity/convert";
 import { fromServerRow, reconcile } from "@/lib/parity/reconcile";
 import { adoptServerPosition } from "@/lib/parity/writer";
@@ -68,13 +69,6 @@ export type ReadyChapter = {
 export type ChapterReaderView =
   | { status: "ready"; chapter: ReadyChapter }
   | { status: Exclude<ReaderStatus, "ready"> };
-
-/**
- * How this open reads the chapter. `copy` is the download it opens from with
- * no network, once the phone is seen offline, and then for the rest of the
- * open; null reads it as always, through the queries.
- */
-type Opening = { copy: DownloadEntry | null };
 
 /** The open chapter, once its id, book id and number are known to be set. */
 type OpenChapter = LockableChapter & {
@@ -142,30 +136,26 @@ function settled(status: "unavailable" | "locked" | "no-text" | "expired"): Reso
  * query the screen is waiting on can fail it. The neighbours and the last
  * chapter number never hold up the ready state.
  *
- * A downloaded chapter reads its text from its file, with no network wait.
- * Offline, it opens from its index entry alone (prompt 24 step 9), or says
- * to connect once past its 30 days.
+ * A downloaded chapter opens from its download at once, online or off, and
+ * reads its text from its file with no network wait (Decisions — 2026-10-07,
+ * "Downloaded chapters open from the phone"). It opens from its index entry
+ * alone (prompt 24 step 9), or says to connect once offline past its 30 days.
+ * The access check runs beside it and never in front of it.
  */
 export function useChapterReader(chapterId: string) {
   const { userId } = useAuth();
   const queryClient = useQueryClient();
 
-  // Downloads (prompt 24 step 9). Undefined until the index has rehydrated,
-  // which the whole screen waits for, so a cold start offline never shows a
-  // downloaded chapter as missing. Offline, a download opens from its index
-  // entry and its file: its last online check, within its 30 days, stands in
-  // for the lock check. Taken the moment the phone is seen offline (NetInfo
-  // can report a moment after launch), then held, so a connection coming
-  // back never sends an open chapter back to loading.
-  const download = useDownloadEntry(chapterId);
-  const online = useIsOnline();
-  const [openedAt] = useState(() => Date.now());
-  const [opening, setOpening] = useState<Opening>({ copy: null });
-  if (opening.copy === null && download && !online) setOpening({ copy: download });
-  const copy = opening.copy;
-  const copyExpired = copy !== null && !withinOfflineWindow(copy.verifiedAt, openedAt);
-  // Online, a download is checked again as it opens, never waited on.
-  useVerifyOnOpen(chapterId, download);
+  // Downloads (prompt 24 step 9). `download` is undefined until the index
+  // has rehydrated, which the whole screen waits for, so a cold start offline
+  // never shows a downloaded chapter as missing. A download opens from its
+  // index entry and its file, online or off: its last online check, within
+  // its 30 days, stands in for the lock check, and the access check runs
+  // beside the open (`useDownloadOpening()`). Opening it never waits on the
+  // network: a connection that says it is up and answers nothing used to
+  // leave the skeleton on screen with the whole chapter on the phone
+  // (2026-10-07).
+  const { download, copy, offline: openedOffline, expired: copyExpired, giveUp } = useDownloadOpening(chapterId, "text");
 
   const chapter = useQuery(chapterDetailOptions(chapterId));
   // A cached row can be from before the owner locked the chapter: it decides
@@ -217,7 +207,13 @@ export function useChapterReader(chapterId: string) {
     ...downloadedTextOptions(userId ?? "", chapterId),
     enabled: fileTextReady && Boolean(userId),
   });
-  const fromFile = fileTextReady && (copy !== null || !fileText.isError);
+  // A file that can't be read hands the chapter to the live path: online it
+  // reads from the network once the lock check passes, offline it waits.
+  const unreadable = copy !== null && fileText.isError;
+  useEffect(() => {
+    if (unreadable) giveUp();
+  }, [unreadable, giveUp]);
+  const fromFile = fileTextReady && !fileText.isError;
   const textEnabled = !fromFile && copy === null && open != null && unlockedNow && open.hasText !== false;
   const networkText = useQuery({ ...chapterTextOptions(chapterId), enabled: textEnabled });
   const text = fromFile ? fileText : networkText;
@@ -289,8 +285,13 @@ export function useChapterReader(chapterId: string) {
     // One try: a missing position must not hold the chapter through retries.
     retry: false,
   });
+  // A download opens at this phone's own place once the server has had
+  // `DOWNLOAD_PLACE_WAIT_MS` to answer: a connection that never does must not
+  // hold a chapter that is already on the phone.
+  const placeWaitedOut = useElapsed(DOWNLOAD_PLACE_WAIT_MS, copy !== null);
   const positionAnswered =
     !userId ||
+    placeWaitedOut ||
     (!serverPosition.isFetching &&
       (serverPosition.status !== "pending" || serverPosition.fetchStatus === "paused"));
   // Latched, so a later refetch (the app returning to the foreground) never
@@ -371,7 +372,7 @@ export function useChapterReader(chapterId: string) {
                 durationSeconds: open.durationSeconds,
               })
             : null,
-          openedOffline: copy !== null,
+          openedOffline,
         },
       },
       waitingOn: [],

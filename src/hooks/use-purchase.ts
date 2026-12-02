@@ -1,20 +1,24 @@
 import { useAuth } from "@clerk/expo";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
+import { AccessibilityInfo } from "react-native";
 import type { PurchasesPackage } from "react-native-purchases";
 
+import { PLAN_NAME } from "@/constants/plan";
+import { useAnnounce } from "@/hooks/use-announce";
 import { track, type StoryProps } from "@/lib/analytics";
 import {
-  NOTHING_TO_RESTORE,
   failureMessage,
+  nothingToRestore,
   outcomeOfError,
   outcomeOfPurchase,
   type Entitlement,
   type PurchaseOutcome,
 } from "@/lib/billing";
 import { setFreeReaderPreview } from "@/lib/dev-preview";
+import { RESTORE_SUCCEEDED } from "@/lib/profile";
 import { entitlementOptions } from "@/lib/queries/billing";
-import { buyPackage, restoreBilling } from "@/lib/revenuecat";
+import { billingStore, buyPackage, restoreBilling } from "@/lib/revenuecat";
 import { syncServerPlanWithin } from "@/lib/server-plan";
 
 export type PurchaseAction = "purchase" | "restore";
@@ -40,6 +44,11 @@ export type RestoreOutcome = PurchaseOutcome | { kind: "nothing" };
  * at a time, and the button never spins forever: whatever the store answers
  * ends it.
  *
+ * What it ends in is said to a screen reader too (prompt 27 step 8): a failure
+ * line appears away from the button that caused it, and a purchase or a
+ * restore that worked changes the screen, or opens the chapter, with nothing
+ * saying why.
+ *
  * `story` is the chapter that sent the reader to M10, when one did: the
  * purchase events carry it, so analytics shows which story sells.
  */
@@ -50,8 +59,12 @@ export function usePurchase(
   const storyProps: StoryProps = story === null ? {} : { book_id: story.bookId, chapter_id: story.chapterId };
   const { userId } = useAuth();
   const queryClient = useQueryClient();
+  // The words follow the store this build pays through. Never null where a
+  // purchase can start: billing is off, and these never show, where it is.
+  const store = billingStore() ?? "play";
   const [running, setRunning] = useState<PurchaseAction | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  useAnnounce(message);
   // A second tap lands before the re-render that disables the button.
   const busy = useRef(false);
 
@@ -96,16 +109,18 @@ export function usePurchase(
     }
     await finish(account, entitlement);
 
-    if (outcome.kind === "success") track("purchase_completed", { package_id: packageId, ...storyProps });
-    else if (outcome.kind === "cancelled") track("purchase_cancelled", { package_id: packageId, ...storyProps });
+    if (outcome.kind === "success") {
+      track("purchase_completed", { package_id: packageId, ...storyProps });
+      AccessibilityInfo.announceForAccessibility(`Your ${PLAN_NAME} plan is active.`);
+    } else if (outcome.kind === "cancelled") track("purchase_cancelled", { package_id: packageId, ...storyProps });
     else {
       track("purchase_failed", { package_id: packageId, kind: outcome.failure, ...storyProps });
-      setMessage(failureMessage(outcome.failure));
+      setMessage(failureMessage(outcome.failure, store));
     }
     return outcome;
   }
 
-  /** Restores the Google account's purchases to this reader. */
+  /** Restores the store account's purchases to this reader. */
   async function restore(): Promise<RestoreOutcome | null> {
     const account = start("restore");
     if (account === null) return null;
@@ -122,8 +137,9 @@ export function usePurchase(
     }
     await finish(account, entitlement);
 
-    if (outcome.kind === "nothing") setMessage(NOTHING_TO_RESTORE);
-    else if (outcome.kind === "failed") setMessage(failureMessage(outcome.failure));
+    if (outcome.kind === "success") AccessibilityInfo.announceForAccessibility(RESTORE_SUCCEEDED);
+    else if (outcome.kind === "nothing") setMessage(nothingToRestore(store));
+    else if (outcome.kind === "failed") setMessage(failureMessage(outcome.failure, store));
     return outcome;
   }
 

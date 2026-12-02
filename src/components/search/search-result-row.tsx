@@ -1,6 +1,7 @@
 import { Pressable, Text, View } from "react-native";
 
 import { Badge, Cover } from "@/components/ui";
+import { usePressed } from "@/hooks/use-pressed";
 import { formatDuration } from "@/lib/format";
 import type { SearchBookRow } from "@/types/catalog";
 
@@ -30,6 +31,7 @@ type SearchResultRowProps = {
  * measure, so "Duration unknown" would misdescribe it.
  */
 export function SearchResultRow({ book, coverUrl, onPress }: SearchResultRowProps) {
+  const press = usePressed();
   const title = book.title ?? "Untitled";
   const author = book.author ?? "Unknown author";
   const hasAudio = (book.audio_count ?? 0) > 0;
@@ -48,8 +50,12 @@ export function SearchResultRow({ book, coverUrl, onPress }: SearchResultRowProp
       accessibilityRole="button"
       accessibilityLabel={`${title}, by ${author}. ${meta}. ${hasAudio ? "Audiobook" : "Text only"}`}
       onPress={() => book.id && onPress(book.id)}
+      {...press.handlers}
       className="flex-row items-center gap-3 px-4"
-      style={({ pressed }) => ({ height: SEARCH_RESULT_ROW_HEIGHT, opacity: pressed ? 0.7 : 1 })}
+      // Opacity only. The old style function also set `height: SEARCH_RESULT_ROW_HEIGHT`,
+      // which never applied on a device (rows measured 84dp, not 100); it stays out so
+      // the layout doesn't move.
+      style={{ opacity: press.pressed ? 0.7 : 1 }}
     >
       <Cover
         source={coverUrl === null ? null : { uri: coverUrl }}

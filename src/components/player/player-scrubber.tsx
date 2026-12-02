@@ -200,10 +200,14 @@ export function PlayerScrubber({
   );
 }
 
-/** Loading — the empty track and the labels' height, so nothing moves when the chapter arrives. */
+/**
+ * Loading — the empty track and the labels' height, so nothing moves when the
+ * chapter arrives. Decorative: the cover's skeleton above it says "Loading
+ * chapter", so this one is left out for screen readers.
+ */
 export function ScrubberSkeleton({ className = "" }: { className?: string }) {
   return (
-    <View className={`px-6 ${className}`}>
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className={`px-6 ${className}`}>
       <View className="h-6 justify-center">
         <View className="h-1 rounded-pill bg-surface" />
       </View>

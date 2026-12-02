@@ -4,6 +4,7 @@ import Animated, { type AnimatedStyle } from "react-native-reanimated";
 
 import { NEXT_THEME, THEME_LABEL } from "@/components/reader/reader-theme";
 import { Button } from "@/components/ui";
+import { usePressed } from "@/hooks/use-pressed";
 import type { ReaderTheme } from "@/store/reader-store";
 import { colors } from "@/theme";
 
@@ -61,6 +62,9 @@ export function ReaderToolbar({
   onOpenSettings,
   onListen,
 }: ReaderToolbarProps) {
+  const sun = usePressed();
+  const aa = usePressed();
+
   return (
     <Animated.View
       onLayout={onLayout}
@@ -72,8 +76,9 @@ export function ReaderToolbar({
           accessibilityRole="button"
           accessibilityLabel={`Switch to ${THEME_LABEL[NEXT_THEME[theme]].toLowerCase()} theme`}
           onPress={onCycleTheme}
+          {...sun.handlers}
           className="h-11 w-11 items-center justify-center"
-          style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+          style={{ opacity: sun.pressed ? 0.6 : 1 }}
         >
           <Ionicons name="sunny-outline" size={22} color={colors.muted} />
         </Pressable>
@@ -82,8 +87,9 @@ export function ReaderToolbar({
           accessibilityRole="button"
           accessibilityLabel="Reading settings"
           onPress={onOpenSettings}
+          {...aa.handlers}
           className="h-11 w-11 items-center justify-center"
-          style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+          style={{ opacity: aa.pressed ? 0.6 : 1 }}
         >
           <Text className="font-ui-semibold text-muted text-[15px]" maxFontSizeMultiplier={1.3}>
             Aa

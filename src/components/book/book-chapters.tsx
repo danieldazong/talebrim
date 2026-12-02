@@ -1,9 +1,15 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Pressable, Text, View } from "react-native";
 
-import { ChapterRowsSkeleton, ChaptersEmpty, ChaptersError } from "@/components/book/book-states";
+import {
+  ChapterRowsSkeleton,
+  ChaptersEmpty,
+  ChaptersError,
+  ChaptersOffline,
+} from "@/components/book/book-states";
 import { ChapterPreviewRow } from "@/components/book/chapter-preview-row";
 import type { ChaptersSection, PreviewChapter } from "@/hooks/use-book-detail";
+import { usePressed } from "@/hooks/use-pressed";
 import { colors } from "@/theme";
 
 type BookChaptersProps = {
@@ -32,6 +38,8 @@ export function BookChapters({
   onOpenChapter,
   onSeeAll,
 }: BookChaptersProps) {
+  const seeAll = usePressed();
+
   return (
     <View className="gap-3 px-4">
       <Text
@@ -44,6 +52,8 @@ export function BookChapters({
 
       {section.status === "loading" ? (
         <ChapterRowsSkeleton />
+      ) : section.status === "offline" ? (
+        <ChaptersOffline />
       ) : section.status === "error" ? (
         <ChaptersError onRetry={onRetry} />
       ) : section.rows.length === 0 ? (
@@ -63,8 +73,9 @@ export function BookChapters({
           accessibilityRole="button"
           accessibilityLabel={`See all ${chapterCount} ${chapterCount === 1 ? "chapter" : "chapters"}`}
           onPress={onSeeAll}
+          {...seeAll.handlers}
           className="min-h-11 flex-row items-center justify-center gap-1 self-center px-4"
-          style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
+          style={{ opacity: seeAll.pressed ? 0.7 : 1 }}
         >
           <Text
             className="font-ui-semibold text-teal text-[15px]"

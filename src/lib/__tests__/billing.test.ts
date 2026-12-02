@@ -3,14 +3,17 @@
 import { PURCHASES_ERROR_CODE } from "react-native-purchases";
 
 import {
+  APP_STORE_SUBSCRIPTIONS_URL,
   billingKeyUsable,
   billingUnavailableMessage,
+  boughtElsewhere,
   currentPlan,
   defaultPlan,
   entitlementFrom,
   entitlementLapsed,
   entitlementStarted,
   failureMessage,
+  nothingToRestore,
   outcomeOfError,
   outcomeOfPurchase,
   parsePeriod,
@@ -18,7 +21,10 @@ import {
   plansFrom,
   productToReplace,
   renewalLine,
+  storeOfEntitlement,
   storeTitle,
+  storeWords,
+  subscriptionsUrl,
   type PlanPackage,
   type SubscriptionRecord,
 } from "@/lib/billing";
@@ -76,7 +82,7 @@ describe("plansFrom", () => {
     const lifetime = pkg("lifetime", null, "$199.99", null, null);
     const quarterly = pkg("quarterly", "P3M", "$39.99", 3.07, "$3.07");
     const days = pkg("fortnight", "P14D", "$8.99", 4.5, "$4.50");
-    expect(plansFrom([lifetime, YEARLY, quarterly, WEEKLY, days, MONTHLY]).map((plan) => plan.id)).toEqual([
+    expect(plansFrom([lifetime, YEARLY, quarterly, WEEKLY, days, MONTHLY], "play").map((plan) => plan.id)).toEqual([
       "weekly",
       "fortnight",
       "monthly",
@@ -84,11 +90,11 @@ describe("plansFrom", () => {
       "yearly",
       "lifetime",
     ]);
-    expect(plansFrom([])).toEqual([]);
+    expect(plansFrom([], "play")).toEqual([]);
   });
 
   it("gives a saving plan 'Save N%', and the one that saves most 'Best value' instead", () => {
-    const plans = plansFrom([YEARLY, MONTHLY, WEEKLY]);
+    const plans = plansFrom([YEARLY, MONTHLY, WEEKLY], "play");
     expect(plans.map((plan) => plan.badge)).toEqual([
       null,
       // (1 - 3.45 / 4.99) = 30.9%, rounded down so it never overstates.
@@ -98,15 +104,15 @@ describe("plansFrom", () => {
   });
 
   it("badges nothing for a single plan, or a plan that saves nothing", () => {
-    expect(plansFrom([MONTHLY])[0].badge).toBeNull();
+    expect(plansFrom([MONTHLY], "play")[0].badge).toBeNull();
     const dearer = pkg("monthly", "P1M", "$24.99", 5.75, "$5.75");
-    const plans = plansFrom([WEEKLY, dearer]);
+    const plans = plansFrom([WEEKLY, dearer], "play");
     expect(plans.map((plan) => plan.badge)).toEqual([null, null]);
   });
 
   it("names Weekly, Monthly and Yearly by period, and anything else by the store's title", () => {
     const quarterly = pkg("quarterly", "P3M", "$39.99", 3.07, "$3.07", "Ad-Free Season (Talebrim)");
-    expect(plansFrom([WEEKLY, MONTHLY, YEARLY, quarterly]).map((plan) => plan.name)).toEqual([
+    expect(plansFrom([WEEKLY, MONTHLY, YEARLY, quarterly], "play").map((plan) => plan.name)).toEqual([
       "Weekly",
       "Monthly",
       "Ad-Free Season",
@@ -115,24 +121,38 @@ describe("plansFrom", () => {
   });
 
   it("writes the per-week subline from the store's own strings", () => {
-    const plans = plansFrom([WEEKLY, MONTHLY, YEARLY]);
+    const plans = plansFrom([WEEKLY, MONTHLY, YEARLY], "play");
     expect(plans.map((plan) => plan.subline)).toEqual([
       "Billed every 7 days",
       "$3.45/week",
       "$1.73/week · Save 65%",
     ]);
     // No per-week string: how often it bills instead.
-    expect(plansFrom([WEEKLY, pkg("monthly", "P1M", "$14.99", null, null)])[1].subline).toBe("Billed every month");
+    expect(plansFrom([WEEKLY, pkg("monthly", "P1M", "$14.99", null, null)], "play")[1].subline).toBe("Billed every month");
   });
 
   it("reads each card as one sentence, and states its renewal with the amount billed", () => {
-    const [weekly, monthly, yearly] = plansFrom([WEEKLY, MONTHLY, YEARLY]);
+    const [weekly, monthly, yearly] = plansFrom([WEEKLY, MONTHLY, YEARLY], "play");
     expect(weekly.spoken).toBe("Weekly, $4.99 every 7 days.");
     expect(monthly.spoken).toBe("Monthly, $14.99 every month, save 30%.");
     expect(yearly.spoken).toBe("Yearly, $89.99 every year, best value, save 65%.");
     expect(weekly.renewal).toBe("$4.99 every 7 days. Renews automatically until you cancel in Google Play.");
     expect(monthly.renewal).toBe("$14.99 every month. Renews automatically until you cancel in Google Play.");
     expect(yearly.renewal).toBe("$89.99 every year. Renews automatically until you cancel in Google Play.");
+  });
+
+  it("words the renewal for the App Store on an iPhone, and changes nothing else", () => {
+    const play = plansFrom([WEEKLY, MONTHLY, YEARLY], "play");
+    const app = plansFrom([WEEKLY, MONTHLY, YEARLY], "app");
+    expect(app.map((plan) => plan.renewal)).toEqual([
+      "$4.99 every 7 days. Renews automatically until you cancel in your Apple Account settings.",
+      "$14.99 every month. Renews automatically until you cancel in your Apple Account settings.",
+      "$89.99 every year. Renews automatically until you cancel in your Apple Account settings.",
+    ]);
+    // Prices, periods, savings and names come from the store, whichever it is.
+    expect(app.map(({ renewal: _renewal, ...rest }) => rest)).toEqual(
+      play.map(({ renewal: _renewal, ...rest }) => rest),
+    );
   });
 });
 
@@ -175,11 +195,58 @@ describe("the store app's safety", () => {
     expect(billingKeyUsable("", true)).toBe(false);
   });
 
-  it("says the plan is coming inside the Android app, and where it lives elsewhere", () => {
-    expect(billingUnavailableMessage({ androidApp: true })).toBe("Talebrim Unlimited is coming soon.");
-    expect(billingUnavailableMessage({ androidApp: false })).toBe(
-      "Subscriptions are available in the Talebrim app for Android.",
+  it("takes an App Store key in any build too, by the same rule", () => {
+    expect(billingKeyUsable("appl_example", false)).toBe(true);
+    expect(billingKeyUsable("appl_example", true)).toBe(true);
+  });
+
+  it("says the plan is coming inside a store app, and where it lives elsewhere", () => {
+    expect(billingUnavailableMessage({ storeApp: true })).toBe("Talebrim Unlimited is coming soon.");
+    expect(billingUnavailableMessage({ storeApp: false })).toBe(
+      "Subscriptions are available in the Talebrim mobile app.",
     );
+  });
+});
+
+describe("the stores", () => {
+  it("words each store as the reader knows it", () => {
+    expect(storeWords("play")).toEqual({ name: "Google Play", account: "Google account", cancelIn: "Google Play" });
+    expect(storeWords("app")).toEqual({
+      name: "the App Store",
+      account: "Apple Account",
+      cancelIn: "your Apple Account settings",
+    });
+  });
+
+  it("names the store an entitlement was bought through, and none for a grant or the Test Store", () => {
+    expect(storeOfEntitlement("PLAY_STORE")).toBe("play");
+    expect(storeOfEntitlement("APP_STORE")).toBe("app");
+    expect(storeOfEntitlement("MAC_APP_STORE")).toBe("app");
+    for (const other of ["TEST_STORE", "PROMOTIONAL", "STRIPE", "UNKNOWN_STORE", null]) {
+      expect(storeOfEntitlement(other)).toBeNull();
+    }
+  });
+
+  it("finds a plan bought through the other store, and only then", () => {
+    const bought = (store: string | null, active = true) => ({ active, store });
+    // A Google Play plan, opened on an iPhone, and the other way round.
+    expect(boughtElsewhere(bought("PLAY_STORE"), "app")).toBe("play");
+    expect(boughtElsewhere(bought("APP_STORE"), "play")).toBe("app");
+    // The store the phone pays through: this phone can change it.
+    expect(boughtElsewhere(bought("PLAY_STORE"), "play")).toBeNull();
+    expect(boughtElsewhere(bought("APP_STORE"), "app")).toBeNull();
+    // No store page manages these, so nothing is "elsewhere": the Test Store
+    // switches on either phone, as it does today.
+    expect(boughtElsewhere(bought("TEST_STORE"), "app")).toBeNull();
+    expect(boughtElsewhere(bought("PROMOTIONAL"), "play")).toBeNull();
+    // An ended plan is nobody's.
+    expect(boughtElsewhere(bought("PLAY_STORE", false), "app")).toBeNull();
+  });
+
+  it("links each store's subscriptions page", () => {
+    expect(subscriptionsUrl("play", "com.talebrim.app", "ad_free")).toBe(playSubscriptionsUrl("com.talebrim.app", "ad_free"));
+    expect(subscriptionsUrl("app", "com.talebrim.app", "ad_free")).toBe(APP_STORE_SUBSCRIPTIONS_URL);
+    expect(APP_STORE_SUBSCRIPTIONS_URL).toBe("https://apps.apple.com/account/subscriptions");
   });
 });
 
@@ -219,23 +286,23 @@ describe("the reader's plan", () => {
   });
 
   it("finds the current plan by subscription and base plan, and preselects it", () => {
-    const plans = plansFrom([WEEKLY, MONTHLY, YEARLY]);
+    const plans = plansFrom([WEEKLY, MONTHLY, YEARLY], "play");
     const current = currentPlan(plans, ACTIVE);
     expect(current?.id).toBe("weekly");
     expect(defaultPlan(plans, current)?.id).toBe("weekly");
   });
 
   it("preselects 'Best value' for a non-subscriber, else the first plan", () => {
-    const plans = plansFrom([WEEKLY, MONTHLY, YEARLY]);
+    const plans = plansFrom([WEEKLY, MONTHLY, YEARLY], "play");
     expect(currentPlan(plans, entitlementFrom(null))).toBeNull();
     expect(defaultPlan(plans, null)?.id).toBe("yearly");
-    expect(defaultPlan(plansFrom([MONTHLY]), null)?.id).toBe("monthly");
+    expect(defaultPlan(plansFrom([MONTHLY], "play"), null)?.id).toBe("monthly");
     expect(defaultPlan([], null)).toBeNull();
   });
 
   it("says when it renews and for how much, or when it ends", () => {
     const date = formatDate("2026-10-02T09:00:00Z");
-    const weekly = currentPlan(plansFrom([WEEKLY]), ACTIVE);
+    const weekly = currentPlan(plansFrom([WEEKLY], "play"), ACTIVE);
     expect(renewalLine(ACTIVE, weekly)).toBe(`Renews ${date} · $4.99/week`);
     // Not in the offering: no price to state.
     expect(renewalLine(ACTIVE, null)).toBe(`Renews ${date}`);
@@ -321,7 +388,7 @@ describe("the reader's plan", () => {
         testStorePackage("$rc_weekly", "ad_free_weekly_v2", "P1W", "$3.99", 3.99),
         testStorePackage("$rc_monthly", "ad_free_monthly_v2", "P1M", "$9.99", 2.29),
         testStorePackage("$rc_annual", "ad_free_yearly", "P1Y", "$59.99", 1.15),
-      ]);
+      ], "play");
       expect(currentPlan(plans, entitlement)?.name).toBe("Monthly");
     });
 
@@ -404,8 +471,42 @@ describe("outcomes", () => {
   });
 
   it("never shows a raw store code", () => {
-    for (const failure of ["pending", "already_owned", "store_unavailable", "network", "other"] as const) {
-      expect(failureMessage(failure)).not.toMatch(/\d|error|code/i);
+    for (const store of ["play", "app"] as const) {
+      for (const failure of ["pending", "already_owned", "store_unavailable", "network", "other"] as const) {
+        expect(failureMessage(failure, store)).not.toMatch(/\d|error|code/i);
+      }
+      expect(nothingToRestore(store)).not.toMatch(/\d|error|code/i);
     }
+  });
+
+  // What an Android reader reads today, word for word: iOS must not change it.
+  it("keeps Google Play's words exactly as they were", () => {
+    expect(failureMessage("pending", "play")).toBe(
+      "Google Play is still confirming your purchase. Your chapters open as soon as it's done.",
+    );
+    expect(failureMessage("already_owned", "play")).toBe(
+      "This Google account already has a subscription. Tap Restore purchase to use it here.",
+    );
+    expect(failureMessage("store_unavailable", "play")).toBe("Google Play can't take payments on this device right now.");
+    expect(failureMessage("network", "play")).toBe(
+      "We couldn't reach Google Play. Check your connection and try again.",
+    );
+    expect(failureMessage("other", "play")).toBe("The purchase didn't go through. Please try again.");
+    expect(nothingToRestore("play")).toBe("No active subscription was found for this Google account.");
+  });
+
+  it("says the same things in the App Store's words", () => {
+    expect(failureMessage("pending", "app")).toBe(
+      "Your purchase is waiting for approval. Your chapters open as soon as it's approved.",
+    );
+    expect(failureMessage("already_owned", "app")).toBe(
+      "This Apple Account already has a subscription. Tap Restore purchase to use it here.",
+    );
+    expect(failureMessage("store_unavailable", "app")).toBe("The App Store can't take payments on this device right now.");
+    expect(failureMessage("network", "app")).toBe(
+      "We couldn't reach the App Store. Check your connection and try again.",
+    );
+    expect(failureMessage("other", "app")).toBe("The purchase didn't go through. Please try again.");
+    expect(nothingToRestore("app")).toBe("No active subscription was found for this Apple Account.");
   });
 });

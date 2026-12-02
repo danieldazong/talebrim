@@ -1,6 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
 
-import type { Genre } from "@/data/genres";
 import { genresInUse } from "@/lib/discover-tabs";
 import { queryKeys } from "@/lib/query-keys";
 import { supabase } from "@/lib/supabase";
@@ -13,7 +12,7 @@ import type { CarouselBookRow } from "@/types/catalog";
  * `books_catalog` column at all — the view never carries prose.
  */
 const CAROUSEL_COLUMNS =
-  "id, title, author, genres, cover_path, chapter_count, audio_count, free_chapter_count, total_duration_seconds, created_at, updated_at";
+  "id, title, author, genres, cover_path, chapter_count, audio_count, free_chapter_count, total_duration_seconds, created_at, updated_at, published_at";
 
 /** Every carousel/tab-strip query on this screen is capped — a list screen never needs an unbounded select. */
 const CAROUSEL_LIMIT = 20;
@@ -24,9 +23,13 @@ const CAROUSEL_LIMIT = 20;
  * separately from `genre` because "Discover" and "New" both pass `genre: null`
  * but must not share a cache entry (prompt 11 step 9); both currently return
  * the same newest-first list — "New" has no distinct backing signal beyond
- * `created_at desc`, which is already this query's default order, so there is
- * nothing further to filter on. `genre` is whatever slug a story carries, so a
- * genre the app has never heard of filters like any other.
+ * newest first, which is already this query's order, so there is nothing
+ * further to filter on. Newest is by `published_at`, when the story went live
+ * (`created_at` for a story that went live before the dashboard kept one: the
+ * view reads it so), not when its draft was started; since 2026-10-06
+ * (Decisions — 2026-10-06, "A story is new from when it went live"). `genre`
+ * is whatever slug a story carries, so a genre the app has never heard of
+ * filters like any other.
  *
  * Reads `books_catalog` only (never `books`) — the view already filters
  * `status = 'published'` by construction and pre-computes chapter/audio
@@ -40,7 +43,7 @@ export const catalogByTabOptions = (tab: string, genre: string | null) =>
       let query = supabase
         .from("books_catalog")
         .select(CAROUSEL_COLUMNS)
-        .order("created_at", { ascending: false })
+        .order("published_at", { ascending: false, nullsFirst: false })
         .limit(CAROUSEL_LIMIT);
 
       if (genre) {
@@ -79,34 +82,35 @@ export const genresInUseOptions = () =>
     staleTime: 5 * 60 * 1000,
   });
 
+/** How many of the newest stories "Picked for You" chooses from. */
+const CANDIDATE_LIMIT = 100;
+
 /**
- * "Picked for You" — filters `books_catalog.genres` by the reader's
- * onboarding selection using the containment operator (`@>` via
- * `.contains()`) so the `books` GIN index on `genres` serves it as a bitmap
- * index scan rather than a sequential scan
- * (https://www.postgresql.org/docs/current/gin.html).
+ * The pool "Picked for You" ranks (`lib/recommend.ts`): the newest published
+ * stories with their genres, authors and narration. The reader's picks and
+ * habits are matched against it on the phone, so one answer serves every
+ * reader and a change of picks needs no request.
  *
- * `genres: []` — the Skip path from prompt 07 is a valid completed onboarding
- * state — falls back to the unfiltered recent catalogue instead of an empty
- * containment filter (`.contains('genres', [])` matches everything in
- * Postgres anyway, but relying on that would be an accident of the operator,
- * not a stated fallback) (prompt 11 step 4).
+ * It replaced prompt 11's containment query (`genres @> picks`), which asked
+ * for stories carrying every picked genre at once: a reader who picked two
+ * genres, or one no story carries, got an empty rail, and the Skip fallback
+ * was the whole catalogue under a "Picked for You" heading (Decisions —
+ * 2026-10-08, "Picked for You as built").
+ *
+ * Past 100 published stories, a story older than the newest 100 is never
+ * offered and a saved one's genres go unread: move the ranking to the server
+ * then, a view in the dashboard repo.
  */
-export const pickedForYouOptions = (genres: Genre[]) =>
+export const recommendCandidatesOptions = () =>
   queryOptions({
-    queryKey: queryKeys.catalog.pickedForYou(genres),
+    queryKey: queryKeys.catalog.recommendCandidates(),
     queryFn: async (): Promise<CarouselBookRow[]> => {
-      let query = supabase
+      const { data, error } = await supabase
         .from("books_catalog")
         .select(CAROUSEL_COLUMNS)
-        .order("created_at", { ascending: false })
-        .limit(CAROUSEL_LIMIT);
+        .order("published_at", { ascending: false, nullsFirst: false })
+        .limit(CANDIDATE_LIMIT);
 
-      if (genres.length > 0) {
-        query = query.contains("genres", genres);
-      }
-
-      const { data, error } = await query;
       if (error) throw error;
       return data;
     },

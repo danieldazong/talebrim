@@ -8,7 +8,6 @@
 // `queryCacheKey()` there.
 //
 // No React, no hooks, no JSX — AGENTS.md § lib/.
-import type { Genre } from "@/data/genres";
 
 export const queryKeys = {
   catalog: {
@@ -23,13 +22,8 @@ export const queryKeys = {
      */
     byTab: (tab: string, genre: string | null) =>
       [...queryKeys.catalog.all(), "byTab", tab, genre] as const,
-    /**
-     * "Picked for You" — genre-containment filter keyed on the exact
-     * selection so results cache per combination, plus the no-genre
-     * fallback (`genres: []`, prompt 11 step 4).
-     */
-    pickedForYou: (genres: Genre[]) =>
-      [...queryKeys.catalog.all(), "pickedForYou", [...genres].sort()] as const,
+    /** The pool "Picked for You" ranks on the phone (`recommendCandidatesOptions()`): the same for every reader. */
+    recommendCandidates: () => [...queryKeys.catalog.all(), "recommendCandidates"] as const,
     // NO BACKING METRIC — there is no view-counts or reads table behind a
     // "trending" ranking (AGENTS.md Data Contract). Key reserved so callers
     // that need it later invalidate correctly; no fetcher exists for it.

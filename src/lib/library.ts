@@ -122,7 +122,13 @@ export function followsLoadedChapter(row: LibraryPosition, loaded: LoadedPlace |
  * the place or the length is unknown, never "0:00" for an unmeasured file.
  */
 export function secondsLeft(positionMs: number | null, durationSeconds: number | null): number | null {
-  if (positionMs === null || durationSeconds === null || !Number.isFinite(durationSeconds) || durationSeconds <= 0) {
+  if (
+    positionMs === null ||
+    !Number.isFinite(positionMs) ||
+    durationSeconds === null ||
+    !Number.isFinite(durationSeconds) ||
+    durationSeconds <= 0
+  ) {
     return null;
   }
   return Math.max(0, Math.floor(durationSeconds - Math.floor(positionMs / 1000)));
@@ -140,7 +146,7 @@ function timeLeftSpoken(seconds: number): string {
  * chapter: "Chapter 1 of 13 · 2:00 left". Without it, the chapter alone.
  */
 export function progressLine(progress: ChapterProgress, left: number | null): { shown: string; spoken: string } {
-  if (left === null) return { shown: progress.label, spoken: progress.label };
+  if (left === null || !Number.isFinite(left)) return { shown: progress.label, spoken: progress.label };
   return {
     shown: `${progress.label} · ${formatDuration(left)} left`,
     spoken: `${progress.label}, ${timeLeftSpoken(left)}`,
@@ -160,7 +166,9 @@ export type ChapterProgress = {
  * can differ from M5's "of M" where chapter numbers skip; that is accepted.
  */
 export function chapterProgress(number: number, chapterCount: number | null): ChapterProgress {
-  if (chapterCount === null || chapterCount <= 0) return { label: `Chapter ${number}`, fraction: null };
+  if (chapterCount === null || !Number.isFinite(chapterCount) || chapterCount <= 0) {
+    return { label: `Chapter ${number}`, fraction: null };
+  }
   return { label: `Chapter ${number} of ${chapterCount}`, fraction: Math.min(number / chapterCount, 1) };
 }
 

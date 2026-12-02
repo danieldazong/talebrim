@@ -12,6 +12,7 @@
 // first) and go with the next flush once the network is back.
 import PostHog, { PostHogPersistedProperty, type PostHogOptions } from "posthog-react-native";
 
+import type { Genre } from "@/data/genres";
 import type { AlertsFrom } from "@/lib/alerts";
 import type { PurchaseFailure } from "@/lib/billing";
 import type { DownloadFailure } from "@/lib/downloads/queue";
@@ -87,7 +88,11 @@ type AnalyticsEvents = {
   offline_chapter_opened: { mode: ParitySourceMode };
   // The Updates inbox (2026-09-30). Counts only.
   /** Updates opened from Discover's bell, with how many chapters were new. */
-  updates_opened: { new_chapters: number };
+  updates_opened: { new_chapters: number; new_stories: number };
+  // Picked for You (2026-10-08). The genre slugs of the app's own list: a fixed
+  // vocabulary, so it shows which genres readers want that nothing carries yet.
+  /** The reader saved their genres: M2 (empty after Skip), Profile's "Your genres" or Discover's invitation. */
+  genres_saved: { genres: Genre[]; from: "onboarding" | "profile" | "discover" };
   // M11 Profile (prompt 25). No properties: never a name or an email.
   /** The reader confirmed Sign out, just before it runs. */
   signed_out: Record<string, never>;

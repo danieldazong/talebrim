@@ -18,6 +18,7 @@ import { useCatalogSync } from "@/hooks/use-catalog-sync";
 import { useDownloadsSync } from "@/hooks/use-downloads";
 import { useOnboardingComplete, useOnboardingSync } from "@/hooks/use-onboarding";
 import { useParitySync } from "@/hooks/use-parity-sync";
+import { useReduceMotionEnabled } from "@/hooks/use-reduce-motion-enabled";
 import { useScreenTracking } from "@/hooks/use-screen-tracking";
 import { colors, fonts } from "@/theme";
 // Imported here (root layout), not just from `(auth)/_layout.tsx`, so its
@@ -26,6 +27,10 @@ import { colors, fonts } from "@/theme";
 // Expo Router only loads once navigated to — importing it there alone would
 // race the hydration gate and could let `AuthGate` render one frame early.
 import "@/store/splash-store";
+
+// The fallback for a screen that throws while it renders (prompt 26 step 6):
+// Expo Router looks for an `ErrorBoundary` export on the root layout.
+export { ErrorFallback as ErrorBoundary } from "@/components/error-fallback";
 
 // Module scope, not inside the component: calling this during render races
 // the first paint and the splash can hide before the fonts are ready.
@@ -79,6 +84,9 @@ const screenOptions = {
 function RootNavigator() {
   const { isSignedIn } = useAuth();
   const hasCompletedOnboarding = useOnboardingComplete();
+  // `react-native-screens` has no Reduce Motion handling of its own. With it
+  // on, every screen change is a cross-fade and the player stops sliding up.
+  const reduceMotion = useReduceMotionEnabled();
   // M2's answer, kept with the account as well as on the phone.
   useOnboardingSync();
 
@@ -99,7 +107,7 @@ function RootNavigator() {
   return (
     <>
       <ScreenTracker />
-      <Stack screenOptions={screenOptions}>
+      <Stack screenOptions={reduceMotion ? { ...screenOptions, animation: "fade" } : screenOptions}>
         <Stack.Protected guard={!isSignedIn || !hasCompletedOnboarding}>
           <Stack.Screen name="(auth)" />
         </Stack.Protected>
@@ -115,7 +123,10 @@ function RootNavigator() {
           <Stack.Screen name="book/[id]" />
           <Stack.Screen name="reader/[chapterId]" options={{ animation: "fade" }} />
           {/* From the bottom, to match M6's down-chevron dismiss. */}
-          <Stack.Screen name="player/[chapterId]" options={{ animation: "slide_from_bottom" }} />
+          <Stack.Screen
+            name="player/[chapterId]"
+            options={{ animation: reduceMotion ? "fade" : "slide_from_bottom" }}
+          />
           <Stack.Screen name="chapters/[bookId]" />
           <Stack.Screen name="search" />
           {/* M5a: a sheet over whatever opened it, which stays drawn beneath
@@ -135,6 +146,8 @@ function RootNavigator() {
           <Stack.Screen name="updates" />
           {/* M11's Help: a message to support@nouvrix.com. */}
           <Stack.Screen name="support" />
+          {/* The genres behind "Picked for You", changed after M2: Profile's "Your genres". */}
+          <Stack.Screen name="your-genres" />
           {/* New-chapter alerts: a sheet like M5a's. */}
           <Stack.Screen
             name="alerts"

@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { CoverCollage } from "@/components/onboarding/cover-collage";
 import { Body, Button, Chip, Heading, Screen } from "@/components/ui";
 import { GENRES, type Genre } from "@/data/genres";
+import { track } from "@/lib/analytics";
 import { routeAfterAuth } from "@/lib/auth-routing";
 import { useOnboardingStore } from "@/store/onboarding-store";
 
@@ -41,7 +42,9 @@ export default function Genres() {
   }
 
   function onSubmit() {
-    completeOnboarding(Array.from(selected));
+    const genres = Array.from(selected);
+    completeOnboarding(genres);
+    track("genres_saved", { genres, from: "onboarding" });
     routeAfterAuth();
   }
 
@@ -50,6 +53,7 @@ export default function Genres() {
     // state — AGENTS.md sets no minimum on this screen. It is still a
     // completed state: a user who skips is never shown M2 again.
     skipOnboarding();
+    track("genres_saved", { genres: [], from: "onboarding" });
     routeAfterAuth();
   }
 
@@ -79,7 +83,7 @@ export default function Genres() {
             ))}
           </View>
 
-          <Heading className="mt-6">What you love to read</Heading>
+          <Heading className="mt-6">What do you love to read?</Heading>
           <Body className="mt-2">
             Pick the genres that pull you in — we&apos;ll use them to recommend
             stories.

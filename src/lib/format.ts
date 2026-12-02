@@ -84,9 +84,11 @@ export function formatDurationCompact(seconds: number | null): string {
 
 /**
  * A playback rate as M6 prints it: "1.0", "1.25", "2.0" — always at least one
- * decimal, as the frame shows "1.0x". The caller adds the "x" or "times".
+ * decimal, as the frame shows "1.0x". The caller adds the "x" or "times". A
+ * rate that isn't a number reads as the normal one, never "NaN".
  */
 export function formatSpeed(speed: number): string {
+  if (!Number.isFinite(speed)) return "1.0";
   return Number.isInteger(speed) ? speed.toFixed(1) : String(speed);
 }
 
@@ -111,4 +113,58 @@ export function formatBytes(bytes: number): string {
 /** `formatBytes()` for a screen reader: "48 megabytes", where "MB" reads badly aloud. */
 export function formatBytesSpoken(bytes: number): string {
   return formatBytes(bytes).replace(/ KB$/, " kilobytes").replace(/ MB$/, " megabytes").replace(/ GB$/, " gigabytes");
+}
+
+/**
+ * Words a title keeps in lowercase: articles, the short conjunctions and the
+ * short prepositions. Not when they open or close the title, or a subtitle.
+ * To capitalise every word instead ("Proper Case"), empty this set.
+ */
+const SMALL_WORDS = new Set([
+  "a", "an", "and", "as", "at", "but", "by", "for", "in", "nor", "of", "on", "or", "the", "to",
+]);
+
+/**
+ * Words a title keeps in capitals, which lowercasing would wreck ("Ceo", "Ii"):
+ * acronyms and the Roman numerals a sequel carries. Not VI or XI, which are
+ * names as well. Add an acronym here when a title carries one.
+ */
+const CAPITAL_WORDS = new Set([
+  "ai", "ceo", "cia", "dj", "dna", "fbi", "hfy", "ii", "iii", "iv", "ix", "nyc", "tv", "ufo", "uk", "usa", "vii", "viii", "vip",
+]);
+
+/** A word: letters and digits, with the apostrophes inside it ("don't", "Alpha’s"). */
+const TITLE_WORD = /[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu;
+
+/** The text before a word ends where a sentence, a subtitle or a bracket opens. */
+const BEFORE_OPENING = /(?:[:.!?…()[\]—–]|\s-)\s*$/;
+
+/**
+ * A story's title as the app prints it: Title Case, whatever case the admin
+ * typed it in ("THEY INVADED THE WRONG PLANET" and "they invaded the wrong
+ * planet" both read "They Invaded the Wrong Planet").
+ *
+ * Every word is lowercased, then its first letter capitalised, except the
+ * `SMALL_WORDS` in the middle of a title. The first and last words, and the
+ * first word after a colon, a full stop, a dash or a bracket, are always
+ * capitalised. `CAPITAL_WORDS` stay in capitals. Spacing and punctuation are
+ * never touched. Names with capitals inside them ("McKenzie") and acronyms
+ * outside `CAPITAL_WORDS` are re-cased like any other word.
+ */
+export function titleCase(text: string): string {
+  const lower = text.toLowerCase();
+  const count = (lower.match(TITLE_WORD) ?? []).length;
+  let position = -1;
+
+  return lower.replace(TITLE_WORD, (word: string, offset: number) => {
+    position += 1;
+
+    // "CEO's" is the word "ceo" and its possessive.
+    const stem = word.replace(/['’].*$/, "");
+    if (CAPITAL_WORDS.has(stem)) return stem.toUpperCase() + word.slice(stem.length);
+
+    const opensTitle = position === 0 || position === count - 1 || BEFORE_OPENING.test(lower.slice(0, offset));
+    if (SMALL_WORDS.has(word) && !opensTitle) return word;
+    return word.charAt(0).toUpperCase() + word.slice(1);
+  });
 }

@@ -4,11 +4,12 @@ import { QueryClient } from "@tanstack/react-query";
 
 import { invalidateCatalog } from "@/lib/catalog-sync";
 import { DISCOVER_TAB, NEW_TAB, genreTab, genresInUse, resolveTab, visibleTabs } from "@/lib/discover-tabs";
-import { catalogByTabOptions, genresInUseOptions } from "@/lib/queries/catalog";
+import { catalogByTabOptions, genresInUseOptions, recommendCandidatesOptions } from "@/lib/queries/catalog";
 import { queryKeys } from "@/lib/query-keys";
 
 const mockSelect = jest.fn();
 const mockContains = jest.fn();
+const mockOrder = jest.fn();
 
 jest.mock("@/lib/supabase", () => ({
   supabase: { from: (table: string) => ({ select: (columns: string) => mockSelect(table, columns) }) },
@@ -17,7 +18,7 @@ jest.mock("@/lib/supabase", () => ({
 type Answer = { data: unknown; error: unknown };
 
 type FakeQuery = {
-  order: () => FakeQuery;
+  order: (column: string, options?: unknown) => FakeQuery;
   limit: () => FakeQuery;
   contains: (column: string, values: string[]) => FakeQuery;
   then: (resolve: (answer: Answer) => unknown) => Promise<unknown>;
@@ -26,7 +27,10 @@ type FakeQuery = {
 /** A stand-in for Supabase's query builder: every step returns it, and awaiting it gives the answer. */
 function answer(result: Answer): FakeQuery {
   const query: FakeQuery = {
-    order: () => query,
+    order: (column, options) => {
+      mockOrder(column, options);
+      return query;
+    },
     limit: () => query,
     contains: (column, values) => {
       mockContains(column, values);
@@ -129,6 +133,7 @@ describe("the strip's queries", () => {
   beforeEach(() => {
     mockSelect.mockReset();
     mockContains.mockReset();
+    mockOrder.mockReset();
   });
   afterEach(() => client.clear());
 
@@ -158,6 +163,22 @@ describe("the strip's queries", () => {
     client.setQueryData(genresInUseOptions().queryKey, ["werewolf"]);
     await invalidateCatalog(client, { bookIds: ["whispers"], chapterIds: [] });
     expect(client.getQueryState(queryKeys.catalog.genresInUse())?.isInvalidated).toBe(true);
+  });
+
+  // Decisions — 2026-10-06, "A story is new from when it went live".
+  it("fetches published_at and lists the newest first by it: Discover, New, the genre tabs and Picked for You's pool", async () => {
+    mockSelect.mockReturnValue(answer({ data: [], error: null }));
+    await client.fetchQuery(catalogByTabOptions(DISCOVER_TAB.id, DISCOVER_TAB.genre));
+    await client.fetchQuery(catalogByTabOptions(genreTab("fantasy").id, "fantasy"));
+    await client.fetchQuery(recommendCandidatesOptions());
+
+    for (const [, columns] of mockSelect.mock.calls) expect(columns).toContain("published_at");
+    // The view never returns a null, so where nulls would sort is a safeguard.
+    expect(mockOrder.mock.calls).toEqual([
+      ["published_at", { ascending: false, nullsFirst: false }],
+      ["published_at", { ascending: false, nullsFirst: false }],
+      ["published_at", { ascending: false, nullsFirst: false }],
+    ]);
   });
 
   it("lists a genre tab's stories by that genre, whether or not the app knew it", async () => {

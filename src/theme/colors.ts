@@ -67,3 +67,27 @@ export const heroCardFadeGradient = [
   `${colors.surface}CC`,
   colors.surface,
 ] as const;
+
+/**
+ * The tab bar's glass, asked for by the owner on 2026-10-07 (AGENTS.md,
+ * Decisions — 2026-10-07, "Liquid Glass tab bar"). `tint` colours iOS 26's
+ * Liquid Glass. Before iOS 26, iOS blurs what scrolls beneath and lays `frost`
+ * over the blur; Android and the web, with no blur, lay `fill`. Both add a
+ * light `rim` and a `sheen` that catches the top edge and, faintly, the bottom.
+ */
+export const tabGlass = {
+  bar: {
+    tint: `${colors.raised}80`,
+    frost: `${colors.raised}66`,
+    fill: `${colors.raised}E6`,
+    rim: `${colors.body}2E`,
+    sheen: [`${colors.body}24`, `${colors.body}00`, `${colors.body}0F`],
+  },
+  circle: {
+    tint: colors.ember,
+    frost: `${colors.ember}D9`,
+    fill: colors.ember,
+    rim: `${colors.body}66`,
+    sheen: [`${colors.body}66`, `${colors.body}00`, `${colors.body}24`],
+  },
+} as const;

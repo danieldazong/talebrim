@@ -1,5 +1,5 @@
-import { Tabs, type BottomTabBarProps } from "expo-router/tabs";
-import { useEffect, useState } from "react";
+import { BottomTabBarHeightCallbackContext, Tabs, type BottomTabBarProps } from "expo-router/tabs";
+import { use, useEffect, useState } from "react";
 import { View } from "react-native";
 
 import { MiniPlayer } from "@/components/player/MiniPlayer";
@@ -22,38 +22,49 @@ import { MINI_PLAYER_VISIBLE_ROUTES } from "@/lib/mini-player-visibility";
  * The tabs not on screen are built in the background (`TabPreloader`), so a
  * tap switches to a screen that already exists.
  *
- * Android and the web only: iOS uses `_layout.ios.tsx`, the system's native
- * tab bar (Liquid Glass on iOS 26).
+ * Every platform, iOS included, draws this bar: the system's native one
+ * (`_layout.ios.tsx`, until 2026-10-07) couldn't draw the sliding circle
+ * (AGENTS.md, Decisions — 2026-10-07, "The circle bar on iOS").
  */
 export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{ headerShown: false }}
-      tabBar={(props) => {
-        const routeName = props.state.routes[props.state.index]?.name;
-        const showMiniPlayer =
-          routeName !== undefined &&
-          MINI_PLAYER_VISIBLE_ROUTES[
-            routeName as keyof typeof MINI_PLAYER_VISIBLE_ROUTES
-          ];
-
-        return (
-          <View>
-            <TabPreloader state={props.state} navigation={props.navigation} />
-            {showMiniPlayer ? (
-              <View className="mb-2">
-                <MiniPlayer />
-              </View>
-            ) : null}
-            <TabBar {...props} />
-          </View>
-        );
-      }}
+      tabBar={(props) => <TabBarArea {...props} />}
     >
       <Tabs.Screen name="index" options={{ title: "Discover" }} />
       <Tabs.Screen name="library" options={{ title: "Library" }} />
       <Tabs.Screen name="profile" options={{ title: "Profile" }} />
     </Tabs>
+  );
+}
+
+/**
+ * The mini player and the tab bar, floating over the screens so the bar's
+ * glass has the content beneath it (Decisions — 2026-10-07, "Liquid Glass tab
+ * bar"). Reports its height, so `useBottomTabBarHeight()` is the room a tab
+ * screen leaves at its end for them.
+ */
+function TabBarArea(props: BottomTabBarProps) {
+  const setTabBarHeight = use(BottomTabBarHeightCallbackContext);
+  const routeName = props.state.routes[props.state.index]?.name;
+  const showMiniPlayer =
+    routeName !== undefined &&
+    MINI_PLAYER_VISIBLE_ROUTES[routeName as keyof typeof MINI_PLAYER_VISIBLE_ROUTES];
+
+  return (
+    <View
+      className="absolute inset-x-0 bottom-0"
+      onLayout={(event) => setTabBarHeight?.(event.nativeEvent.layout.height)}
+    >
+      <TabPreloader state={props.state} navigation={props.navigation} />
+      {showMiniPlayer ? (
+        <View className="mb-2">
+          <MiniPlayer />
+        </View>
+      ) : null}
+      <TabBar {...props} />
+    </View>
   );
 }
 

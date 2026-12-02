@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Text, View } from "react-native";
 
 import { Button } from "@/components/ui";
+import { CHECK_CONNECTION_LINE, OFFLINE_TITLE, TRY_AGAIN_LABEL } from "@/constants/copy";
 import { colors } from "@/theme";
 
 // M7's My List states — prompt 21 step 10. All on `bg`, below the header,
@@ -40,7 +41,7 @@ type MyListMessageProps = {
   onRetry: () => void;
 };
 
-/** Offline with nothing cached (the list loads on reconnect), or failed (Retry). */
+/** Offline with nothing cached (the list loads on reconnect), or failed (Try again). */
 export function MyListMessage({ status, onRetry }: MyListMessageProps) {
   const offline = status === "offline";
 
@@ -48,14 +49,14 @@ export function MyListMessage({ status, onRetry }: MyListMessageProps) {
     <View className="items-center gap-3 px-8 pt-12" accessibilityLiveRegion="polite">
       <Ionicons name={offline ? "cloud-offline-outline" : "alert-circle-outline"} size={32} color={colors.muted} />
       <Text className="font-ui text-body text-center text-base" maxFontSizeMultiplier={1.5}>
-        {offline ? "You're offline." : "We couldn't load My List."}
+        {offline ? OFFLINE_TITLE : "We couldn't load My List."}
       </Text>
       <Text className="font-ui text-muted text-center text-sm" maxFontSizeMultiplier={1.5}>
         {offline
           ? "Your saved stories aren't on this device yet. They'll load when you reconnect."
-          : "Check your connection and try again."}
+          : CHECK_CONNECTION_LINE}
       </Text>
-      {offline ? null : <Button label="Retry" variant="secondary" className="mt-2" onPress={onRetry} />}
+      {offline ? null : <Button label={TRY_AGAIN_LABEL} variant="secondary" className="mt-2" onPress={onRetry} />}
     </View>
   );
 }

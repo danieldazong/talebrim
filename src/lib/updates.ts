@@ -1,7 +1,7 @@
 // The Updates inbox behind Discover's bell — added 2026-09-30 (AGENTS.md,
 // Decisions — 2026-09-30, "Updates inbox"). The pure parts: which chapters
-// show, which are new, and when the reader last looked. No React, no hooks,
-// no JSX (AGENTS.md § lib/).
+// and, since 2026-10-06, which new stories show, which are new, and when the
+// reader last looked. No React, no hooks, no JSX (AGENTS.md § lib/).
 //
 // "Seen" is a moment on the SERVER's clock: the `created_at` of the newest
 // chapter the reader has had in front of them. Never the phone's clock, which
@@ -9,6 +9,7 @@
 // added a moment ago as seen, or one seen as new.
 import type { LibraryItem } from "@/lib/queries/library-items";
 import type { UpdateRow } from "@/lib/queries/updates";
+import type { CarouselBookRow } from "@/types/catalog";
 import type { Enums } from "@/types/database";
 
 const MINUTE = 60_000;
@@ -18,7 +19,9 @@ const DAY = 24 * HOUR;
 /** How far back the inbox reaches. */
 export const UPDATES_WINDOW_MS = 30 * DAY;
 
+/** A new chapter of a story on My List. */
 export type UpdateItem = {
+  kind: "chapter";
   chapterId: string;
   bookId: string;
   bookTitle: string;
@@ -63,6 +66,7 @@ export function buildUpdates(
     const addedAtMs = time(item.created_at);
     if (addedAtMs !== null && createdAtMs < addedAtMs) continue;
     items.push({
+      kind: "chapter",
       chapterId: row.id,
       bookId: row.book_id,
       bookTitle: item.book.title ?? "Untitled",
@@ -80,14 +84,119 @@ export function buildUpdates(
   return items.sort((a, b) => b.createdAtMs - a.createdAtMs || b.number - a.number);
 }
 
+/**
+ * A story published since the reader joined, that they don't follow: a row in
+ * Updates and a dot on the bell (2026-10-06: Decisions — 2026-10-06, "The bell
+ * announces new stories"). A story on My List shows its chapters instead.
+ */
+export type StoryUpdate = {
+  kind: "story";
+  bookId: string;
+  title: string;
+  author: string | null;
+  genres: readonly string[];
+  coverPath: string | null;
+  chapterCount: number | null;
+  /** When the story went live, on the server's clock (`books.published_at`). */
+  publishedAt: string;
+  publishedAtMs: number;
+  /** Went live after the reader last looked at Updates. */
+  isNew: boolean;
+};
+
+/** Everything the inbox lists: chapters and stories, newest first. */
+export type InboxItem = UpdateItem | StoryUpdate;
+
+/** When a row happened: a chapter when it was added, a story when it went live. */
+export function inboxTime(item: InboxItem): number {
+  return item.kind === "story" ? item.publishedAtMs : item.createdAtMs;
+}
+
+/**
+ * The stories behind the bell's second kind of row: published (the rows are
+ * `books_catalog`'s, which holds no draft), live within the inbox's window
+ * and since this account joined (a story that was already there when the
+ * reader arrived is not news), and not on My List. New when it went live after
+ * the reader last looked; `seenAt` null (never looked) makes every one new.
+ *
+ * "Went live" is `published_at`: when the dashboard first published the story,
+ * which is not when its draft was started (since 2026-10-06: Decisions —
+ * 2026-10-06, "A story is new from when it went live"). The view reads
+ * `created_at` for a story that went live before the dashboard kept one, and so
+ * does this, for a row cached by an older build that never fetched the column.
+ * `joinedAt` null (Clerk hasn't loaded) sets no floor. `now` is the phone's
+ * clock, which only measures the window.
+ */
+export function buildNewStories(
+  books: readonly CarouselBookRow[],
+  myList: readonly LibraryItem[],
+  { joinedAt, seenAt, now = Date.now() }: { joinedAt: number | null; seenAt: number | null; now?: number },
+): StoryUpdate[] {
+  const followed = new Set(myList.map((item) => item.book_id));
+  const stories: StoryUpdate[] = [];
+  for (const book of books) {
+    // The view types every column as nullable; a row without an id or a time can't be shown.
+    if (book.id === null || followed.has(book.id)) continue;
+    const publishedAt = book.published_at ?? book.created_at;
+    const publishedAtMs = time(publishedAt);
+    if (publishedAtMs === null || publishedAt === null) continue;
+    if (publishedAtMs < now - UPDATES_WINDOW_MS) continue;
+    if (joinedAt !== null && publishedAtMs < joinedAt) continue;
+    stories.push({
+      kind: "story",
+      bookId: book.id,
+      title: book.title?.trim() || "Untitled",
+      author: book.author?.trim() || null,
+      genres: book.genres ?? [],
+      coverPath: book.cover_path,
+      chapterCount: book.chapter_count,
+      publishedAt,
+      publishedAtMs,
+      isNew: seenAt === null || publishedAtMs > seenAt,
+    });
+  }
+  return stories.sort((a, b) => b.publishedAtMs - a.publishedAtMs);
+}
+
+/** Chapters and stories as one list, newest first. A chapter ahead of a story added at the same moment. */
+export function mergeInbox(chapters: readonly UpdateItem[], stories: readonly StoryUpdate[]): InboxItem[] {
+  return [...chapters, ...stories].sort(
+    (a, b) => inboxTime(b) - inboxTime(a) || (a.kind === b.kind ? 0 : a.kind === "chapter" ? -1 : 1),
+  );
+}
+
 /** How many rows are new: the dot on the bell, and what it says to a screen reader. */
-export function unreadCount(items: readonly UpdateItem[]): number {
+export function unreadCount(items: readonly { isNew: boolean }[]): number {
   return items.filter((item) => item.isNew).length;
 }
 
 /** The newest row's time: what "seen" moves to when the reader looks. Null with no rows. */
-export function newestUpdateAt(items: readonly UpdateItem[]): number | null {
-  return items.reduce<number | null>((latest, item) => (latest === null || item.createdAtMs > latest ? item.createdAtMs : latest), null);
+export function newestUpdateAt(items: readonly InboxItem[]): number | null {
+  return items.reduce<number | null>((latest, item) => {
+    const at = inboxTime(item);
+    return latest === null || at > latest ? at : latest;
+  }, null);
+}
+
+/** What is new, by kind: the bell's dot shows when either is above 0. */
+export type UnreadCounts = { chapters: number; stories: number };
+
+/**
+ * The bell's spoken label, since a dot is colour alone: "Updates", then what
+ * is new. "Updates, 1 new story and 2 new chapters".
+ */
+export function updatesBellLabel({ chapters, stories }: UnreadCounts): string {
+  const parts = [
+    stories > 0 ? `${stories} new ${stories === 1 ? "story" : "stories"}` : null,
+    chapters > 0 ? `${chapters} new ${chapters === 1 ? "chapter" : "chapters"}` : null,
+  ].filter((part) => part !== null);
+  return parts.length === 0 ? "Updates" : `Updates, ${parts.join(" and ")}`;
+}
+
+/** "15 chapters", "1 chapter", or null when the count is unknown or zero. */
+export function storyChapterCount(count: number | null): string | null {
+  if (count === null || !Number.isFinite(count) || count < 1) return null;
+  return `${count} ${count === 1 ? "chapter" : "chapters"}`;
 }
 
 /**

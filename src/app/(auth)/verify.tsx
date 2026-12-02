@@ -14,6 +14,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Body, Button, Heading, Screen } from "@/components/ui";
+import { useAnnounce } from "@/hooks/use-announce";
 import { isSessionExists, toInlineMessage } from "@/lib/auth-errors";
 import { routeAfterAuth } from "@/lib/auth-routing";
 
@@ -42,6 +43,10 @@ export default function Verify() {
   const [secondsLeft, setSecondsLeft] = useState(RESEND_SECONDS);
 
   const clerkReady = signInLoaded && signUpLoaded;
+  // A wrong code appears while the focus is still on the code field: said, since
+  // `role="alert"` has no spoken effect in React Native and a live region is
+  // Android's alone.
+  useAnnounce(error);
 
   useEffect(() => {
     if (secondsLeft <= 0) return;
@@ -146,14 +151,24 @@ export default function Verify() {
               : `We sent you a ${CODE_LENGTH}-digit code.`}
           </Body>
 
-          {/* One hidden input backs the six boxes: it keeps paste, autofill
-              and backspace working, which per-box inputs break. */}
+          {/* One invisible input backs the six boxes: it keeps paste, autofill
+              and backspace working, which per-box inputs break. It is the one
+              thing a screen reader reaches here: the boxes are drawn from its
+              value, so they are hidden from it, and this tap area is not an
+              element of its own. The input is transparent, not `opacity: 0`:
+              Android leaves a view with no opacity out of the accessibility
+              tree, which made the field unreachable by TalkBack. */}
           <Pressable
-            accessibilityRole="none"
+            accessible={false}
             className="mt-8"
             onPress={() => inputRef.current?.focus()}
           >
-            <View className="flex-row justify-between" pointerEvents="none">
+            <View
+              className="flex-row justify-between"
+              pointerEvents="none"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
               {digits.map((digit, i) => {
                 const active = i === code.length;
                 return (
@@ -191,21 +206,24 @@ export default function Verify() {
               editable={!submitting}
               autoFocus
               accessibilityLabel={`${CODE_LENGTH} digit verification code`}
+              // Nothing of the input shows: no text, no caret, no underline,
+              // no selection handles. The boxes show the digits.
+              caretHidden
+              underlineColorAndroid="transparent"
+              selectionColor="transparent"
+              cursorColor="transparent"
+              selectionHandleColor="transparent"
               style={{
                 position: "absolute",
                 inset: 0,
-                opacity: 0,
                 color: "transparent",
+                backgroundColor: "transparent",
               }}
             />
           </Pressable>
 
           {error ? (
-            <Text
-              accessibilityLiveRegion="polite"
-              role="alert"
-              className="font-ui text-destructive mt-3 text-sm"
-            >
+            <Text role="alert" className="font-ui text-destructive mt-3 text-sm">
               {error}
             </Text>
           ) : null}

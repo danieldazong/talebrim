@@ -13,6 +13,7 @@ import {
 import { ChapterListMessage, ChapterRowsSkeleton } from "@/components/chapters/chapter-list-states";
 import { ChapterRow, chapterListRowHeight } from "@/components/chapters/chapter-row";
 import { Button, Screen } from "@/components/ui";
+import { CHECK_CONNECTION_LINE } from "@/constants/copy";
 import { PLAN_NAME } from "@/constants/plan";
 import { useChapterList } from "@/hooks/use-chapter-list";
 import { useBookDownloads } from "@/hooks/use-downloads";
@@ -139,7 +140,7 @@ function ChapterList({ bookId }: { bookId: string }) {
   const sheetRow = rows.find((row) => row.id === sheetChapterId && row.hasSheet) ?? null;
   const failure =
     view.downloadFailure ??
-    (downloads.prepareFailed ? "We couldn't get this story ready to download. Check your connection and try again." : null);
+    (downloads.prepareFailed ? `We couldn't get this story ready to download. ${CHECK_CONNECTION_LINE}` : null);
 
   function act(row: ChapterListRow, action: ChapterRowAction) {
     setSheetChapterId(null);

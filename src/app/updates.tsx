@@ -3,22 +3,26 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 
-import { UpdateRow } from "@/components/updates/update-row";
+import { StoryRow, UpdateRow } from "@/components/updates/update-row";
 import { Button, Screen } from "@/components/ui";
+import { CHECK_CONNECTION_LINE, OFFLINE_TITLE, TRY_AGAIN_LABEL } from "@/constants/copy";
 import { useAlertsStatus } from "@/hooks/use-alerts";
 import { useUpdatesScreen } from "@/hooks/use-updates";
 import { alertsStatusWords } from "@/lib/alerts";
 import { resolveCoverUrl } from "@/lib/covers";
 import { openPaywall } from "@/lib/paywall";
-import type { UpdateItem } from "@/lib/updates";
+import { alertsSystem } from "@/lib/push";
+import type { InboxItem, StoryUpdate, UpdateItem } from "@/lib/updates";
 import { colors, layout, radius } from "@/theme";
 import { chapterStateFor, type ChapterLockInputs } from "@/types/states";
 
 // Updates — Discover's bell (2026-09-30; AGENTS.md, Decisions — 2026-09-30,
-// "Updates inbox"). New chapters of the stories on My List, newest first,
-// from the last 30 days, with new-chapter alerts' on/off row at the top. No
-// frame: Downloads' header and M9's rows, for design review. A pushed route
-// over the tab shell (no tab bar, no mini player).
+// "Updates inbox"). New chapters of the stories on My List and, since
+// 2026-10-06, new stories the reader doesn't follow yet (Decisions —
+// 2026-10-06, "The bell announces new stories"), newest first, from the last
+// 30 days, with new-chapter alerts' on/off row at the top. No frame:
+// Downloads' header and M9's rows, for design review. A pushed route over the
+// tab shell (no tab bar, no mini player).
 
 function goBack() {
   if (router.canGoBack()) router.back();
@@ -53,6 +57,15 @@ export default function UpdatesRoute() {
     });
   }
 
+  /** A new story opens its page, where Read, Listen and + My List are. */
+  function openStory(story: StoryUpdate) {
+    router.push({ pathname: "/book/[id]", params: { id: story.bookId } });
+  }
+
+  function coverFor(item: InboxItem): string | null {
+    return publicCdnDomain === null ? null : resolveCoverUrl(publicCdnDomain, item.coverPath);
+  }
+
   return (
     <Screen>
       <View className="flex-row items-center pb-2 pl-1.5 pr-4 pt-2">
@@ -77,16 +90,20 @@ export default function UpdatesRoute() {
       {view.status === "ready" ? (
         <FlatList
           data={view.items}
-          keyExtractor={(item) => item.chapterId}
-          renderItem={({ item }) => (
-            <UpdateRow
-              item={item}
-              coverUrl={publicCdnDomain === null ? null : resolveCoverUrl(publicCdnDomain, item.coverPath)}
-              locked={isLocked(item, lockInputs)}
-              now={now}
-              onOpen={open}
-            />
-          )}
+          keyExtractor={(item) => (item.kind === "story" ? `story:${item.bookId}` : item.chapterId)}
+          renderItem={({ item }) =>
+            item.kind === "story" ? (
+              <StoryRow item={item} coverUrl={coverFor(item)} now={now} onOpen={openStory} />
+            ) : (
+              <UpdateRow
+                item={item}
+                coverUrl={coverFor(item)}
+                locked={isLocked(item, lockInputs)}
+                now={now}
+                onOpen={open}
+              />
+            )
+          }
           ItemSeparatorComponent={Divider}
           contentContainerStyle={styles.list}
         />
@@ -96,19 +113,19 @@ export default function UpdatesRoute() {
         <Message
           icon="add-circle-outline"
           title="Nothing to follow yet"
-          line="Tap + My List on a story's page, and its new chapters show up here."
+          line="New stories show up here. Tap + My List on a story's page, and its new chapters do too."
         />
       ) : view.status === "empty" ? (
         <Message
           icon="notifications-outline"
-          title="No new chapters yet"
-          line="New chapters of the stories on your My List show up here."
+          title="Nothing new yet"
+          line="New stories, and new chapters of the stories on your My List, show up here."
         />
       ) : view.status === "offline" ? (
-        <Message icon="cloud-offline-outline" title="You're offline" line="Updates load when you reconnect." />
+        <Message icon="cloud-offline-outline" title={OFFLINE_TITLE} line="Updates load when you reconnect." />
       ) : (
-        <Message icon="alert-circle-outline" title="Couldn't load updates" line="Check your connection and try again.">
-          <Button label="Try again" variant="outlined" onPress={retry} />
+        <Message icon="alert-circle-outline" title="We couldn't load updates." line={CHECK_CONNECTION_LINE}>
+          <Button label={TRY_AGAIN_LABEL} variant="outlined" onPress={retry} />
         </Message>
       )}
     </Screen>
@@ -121,7 +138,7 @@ export default function UpdatesRoute() {
  */
 function AlertsRow() {
   const alerts = useAlertsStatus();
-  const status = alertsStatusWords(alerts.status);
+  const status = alertsStatusWords(alerts.status, alertsSystem());
 
   return (
     <Pressable
@@ -135,10 +152,12 @@ function AlertsRow() {
         size={20}
         color={alerts.status === "on" ? colors.teal : colors.muted}
       />
-      <Text className="font-ui-medium text-body flex-1 text-[15px]" numberOfLines={1} maxFontSizeMultiplier={1.3}>
+      {/* No line limit: at large text the words wrap, and the row grows, rather
+          than the label being cut to a few letters beside the status. */}
+      <Text className="font-ui-medium text-body flex-1 text-[15px]" maxFontSizeMultiplier={1.3}>
         New chapter alerts
       </Text>
-      <Text className="font-ui text-muted text-[13px]" numberOfLines={1} maxFontSizeMultiplier={1.3}>
+      <Text className="font-ui text-muted shrink text-right text-[13px]" maxFontSizeMultiplier={1.3}>
         {status}
       </Text>
       <Ionicons name="chevron-forward" size={16} color={colors.muted} />

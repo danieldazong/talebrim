@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Cover } from "@/components/ui";
 import { formatDate } from "@/lib/format";
-import { updateAge, updateChapterLabel, type UpdateItem } from "@/lib/updates";
+import { storyChapterCount, updateAge, updateChapterLabel, type StoryUpdate, type UpdateItem } from "@/lib/updates";
 import { colors } from "@/theme";
 
 /** 2:3 at 40dp wide: the chapter list's size, small enough for a long list. */
@@ -74,6 +74,68 @@ export function UpdateRow({ item, coverUrl, locked, now, onOpen }: UpdateRowProp
         </View>
       </View>
       {locked ? <Ionicons name="lock-closed-outline" size={18} color={colors.muted} /> : null}
+    </Pressable>
+  );
+}
+
+type StoryRowProps = {
+  item: StoryUpdate;
+  coverUrl: string | null;
+  /** When the screen last looked, for "5 min ago". */
+  now: number;
+  onOpen: (item: StoryUpdate) => void;
+};
+
+/**
+ * One new story in Updates (2026-10-06), shaped like the chapter row beside
+ * it: "New story" in `muted`, the title in `body`, how long ago and how many
+ * chapters (from when it went live), and the same teal "New" pill for a story
+ * that went live since the reader last looked. A tap opens its page (M4). Never ember.
+ */
+export function StoryRow({ item, coverUrl, now, onOpen }: StoryRowProps) {
+  const age = updateAge(item.publishedAtMs, now, formatDate(item.publishedAt));
+  const chapters = storyChapterCount(item.chapterCount);
+  const detail = [age.shown, chapters].filter((part) => part).join(" · ");
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={["New story", item.title, chapters, item.isNew ? "New" : null, age.spoken, "Opens the story"]
+        .filter((part) => part)
+        .join(". ")}
+      onPress={() => onOpen(item)}
+      // No className beside a `style` function (AGENTS.md § Style Exception Rules).
+      style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}
+    >
+      <Cover source={coverUrl === null ? null : { uri: coverUrl }} recyclingKey={item.bookId} width={COVER_WIDTH} />
+      <View className="flex-1 gap-0.5">
+        <Text className="font-ui text-muted text-[13px] leading-[18px]" numberOfLines={1} maxFontSizeMultiplier={1.3}>
+          New story
+        </Text>
+        <Text
+          className="font-ui-medium text-body text-[15px] leading-5"
+          numberOfLines={2}
+          maxFontSizeMultiplier={1.3}
+        >
+          {item.title}
+        </Text>
+        <View className="flex-row items-center gap-2 pt-0.5">
+          <Text
+            className="font-ui text-muted shrink text-[13px] leading-[18px]"
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.3}
+          >
+            {detail}
+          </Text>
+          {item.isNew ? (
+            <View className="rounded-pill bg-teal/15 px-2 py-0.5">
+              <Text className="font-ui-semibold text-teal text-xs" maxFontSizeMultiplier={1.3}>
+                New
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      </View>
     </Pressable>
   );
 }

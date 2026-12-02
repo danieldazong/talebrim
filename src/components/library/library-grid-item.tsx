@@ -1,9 +1,10 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { LIBRARY_PROGRESS_HEIGHT } from "@/components/library/continue-card";
-import { Cover, ProgressBar } from "@/components/ui";
+import { Cover, MarqueeText, ProgressBar } from "@/components/ui";
 import type { LibraryGridBook } from "@/hooks/use-library";
+import { titleCase } from "@/lib/format";
 import { colors } from "@/theme";
 
 /** Two lines of the title, at the default text size. */
@@ -53,14 +54,14 @@ export function LibraryGridItem({ book, width, titleMinHeight, onOpen }: Library
           />
         )}
       </View>
-      <Text
-        className="font-ui-semibold text-body mt-2 text-sm leading-5"
-        numberOfLines={2}
-        maxFontSizeMultiplier={1.3}
-        style={{ minHeight: titleMinHeight }}
-      >
-        {book.title}
-      </Text>
+      {/* Title Case on one line that runs sideways when it doesn't fit, as on
+          M3's New Audio Releases; the reserve holds the wrapped two lines of
+          Reduce Motion and screen readers. */}
+      <View className="mt-2" style={{ minHeight: titleMinHeight }}>
+        <MarqueeText className="font-ui-semibold text-body text-sm leading-5" maxFontSizeMultiplier={1.3}>
+          {titleCase(book.title)}
+        </MarqueeText>
+      </View>
     </Pressable>
   );
 }

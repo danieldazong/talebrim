@@ -7,7 +7,7 @@ import { useEntitlement } from "@/hooks/use-entitlement";
 import { currentPlan, plansFrom, type Plan } from "@/lib/billing";
 import { offeringsOptions } from "@/lib/queries/billing";
 import { waitFor } from "@/lib/query-status";
-import { billingAvailable } from "@/lib/revenuecat";
+import { billingAvailable, billingStore } from "@/lib/revenuecat";
 
 /** The plan cards' own state. "ready" always has at least one plan: never empty cards. */
 export type PlansStatus = "loading" | "offline" | "failed" | "ready";
@@ -24,7 +24,9 @@ export function usePlans() {
   const entitlement = useEntitlement();
   const offering = useQuery({ ...offeringsOptions(userId ?? ""), enabled: Boolean(userId) && available });
 
-  const plans = useMemo(() => plansFrom(offering.data?.availablePackages ?? []), [offering.data]);
+  // No plans exist where billing is off, so the fallback is never read.
+  const store = billingStore() ?? "play";
+  const plans = useMemo(() => plansFrom(offering.data?.availablePackages ?? [], store), [offering.data, store]);
   const current = entitlement.data ? currentPlan(plans, entitlement.data) : null;
 
   let plansStatus: PlansStatus;

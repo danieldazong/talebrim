@@ -3,6 +3,7 @@ import { Pressable, Text, View } from "react-native";
 
 import { Button } from "@/components/ui";
 import { STORY_COVER_CARD_WIDTH } from "@/components/discover/story-cover-card";
+import { CHECK_CONNECTION_LINE, OFFLINE_TITLE, TRY_AGAIN_LABEL } from "@/constants/copy";
 import { colors } from "@/theme";
 
 /**
@@ -12,7 +13,12 @@ import { colors } from "@/theme";
  */
 export function DiscoverSkeleton() {
   return (
-    <View className="gap-6 px-4 pt-2">
+    <View
+      accessible
+      accessibilityLabel="Loading Discover"
+      accessibilityState={{ busy: true }}
+      className="gap-6 px-4 pt-2"
+    >
       <View className="h-9 w-40 rounded-pill bg-surface" />
       <View className="h-80 rounded-card bg-surface" />
       <View className="gap-3">
@@ -39,11 +45,14 @@ type DiscoverErrorProps = {
 export function DiscoverError({ onRetry }: DiscoverErrorProps) {
   return (
     <View className="flex-1 items-center justify-center gap-4 px-8">
-      <Ionicons name="cloud-offline-outline" size={32} color={colors.muted} />
+      <Ionicons name="alert-circle-outline" size={32} color={colors.muted} />
       <Text className="font-ui text-body text-center text-base" maxFontSizeMultiplier={1.5}>
-        We couldn&apos;t load Discover right now.
+        We couldn&apos;t load Discover.
       </Text>
-      <Button label="Retry" variant="secondary" onPress={onRetry} />
+      <Text className="font-ui text-muted text-center text-sm" maxFontSizeMultiplier={1.5}>
+        {CHECK_CONNECTION_LINE}
+      </Text>
+      <Button label={TRY_AGAIN_LABEL} variant="secondary" onPress={onRetry} />
     </View>
   );
 }
@@ -64,7 +73,7 @@ export function DiscoverOffline({ onOpenDownloads }: DiscoverOfflineProps) {
     <View className="flex-1 items-center justify-center gap-4 px-8" accessibilityLiveRegion="polite">
       <Ionicons name="cloud-offline-outline" size={32} color={colors.muted} />
       <Text className="font-ui text-body text-center text-base" maxFontSizeMultiplier={1.5}>
-        You&apos;re offline.
+        {OFFLINE_TITLE}
       </Text>
       <Text className="font-ui text-muted text-center text-sm" maxFontSizeMultiplier={1.5}>
         {onOpenDownloads
@@ -88,7 +97,8 @@ export function DiscoverEmptyScreen({ onRetry }: DiscoverEmptyScreenProps) {
       <Text className="font-ui text-body text-center text-base" maxFontSizeMultiplier={1.5}>
         Nothing to discover yet. Check back soon for new stories.
       </Text>
-      <Pressable accessibilityRole="button" accessibilityLabel="Refresh" onPress={onRetry}>
+      {/* The word is 20dp tall: 12dp each side makes the 44dp target. */}
+      <Pressable accessibilityRole="button" accessibilityLabel="Refresh" hitSlop={12} onPress={onRetry}>
         <Text className="font-ui-medium text-body text-sm" maxFontSizeMultiplier={1.3}>
           Refresh
         </Text>

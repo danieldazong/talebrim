@@ -13,6 +13,7 @@ import {
 } from "react-native";
 
 import { Button, Chip, Screen } from "@/components/ui";
+import { useAnnounce } from "@/hooks/use-announce";
 import { useContactSupport } from "@/hooks/use-contact-support";
 import {
   SUPPORT_COUNTER_FROM,
@@ -49,6 +50,9 @@ export default function SupportRoute() {
 
   const length = message.trim().length;
   const canSend = online && !sending && canSendMessage(message);
+  // The problem line appears above a button the focus is still on, and "Message
+  // sent" replaces the whole form, button included: both are said, not reached.
+  useAnnounce(sent ? `Message sent. ${SUPPORT_SENT}` : line);
 
   return (
     <Screen>
@@ -130,7 +134,6 @@ export default function SupportRoute() {
 
             {line ? (
               <Text
-                accessibilityLiveRegion="polite"
                 className="font-ui text-body mt-4 text-sm leading-5"
                 maxFontSizeMultiplier={1.5}
               >
@@ -155,7 +158,7 @@ export default function SupportRoute() {
 /** Sent: what happens next, and the way back. No ember: nothing is left to do. */
 function Sent() {
   return (
-    <View className="flex-1 items-center justify-center gap-3 px-8" accessibilityLiveRegion="polite">
+    <View className="flex-1 items-center justify-center gap-3 px-8">
       <Ionicons name="checkmark-circle-outline" size={40} color={colors.teal} />
       <Text accessibilityRole="header" className="text-heading text-center text-2xl leading-8" maxFontSizeMultiplier={1.3}>
         Message sent

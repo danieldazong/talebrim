@@ -78,10 +78,14 @@ export function MyListHeading({ count }: { count: number }) {
   );
 }
 
-/** The segment bar while My List loads. */
+/**
+ * The segment bar while My List loads. Decorative: the grid's skeleton beside
+ * it says "Loading My List", so this one is left out for screen readers rather
+ * than announcing loading twice.
+ */
 export function LibrarySegmentsSkeleton() {
   return (
-    <View className="px-4">
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className="px-4">
       <View className="h-11 rounded-pill bg-surface" />
     </View>
   );

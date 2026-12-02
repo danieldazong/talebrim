@@ -4,6 +4,8 @@
 // The account card reads the reader's names, email and photo from Clerk,
 // never `publicMetadata` or a role (AGENTS.md rule 4).
 import { PLAN_NAME } from "@/constants/plan";
+import { storeWords, type Store } from "@/lib/billing";
+import { genreLabel } from "@/lib/labels";
 
 /** What the account card shows. */
 export type AccountIdentity = {
@@ -52,6 +54,17 @@ export function accountIdentity(user: {
 }
 
 /**
+ * The "Your genres" row's second line: the first three picks by name, then how
+ * many more, or that none are picked.
+ */
+export function genresLine(genres: readonly string[]): string {
+  if (genres.length === 0) return "None picked";
+  const names = genres.slice(0, 3).map(genreLabel).join(", ");
+  const more = genres.length - 3;
+  return more > 0 ? `${names} and ${more} more` : names;
+}
+
+/**
  * The plan pill: the entitlement once known; loading while it isn't; and
  * `unknown` once it failed, so a subscriber the app couldn't check never
  * reads "Free plan".
@@ -87,12 +100,15 @@ export function signOutMessage(downloadedChapters: number): string {
   return `The ${downloadedChapters} downloaded chapters on this phone will be removed. You can download them again after you sign in.`;
 }
 
-/** Delete account's confirmation. A subscription that renews isn't cancelled by it. */
-export function deleteAccountMessage(subscriptionRenews: boolean): string {
+/**
+ * Delete account's confirmation. A subscription that renews isn't cancelled by
+ * it: `store` is the one that bills the plan, where it is cancelled first.
+ */
+export function deleteAccountMessage(subscriptionRenews: boolean, store: Store): string {
   const message =
     "Your account, reading places, My List and unlocked chapters are deleted, and downloads are removed from this phone. This can't be undone.";
   return subscriptionRenews
-    ? `${message}\n\nYour ${PLAN_NAME} subscription isn't cancelled by this: cancel it in Google Play first.`
+    ? `${message}\n\nYour ${PLAN_NAME} subscription isn't cancelled by this: cancel it in ${storeWords(store).cancelIn} first.`
     : message;
 }
 

@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { THEME_LABEL } from "@/components/reader/reader-theme";
 import { SegmentedControl, type SegmentedOption } from "@/components/ui";
+import { usePressed } from "@/hooks/use-pressed";
 import { FONT_SIZE_MAX, FONT_SIZE_MIN, type ReaderTheme } from "@/store/reader-store";
 import { colors } from "@/theme";
 
@@ -60,6 +61,8 @@ type StepButtonProps = {
 };
 
 function StepButton({ label, accessibilityLabel, textClassName, disabled, onPress }: StepButtonProps) {
+  const { pressed, handlers } = usePressed();
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -67,8 +70,9 @@ function StepButton({ label, accessibilityLabel, textClassName, disabled, onPres
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
+      {...handlers}
       className="h-11 w-11 items-center justify-center rounded-pill border border-muted/40"
-      style={({ pressed }) => ({ opacity: disabled ? 0.4 : pressed ? 0.6 : 1 })}
+      style={{ opacity: disabled ? 0.4 : pressed ? 0.6 : 1 }}
     >
       <Text className={`font-ui-semibold text-body ${textClassName}`} maxFontSizeMultiplier={1.3}>
         {label}
@@ -109,6 +113,8 @@ export function ReaderSettingsSheet({
 }: ReaderSettingsSheetProps) {
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
+  const done = usePressed();
+  const atkinson = usePressed();
 
   return (
     <Modal
@@ -119,7 +125,7 @@ export function ReaderSettingsSheet({
       statusBarTranslucent
       navigationBarTranslucent
     >
-      <View className="flex-1 justify-end">
+      <View className="flex-1 justify-end" onAccessibilityEscape={onClose}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Close reading settings"
@@ -136,8 +142,9 @@ export function ReaderSettingsSheet({
               accessibilityRole="button"
               accessibilityLabel="Done"
               onPress={onClose}
+              {...done.handlers}
               className="-mr-3 h-11 justify-center px-3"
-              style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+              style={{ opacity: done.pressed ? 0.6 : 1 }}
             >
               <Text className="font-ui-semibold text-body text-[15px]" maxFontSizeMultiplier={1.3}>
                 Done
@@ -191,28 +198,37 @@ export function ReaderSettingsSheet({
             />
           </Row>
 
-          <Row
-            label={
-              <View className="flex-1">
-                <Text className="font-ui text-body text-[15px]" maxFontSizeMultiplier={1.3}>
-                  Atkinson Hyperlegible
-                </Text>
-                <Text className="font-ui text-muted text-[13px]" maxFontSizeMultiplier={1.3}>
-                  Designed for low-vision readers
-                </Text>
-              </View>
-            }
+          {/* The whole row is the switch, as M11's rows are: the platform's own
+              switch is a 31dp target, and its words beside it were a separate,
+              unlabelled stop. The `Switch` inside only shows the state, so no
+              control sits inside another. Body text only: headings stay Fraunces
+              and chrome stays Inter. */}
+          <Pressable
+            accessibilityRole="switch"
+            accessibilityLabel="Atkinson Hyperlegible font. Designed for low-vision readers"
+            accessibilityState={{ checked: atkinsonEnabled }}
+            onPress={() => onChangeAtkinson(!atkinsonEnabled)}
+            {...atkinson.handlers}
+            className="min-h-14 flex-row items-center justify-between gap-4"
+            style={{ opacity: atkinson.pressed ? 0.6 : 1 }}
           >
-            {/* Body text only: headings stay Fraunces and chrome stays Inter. */}
-            <Switch
-              value={atkinsonEnabled}
-              onValueChange={onChangeAtkinson}
-              accessibilityLabel="Atkinson Hyperlegible font"
-              trackColor={{ false: colors.surface, true: colors.teal }}
-              ios_backgroundColor={colors.surface}
-              thumbColor={atkinsonEnabled ? colors.body : colors.muted}
-            />
-          </Row>
+            <View className="flex-1">
+              <Text className="font-ui text-body text-[15px]" maxFontSizeMultiplier={1.3}>
+                Atkinson Hyperlegible
+              </Text>
+              <Text className="font-ui text-muted text-[13px]" maxFontSizeMultiplier={1.3}>
+                Designed for low-vision readers
+              </Text>
+            </View>
+            <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+              <Switch
+                value={atkinsonEnabled}
+                trackColor={{ false: colors.surface, true: colors.teal }}
+                ios_backgroundColor={colors.surface}
+                thumbColor={atkinsonEnabled ? colors.body : colors.muted}
+              />
+            </View>
+          </Pressable>
         </View>
       </View>
     </Modal>

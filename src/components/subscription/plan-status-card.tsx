@@ -8,8 +8,8 @@ export type PlanStatus = {
   title: string;
   /** "Renews 21 Sept 2026 · $4.99/week", or "Ends 21 Sept 2026"; null without an expiry. */
   renewal: string | null;
-  /** Bought through Google Play, not granted another way. */
-  billedByPlay: boolean;
+  /** The store that bills it ("Google Play", "the App Store"); null for a plan granted another way. */
+  billedThrough: string | null;
 };
 
 /**
@@ -20,7 +20,7 @@ export type PlanStatus = {
  * readers, the pill included.
  */
 export function PlanStatusCard({ status }: { status: PlanStatus }) {
-  const lines = [status.renewal, status.billedByPlay ? "Billed through Google Play" : null].filter(
+  const lines = [status.renewal, status.billedThrough ? `Billed through ${status.billedThrough}` : null].filter(
     (line) => line !== null,
   );
 
@@ -63,7 +63,12 @@ export function PlanStatusCard({ status }: { status: PlanStatus }) {
 /** Loading: the card's shape, on `raised`. */
 export function PlanStatusCardSkeleton() {
   return (
-    <View className="gap-4 rounded-card bg-raised p-4">
+    <View
+      accessible
+      accessibilityLabel="Loading your plan"
+      accessibilityState={{ busy: true }}
+      className="gap-4 rounded-card bg-raised p-4"
+    >
       <View className="flex-row items-center gap-3">
         <View className="h-8 w-8 rounded-pill bg-surface" />
         <View className="h-5 w-40 rounded-pill bg-surface" />

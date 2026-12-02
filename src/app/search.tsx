@@ -20,6 +20,7 @@ import {
   SearchError,
   SearchIdle,
   SearchNoResults,
+  SearchOffline,
   SearchRowSeparator,
   SearchSkeleton,
 } from "@/components/search/search-states";
@@ -149,12 +150,16 @@ export default function Search() {
             accessibilityLabel="Search titles and authors"
             maxFontSizeMultiplier={1.3}
             underlineColorAndroid="transparent"
+            // Stretched to the field's 48dp, so a tap anywhere in it focuses the
+            // input; the text stays centred.
             style={{
               flex: 1,
+              alignSelf: "stretch",
               color: colors.body,
               fontFamily: fonts.ui,
               fontSize: 17,
               paddingVertical: 0,
+              textAlignVertical: "center",
             }}
           />
           {input.length > 0 ? (
@@ -173,8 +178,12 @@ export default function Search() {
       {hasInput ? (
         <ScrollView
           horizontal
-          className="no-scrollbar mt-4 grow-0 shrink-0"
-          contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}
+          className="no-scrollbar grow-0 shrink-0"
+          // A scroll view drops touches outside itself, so the chips' 6dp of slop
+          // above and below (`Chip`) only counts inside it: 6dp of padding here,
+          // cancelled by the margins, so nothing moves (16dp above, 32dp of chips).
+          style={{ marginTop: 10, marginBottom: -6 }}
+          contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingVertical: 6 }}
           keyboardShouldPersistTaps="handled"
           showsHorizontalScrollIndicator={false}
         >
@@ -185,8 +194,6 @@ export default function Search() {
               variant="filled"
               selected={filter === value}
               onPress={() => setFilter(value)}
-              // 32dp chip → 44dp touch target.
-              hitSlop={{ top: 6, bottom: 6 }}
             />
           ))}
         </ScrollView>
@@ -244,8 +251,12 @@ export default function Search() {
             />
           </>
         )
+      ) : search.fetchStatus === "paused" ? (
+        // No connection and nothing cached for this term: offline, not an error
+        // and not a search still running (prompt 26 step 5).
+        <SearchOffline />
       ) : search.isError && !search.isFetching ? (
-        // While Retry refetches, `status` stays "error" — fall through to
+        // While Try again refetches, `status` stays "error" — fall through to
         // the skeleton so the retry is visibly in progress.
         <SearchError onRetry={() => void search.refetch()} />
       ) : (

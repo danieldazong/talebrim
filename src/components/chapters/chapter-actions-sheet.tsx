@@ -98,7 +98,7 @@ export function ChapterActionsSheet({ row, online, onAction, onClose }: ChapterA
       statusBarTranslucent
       navigationBarTranslucent
     >
-      <View className="flex-1 justify-end">
+      <View className="flex-1 justify-end" onAccessibilityEscape={onClose}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Close chapter options"

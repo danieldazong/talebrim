@@ -49,18 +49,21 @@ export default function Onboarding() {
             type size is touched. */}
         <View className="flex-[3]" />
 
-        <Text
-          className="font-display text-4xl leading-[40px] text-champagne"
-          maxFontSizeMultiplier={1.3}
-        >
-          Read it.
-        </Text>
-        <Text
-          className="font-display text-4xl leading-[40px] text-ember"
-          maxFontSizeMultiplier={1.3}
-        >
-          Or hear it.
-        </Text>
+        {/* Two lines in two colours, one heading to a screen reader. */}
+        <View accessible accessibilityRole="header" accessibilityLabel="Read it. Or hear it.">
+          <Text
+            className="font-display text-4xl leading-[40px] text-champagne"
+            maxFontSizeMultiplier={1.3}
+          >
+            Read it.
+          </Text>
+          <Text
+            className="font-display text-4xl leading-[40px] text-ember"
+            maxFontSizeMultiplier={1.3}
+          >
+            Or hear it.
+          </Text>
+        </View>
 
         {/* Capped so the line breaks land like the design's three lines
             instead of stretching to two on a wider phone. Only claims that

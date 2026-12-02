@@ -1,5 +1,5 @@
 import { useAuth } from "@clerk/expo";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type FetchStatus } from "@tanstack/react-query";
 import { useMemo } from "react";
 
 import { useDownloadEntries } from "@/hooks/use-downloads";
@@ -39,18 +39,26 @@ export type ChapterTarget =
   | { kind: "pending" }
   /** Something it depends on failed to load. Never treated as free. */
   | { kind: "failed" }
+  /** Something it depends on was never fetched and the phone is offline. */
+  | { kind: "offline" }
   /** Nothing to open: the book has no chapters, or no narration. */
   | { kind: "none" }
   | { kind: "ready"; chapterId: string; number: number; locked: boolean };
 
 export type ChaptersSection =
   | { status: "loading" }
+  | { status: "offline" }
   | { status: "error" }
   | { status: "ready"; rows: PreviewChapter[] };
 
 /** Failed and not retrying — while a retry runs, it counts as loading again. */
 function hasFailed(query: { isError: boolean; isFetching: boolean }): boolean {
   return query.isError && !query.isFetching;
+}
+
+/** Never fetched, and paused because the phone is offline: not loading, not failed. */
+function isOffline(query: { data: unknown; fetchStatus: FetchStatus }): boolean {
+  return query.data === undefined && query.fetchStatus === "paused";
 }
 
 /**
@@ -126,6 +134,9 @@ export function useBookDetail(bookId: string) {
         ];
       }),
     };
+  } else if (sectionQueries.some(isOffline)) {
+    // Offline beats failed beats loading, as on M5, M6 and M9 (`waitFor()`).
+    chapters = { status: "offline" };
   } else if (sectionQueries.some(hasFailed)) {
     chapters = { status: "error" };
   } else {
@@ -136,11 +147,11 @@ export function useBookDetail(bookId: string) {
   // A failed lookup, no position, or a chapter no longer available opens the
   // first chapter instead: parity never blocks reading.
   let resumeAt: (LockableChapter & { hasAudio: boolean }) | null | "pending";
-  if (!userId || resume.isError || resume.data === null) {
+  if (!userId || resume.isError || resume.data === null || isOffline(resume)) {
     resumeAt = null;
   } else if (resume.data === undefined) {
     resumeAt = "pending";
-  } else if (resumeChapter.isError || resumeChapter.data === null) {
+  } else if (resumeChapter.isError || resumeChapter.data === null || isOffline(resumeChapter)) {
     resumeAt = null;
   } else if (resumeChapter.data === undefined) {
     resumeAt = "pending";
@@ -152,6 +163,8 @@ export function useBookDetail(bookId: string) {
   let read: ChapterTarget;
   if (book.data?.chapter_count === 0) {
     read = { kind: "none" };
+  } else if (chapters.status === "offline") {
+    read = { kind: "offline" };
   } else if (chapters.status === "error") {
     read = { kind: "failed" };
   } else if (chapters.status === "loading" || resumeAt === "pending") {
@@ -190,7 +203,8 @@ export function useBookDetail(bookId: string) {
   } else if (resumeListening) {
     listen = { kind: "ready", chapterId: resumeListening.id, number: resumeListening.number, locked: false };
   } else if (target === undefined || lockInputs === null) {
-    listen = [firstAudio, unlocks, entitlement].some(hasFailed) ? { kind: "failed" } : { kind: "pending" };
+    const waiting = [firstAudio, unlocks, entitlement];
+    listen = waiting.some(isOffline) ? { kind: "offline" } : waiting.some(hasFailed) ? { kind: "failed" } : { kind: "pending" };
   } else if (target === null || target.id === null || target.number === null) {
     listen = { kind: "none" };
   } else {

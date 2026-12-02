@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
+import { usePressed } from "@/hooks/use-pressed";
+
 /** Lines shown before "More" (material/6.png). */
 const COLLAPSED_LINES = 5;
 
@@ -25,6 +27,7 @@ type BookSynopsisProps = {
 export function BookSynopsis({ text }: BookSynopsisProps) {
   const [expanded, setExpanded] = useState(false);
   const [overflows, setOverflows] = useState(false);
+  const more = usePressed();
 
   return (
     <View className="px-4">
@@ -66,8 +69,9 @@ export function BookSynopsis({ text }: BookSynopsisProps) {
           accessibilityRole="button"
           accessibilityLabel="Show the full synopsis"
           onPress={() => setExpanded(true)}
+          {...more.handlers}
           className="min-h-11 self-start justify-center"
-          style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
+          style={{ opacity: more.pressed ? 0.7 : 1 }}
         >
           <Text
             className="font-ui-semibold text-teal text-[15px] leading-[22px]"

@@ -48,7 +48,7 @@ export function PlayerOptionsSheet<T>({
       statusBarTranslucent
       navigationBarTranslucent
     >
-      <View className="flex-1 justify-end">
+      <View className="flex-1 justify-end" onAccessibilityEscape={onClose}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Close ${title.toLowerCase()}`}

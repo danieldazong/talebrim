@@ -1,5 +1,4 @@
 import { Ionicons } from "@expo/vector-icons";
-import * as Application from "expo-application";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -11,22 +10,26 @@ import {
   type PlanStatus,
 } from "@/components/subscription/plan-status-card";
 import { Button, Screen, TextLink } from "@/components/ui";
+import { CHECK_CONNECTION_LINE, OFFLINE_TITLE, TRY_AGAIN_LABEL } from "@/constants/copy";
 import { LEGAL_URLS } from "@/constants/legal";
 import { PLAN_NAME } from "@/constants/plan";
 import { usePlans, type PlansStatus } from "@/hooks/use-plans";
 import { usePurchase } from "@/hooks/use-purchase";
 import { track } from "@/lib/analytics";
 import {
+  boughtElsewhere,
   defaultPlan,
-  playSubscriptionsUrl,
   productToReplace,
   renewalLine,
+  storeOfEntitlement,
+  storeWords,
+  subscriptionsUrl,
   type Entitlement,
   type Plan,
 } from "@/lib/billing";
 import { isUuid } from "@/lib/ids";
 import { isParityMode, isPaywallFrom, isSubscriptionFrom, openUnlockedChapter, type SubscriptionFrom } from "@/lib/paywall";
-import { billingUnavailableLine, inAndroidApp } from "@/lib/revenuecat";
+import { billingStore, billingUnavailableLine, inStoreApp } from "@/lib/revenuecat";
 import { colors, layout } from "@/theme";
 
 // M10 Subscription & Manage Plan — AGENTS.md M10, prompt 22 step 10,
@@ -46,8 +49,12 @@ import { colors, layout } from "@/theme";
 // Every price, plan, period, saving and date comes from RevenueCat
 // (`hooks/use-plans.ts`, `lib/billing.ts`); the frame's are placeholder.
 
-/** Google Play's name for this app, for its subscriptions page. */
-const PACKAGE_NAME = Application.applicationId ?? "com.talebrim.app";
+/**
+ * Google Play's name for this app (`android.package`), for its subscriptions
+ * page. A literal, not `Application.applicationId`: on an iPhone that is the
+ * iOS bundle ID, and a plan bought through Google Play can be opened there.
+ */
+const PLAY_PACKAGE_NAME = "com.talebrim.app";
 
 function goBack() {
   if (router.canGoBack()) router.back();
@@ -93,6 +100,16 @@ export default function SubscriptionRoute() {
   const selected = plans.find((plan) => plan.id === pickedId) ?? defaultPlan(plans, current);
   const isCurrent = selected !== null && selected.id === current?.id;
 
+  // The words follow the store this build pays through; "Manage" follows the
+  // store that bills the plan. A plan bought through the other store (Google
+  // Play on an iPhone, the App Store on an Android phone) is carried here by
+  // RevenueCat, but only that store can change or cancel it, and a second
+  // purchase here would bill the reader twice: so nothing here buys.
+  const store = billingStore() ?? "play";
+  const words = storeWords(store);
+  const elsewhere = entitlement.data ? boughtElsewhere(entitlement.data, store) : null;
+  const manageStore = elsewhere ?? store;
+
   // Once per open, once it is known whether the reader subscribes.
   const known = entitlement.data !== undefined;
   const viewed = useRef(false);
@@ -120,7 +137,7 @@ export default function SubscriptionRoute() {
   }
 
   async function confirm() {
-    if (selected === null || isCurrent) return;
+    if (selected === null || isCurrent || elsewhere !== null) return;
     const pkg = packageFor(selected);
     if (pkg === null) return;
     // On Google Play a switch replaces the plan they are on (`productToReplace()`).
@@ -135,8 +152,21 @@ export default function SubscriptionRoute() {
   }
 
   const manageUrl =
-    entitlement.data?.managementUrl ?? playSubscriptionsUrl(PACKAGE_NAME, entitlement.data?.productId ?? null);
+    entitlement.data?.managementUrl ??
+    subscriptionsUrl(manageStore, PLAY_PACKAGE_NAME, entitlement.data?.productId ?? null);
   const openManage = () => Linking.openURL(manageUrl).catch(() => {});
+  const manageLabel = `Manage in ${storeWords(manageStore).name}`;
+
+  // The purchase's or restore's failure line, above the button that caused it.
+  // `usePurchase` says it to a screen reader, so it has no live region.
+  const messageLine = message ? (
+    <Text
+      className="font-ui text-body mt-6 text-center text-sm leading-5"
+      maxFontSizeMultiplier={1.5}
+    >
+      {message}
+    </Text>
+  ) : null;
 
   return (
     <Screen>
@@ -168,91 +198,99 @@ export default function SubscriptionRoute() {
           ) : (
             <>
               {subscribed ? (
-                plansStatus === "loading" ? (
+                plansStatus === "loading" && elsewhere === null ? (
                   <PlanStatusCardSkeleton />
                 ) : (
                   <PlanStatusCard status={statusOf(entitlement.data, current)} />
                 )
               ) : null}
 
-              {subscribed ? (
-                <Text accessibilityRole="header" className="text-heading mt-8 text-lg leading-6" maxFontSizeMultiplier={1.3}>
-                  Switch plan
-                </Text>
-              ) : (
-                // What every plan gives, and that leaving is easy: the screen's
-                // title already says "Choose a plan".
-                <Text className="font-ui text-body mt-2 text-[15px] leading-[22px]" maxFontSizeMultiplier={1.5}>
-                  {`${PLAN_NAME} opens every locked chapter of every story. Cancel anytime in Google Play.`}
-                </Text>
-              )}
-
-              <View className="mt-4">
-                {plansStatus === "ready" ? (
-                  <View accessibilityRole="radiogroup" className="gap-3">
-                    {plans.map((plan) => (
-                      <PlanCard
-                        key={plan.id}
-                        plan={plan}
-                        selected={plan.id === selected?.id}
-                        disabled={running !== null}
-                        onSelect={pick}
-                      />
-                    ))}
-                  </View>
-                ) : plansStatus === "loading" ? (
-                  <PlanCardsSkeleton />
-                ) : (
-                  <PlansMessage status={plansStatus} onRetry={retry} />
-                )}
-              </View>
-
-              {message ? (
-                <Text
-                  accessibilityLiveRegion="polite"
-                  className="font-ui text-body mt-6 text-center text-sm leading-5"
-                  maxFontSizeMultiplier={1.5}
-                >
-                  {message}
-                </Text>
-              ) : null}
-
-              {plansStatus === "ready" && selected !== null ? (
+              {elsewhere !== null ? (
                 <>
-                  {/* The screen's one ember action. Its label and width hold while it runs. */}
-                  <Button
-                    label={subscribed ? "Confirm change" : "Subscribe"}
-                    loading={running === "purchase"}
-                    disabled={isCurrent || running !== null}
-                    onPress={() => void confirm()}
-                    className="mt-8 h-12"
-                  />
-                  {selected.renewal ? (
+                  {/* No plans and no purchase: only the store that bills it can change or cancel it. */}
+                  <Text className="font-ui text-body mt-8 text-[15px] leading-[22px]" maxFontSizeMultiplier={1.5}>
+                    {`Your plan is managed in ${storeWords(elsewhere).name}. Change or cancel it there.`}
+                  </Text>
+                  {messageLine}
+                </>
+              ) : (
+                <>
+                  {subscribed ? (
                     <Text
-                      className="font-ui text-muted mt-3 text-center text-[13px] leading-[18px]"
-                      maxFontSizeMultiplier={1.5}
+                      accessibilityRole="header"
+                      className="text-heading mt-8 text-lg leading-6"
+                      maxFontSizeMultiplier={1.3}
                     >
-                      {selected.renewal}
+                      Switch plan
                     </Text>
+                  ) : (
+                    // What every plan gives, and that leaving is easy: the screen's
+                    // title already says "Choose a plan".
+                    <Text className="font-ui text-body mt-2 text-[15px] leading-[22px]" maxFontSizeMultiplier={1.5}>
+                      {`${PLAN_NAME} opens every locked chapter of every story. Cancel anytime in ${words.cancelIn}.`}
+                    </Text>
+                  )}
+
+                  <View className="mt-4">
+                    {plansStatus === "ready" ? (
+                      <View accessibilityRole="radiogroup" className="gap-3">
+                        {plans.map((plan) => (
+                          <PlanCard
+                            key={plan.id}
+                            plan={plan}
+                            selected={plan.id === selected?.id}
+                            disabled={running !== null}
+                            onSelect={pick}
+                          />
+                        ))}
+                      </View>
+                    ) : plansStatus === "loading" ? (
+                      <PlanCardsSkeleton />
+                    ) : (
+                      <PlansMessage status={plansStatus} onRetry={retry} />
+                    )}
+                  </View>
+
+                  {messageLine}
+
+                  {plansStatus === "ready" && selected !== null ? (
+                    <>
+                      {/* The screen's one ember action. Its label and width hold while it runs. */}
+                      <Button
+                        label={subscribed ? "Confirm change" : "Subscribe"}
+                        loading={running === "purchase"}
+                        disabled={isCurrent || running !== null}
+                        onPress={() => void confirm()}
+                        className="mt-8 h-12"
+                      />
+                      {selected.renewal ? (
+                        <Text
+                          className="font-ui text-muted mt-3 text-center text-[13px] leading-[18px]"
+                          maxFontSizeMultiplier={1.5}
+                        >
+                          {selected.renewal}
+                        </Text>
+                      ) : null}
+                    </>
                   ) : null}
                 </>
-              ) : null}
+              )}
 
               {subscribed ? (
                 <>
                   <Button
                     label="Restore purchase"
                     variant="accent"
-                    accessibilityLabel="Restore purchase from your Google account"
+                    accessibilityLabel={`Restore purchase from your ${words.account}`}
                     loading={running === "restore"}
                     disabled={running !== null}
                     onPress={() => void restorePurchases()}
                     className="mt-6 h-12"
                   />
-                  <Button label="Manage in Google Play" variant="accent" onPress={openManage} className="mt-3 h-12" />
+                  <Button label={manageLabel} variant="accent" onPress={openManage} className="mt-3 h-12" />
 
                   {/* AGENTS.md M10 asks for it though the frame doesn't draw it.
-                      Cancelling happens in Google Play. */}
+                      Cancelling happens in the store that bills the plan. */}
                   {entitlement.data.willRenew ? (
                     <View className="mt-3 items-center">
                       <TextLink label="Cancel subscription" onPress={openManage} />
@@ -264,20 +302,18 @@ export default function SubscriptionRoute() {
                   </View>
                 </>
               ) : (
-                // Links, so nothing competes with Subscribe. Google Play only
-                // for a reader who has had a subscription: a lapsed one, or one
-                // whose payment failed, fixes it there.
+                // Links, so nothing competes with Subscribe. The store's page
+                // only for a reader who has had a subscription: a lapsed one, or
+                // one whose payment failed, fixes it there.
                 <View className="mt-6 flex-row flex-wrap justify-center">
                   <TextLink
                     label={running === "restore" ? "Restoring…" : "Restore purchase"}
-                    accessibilityLabel="Restore purchase from your Google account"
+                    accessibilityLabel={`Restore purchase from your ${words.account}`}
                     accessibilityState={{ disabled: running !== null, busy: running === "restore" }}
                     disabled={running !== null}
                     onPress={() => void restorePurchases()}
                   />
-                  {entitlement.data.managementUrl ? (
-                    <TextLink label="Manage in Google Play" onPress={openManage} />
-                  ) : null}
+                  {entitlement.data.managementUrl ? <TextLink label={manageLabel} onPress={openManage} /> : null}
                   <LegalLinks />
                 </View>
               )}
@@ -294,22 +330,23 @@ export default function SubscriptionRoute() {
  * for a plan no longer offered, the plan's name stands in.
  */
 function statusOf(entitlement: Entitlement, current: Plan | null): PlanStatus {
+  const billedBy = storeOfEntitlement(entitlement.store);
   return {
     title: current?.title ?? PLAN_NAME,
     renewal: renewalLine(entitlement, current),
-    billedByPlay: entitlement.store === "PLAY_STORE",
+    billedThrough: billedBy === null ? null : storeWords(billedBy).name,
   };
 }
 
 /**
- * Where billing can't run. In the Android app (no key yet, or a store build
- * that refused a test key) the plan is "coming soon"; on the web preview and
- * in Expo Go it lives in the Android app (`billingUnavailableLine()`).
+ * Where billing can't run. In a store app (no key yet, or a store build that
+ * refused a test key) the plan is "coming soon"; on the web preview and in
+ * Expo Go it lives in the Talebrim mobile app (`billingUnavailableLine()`).
  */
 function Unavailable() {
   return (
     <View className="flex-1 items-center justify-center gap-3 px-8">
-      <Ionicons name={inAndroidApp() ? "time-outline" : "phone-portrait-outline"} size={32} color={colors.muted} />
+      <Ionicons name={inStoreApp() ? "time-outline" : "phone-portrait-outline"} size={32} color={colors.muted} />
       <Text className="font-ui text-body text-center text-base" maxFontSizeMultiplier={1.5}>
         {billingUnavailableLine()}
       </Text>
@@ -330,7 +367,7 @@ function EntitlementPending({ failed, onRetry }: { failed: boolean; onRetry: () 
   return <PlansMessage status="failed" onRetry={onRetry} />;
 }
 
-/** Failed (Retry) and offline (none: the plans load on reconnect). Never empty cards. */
+/** Failed (Try again) and offline (none: the plans load on reconnect). Never empty cards. */
 function PlansMessage({ status, onRetry }: { status: Exclude<PlansStatus, "ready" | "loading">; onRetry: () => void }) {
   return (
     <View className="items-center gap-3 rounded-card border border-raised bg-surface px-6 py-8" accessibilityLiveRegion="polite">
@@ -340,12 +377,12 @@ function PlansMessage({ status, onRetry }: { status: Exclude<PlansStatus, "ready
         color={colors.muted}
       />
       <Text className="font-ui text-body text-center text-base" maxFontSizeMultiplier={1.5}>
-        {status === "offline" ? "You're offline." : "We couldn't load the plans."}
+        {status === "offline" ? OFFLINE_TITLE : "We couldn't load the plans."}
       </Text>
       <Text className="font-ui text-muted text-center text-sm" maxFontSizeMultiplier={1.5}>
-        {status === "offline" ? "The plans will load when you reconnect." : "Check your connection and try again."}
+        {status === "offline" ? "The plans will load when you reconnect." : CHECK_CONNECTION_LINE}
       </Text>
-      {status === "failed" ? <Button label="Retry" variant="outlined" onPress={onRetry} className="mt-2" /> : null}
+      {status === "failed" ? <Button label={TRY_AGAIN_LABEL} variant="outlined" onPress={onRetry} className="mt-2" /> : null}
     </View>
   );
 }

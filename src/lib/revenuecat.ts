@@ -1,11 +1,14 @@
 // RevenueCat — prompt 22. The app's one billing client.
 // No React, no hooks, no JSX (AGENTS.md § lib/).
 //
-// Android only while iOS scope is open (AGENTS.md § Important Constraints).
-// Configured once, with the PUBLIC Android SDK key (`goog_…`), or in a
-// development build the Test Store's (`test_…`), which a store build refuses
-// (`billingKeyUsable()`). The secret key and the Google service-account key
-// never enter this app, an `EXPO_PUBLIC_` variable or this repo.
+// Android and iOS (iOS since 2026-10-06: Decisions — 2026-10-06, "iOS billing
+// as built"). Configured once, with the PUBLIC SDK key of the platform
+// (`goog_…` on Android, `appl_…` on iOS), or in a development build the Test
+// Store's (`test_…`), which a store build refuses (`billingKeyUsable()`). Expo
+// Go takes the Test Store key too, through the SDK's browser mode: the same
+// simulated purchases, so the iPhone can test the whole flow before any build
+// exists. The secret key and the stores' own keys never enter this app, an
+// `EXPO_PUBLIC_` variable or this repo.
 //
 // The App User ID is the Clerk user id, as analytics' and every reader
 // table's are, so an entitlement, an `unlocks` row and a reading position all
@@ -15,26 +18,52 @@ import { Platform } from "react-native";
 import type Purchases from "react-native-purchases";
 import type { CustomerInfo, PurchasesOffering, PurchasesPackage } from "react-native-purchases";
 
-import { billingKeyUsable, billingUnavailableMessage, entitlementFrom, type Entitlement } from "@/lib/billing";
+import {
+  billingKeyUsable,
+  billingUnavailableMessage,
+  entitlementFrom,
+  isTestStoreKey,
+  type Entitlement,
+  type Store,
+} from "@/lib/billing";
 
 /** The owner's RevenueCat entitlement identifier. Nothing else names it. */
 export const ENTITLEMENT_ID = "ad_free";
 
-const KEY = process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY ?? "";
-
-/** Inside the Talebrim app on Android: not the web, not Expo Go. */
-const ANDROID_APP = Platform.OS === "android" && !isRunningInExpoGo();
+// Each platform has its own public key (RevenueCat: one app per store). Both
+// are read by name, so Expo inlines them.
+const KEY =
+  (Platform.OS === "ios" ? process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY : process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY) ??
+  "";
 
 /**
- * Billing runs only where it can: an Android build made from this project,
+ * The store this build sells through: Google Play inside the Talebrim app on
+ * Android, the App Store inside it on iOS. Null on the web, and in Expo Go
+ * unless the key is a Test Store one: there the SDK runs in a browser mode
+ * with no StoreKit and no Play Billing, which sells only the Test Store's
+ * simulated purchases and throws for any other key. A test purchase there is
+ * worded as the phone's own store would word it, so the iPhone shows the App
+ * Store's words.
+ */
+const STORE: Store | null =
+  isRunningInExpoGo() && !isTestStoreKey(KEY)
+    ? null
+    : Platform.OS === "android"
+      ? "play"
+      : Platform.OS === "ios"
+        ? "app"
+        : null;
+
+/**
+ * Billing runs only where it can: an Android or iOS build made from this
+ * project, or Expo Go with a Test Store key (a simulated purchase, no store),
  * with a key it may use. Not in the web build's server render (no `window`:
  * the trap prompt 21a's analytics fell into), not on the web, and not in Expo
- * Go, where the SDK falls back to a browser mode that takes only Test Store
- * keys. Never with a Test Store key in a store build, which RevenueCat makes
- * crash (`billingKeyUsable()`). Everywhere else every call below is a no-op,
- * so the web preview, Expo Go and tests keep running.
+ * Go with any other key. Never with a Test Store key in a store build, which
+ * RevenueCat makes crash (`billingKeyUsable()`). Everywhere else every call
+ * below is a no-op, so the web preview, Expo Go and tests keep running.
  */
-const AVAILABLE = typeof window !== "undefined" && ANDROID_APP && billingKeyUsable(KEY, __DEV__);
+const AVAILABLE = typeof window !== "undefined" && STORE !== null && billingKeyUsable(KEY, __DEV__);
 
 export function billingAvailable(): boolean {
   return AVAILABLE;
@@ -42,12 +71,21 @@ export function billingAvailable(): boolean {
 
 /** M10's and M11's words where billing can't run (`billingUnavailableMessage()`). */
 export function billingUnavailableLine(): string {
-  return billingUnavailableMessage({ androidApp: ANDROID_APP });
+  return billingUnavailableMessage({ storeApp: STORE !== null });
 }
 
-/** True inside the Talebrim app on Android, where a missing plan is "coming soon". */
-export function inAndroidApp(): boolean {
-  return ANDROID_APP;
+/** True inside the Talebrim app on Android or iOS, where a missing plan is "coming soon". */
+export function inStoreApp(): boolean {
+  return STORE !== null;
+}
+
+/**
+ * The store a purchase here goes through, for the words around it; null where
+ * billing can't run (the web, Expo Go). A subscription bought elsewhere is
+ * named by its own entitlement (`storeOfEntitlement()`), not by this.
+ */
+export function billingStore(): Store | null {
+  return STORE;
 }
 
 type Sdk = typeof Purchases;
@@ -158,8 +196,10 @@ export async function getCurrentOffering(userId: string): Promise<PurchasesOffer
 /**
  * Buys `pkg`. A subscriber switching plans on Google Play passes the product
  * they are on (`productToReplace()`): Google's product change, with the SDK's
- * default replacement mode (none is sent). Throws the SDK's error, which
- * `outcomeOfError()` classifies.
+ * default replacement mode (none is sent). On iOS a switch is just another
+ * purchase: Apple moves the reader between the products of one subscription
+ * group, so nothing is passed (RevenueCat's docs, "Upgrades, Downgrades, &
+ * Management"). Throws the SDK's error, which `outcomeOfError()` classifies.
  */
 export async function buyPackage(
   userId: string,
@@ -176,7 +216,7 @@ export async function buyPackage(
   return fromCustomerInfo(customerInfo);
 }
 
-/** Restores the Google account's purchases to this reader. Throws the SDK's error. */
+/** Restores the store account's purchases to this reader. Throws the SDK's error. */
 export async function restoreBilling(userId: string): Promise<Entitlement> {
   if (!AVAILABLE) throw new Error("billing unavailable");
   const client = await asReader(userId);

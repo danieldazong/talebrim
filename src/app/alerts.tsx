@@ -4,7 +4,8 @@ import { Text, View } from "react-native";
 
 import { Button, Sheet, TextLink } from "@/components/ui";
 import { useAlertsSheet, type AlertsSheet } from "@/hooks/use-alerts";
-import { isAlertsFrom } from "@/lib/alerts";
+import { ALERTS_UNAVAILABLE_LINE, alertsBlockedLine, isAlertsFrom } from "@/lib/alerts";
+import { alertsSystem } from "@/lib/push";
 import { colors } from "@/theme";
 
 // The alerts sheet — prompt 23a step 4. No frame draws it; it follows M5a's
@@ -70,13 +71,13 @@ function AlertsContent({
       );
     case "blocked":
       return (
-        <Message icon="notifications-off-outline" text="Notifications for Talebrim are turned off in Android's settings.">
+        <Message icon="notifications-off-outline" text={alertsBlockedLine(alertsSystem())}>
           <Button label="Open settings" variant="outlined" onPress={openSettings} className="mt-2 h-12 self-stretch" />
         </Message>
       );
     case "unavailable":
       return (
-        <Message icon="phone-portrait-outline" text="New chapter alerts work in the Talebrim app for Android.">
+        <Message icon="phone-portrait-outline" text={ALERTS_UNAVAILABLE_LINE}>
           <Button label="Close" variant="outlined" onPress={close} className="mt-2" />
         </Message>
       );

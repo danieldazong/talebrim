@@ -88,8 +88,8 @@ const STATE_WORDS: Record<ChapterState["kind"], string> = {
   locked: "Locked",
 };
 
-/** A measured duration. Null or 0 is unknown, never "0:00" (AGENTS.md Data Contract). */
-function measured(seconds: number | null): number | null {
+/** A measured duration. Null or 0 is unknown, never "0:00" (AGENTS.md Data Contract). M4's preview rows share it. */
+export function measured(seconds: number | null): number | null {
   return seconds !== null && Number.isFinite(seconds) && seconds > 0 ? seconds : null;
 }
 
@@ -139,14 +139,19 @@ function downloadWords(download: RowDownload): string | null {
   }
 }
 
+/** A download's whole percent, 0 to 100; 0 for a progress that isn't a number, never "NaN%". */
+function percentOf(progress: number): number {
+  return Number.isFinite(progress) ? Math.floor(Math.min(1, Math.max(0, progress)) * 100) : 0;
+}
+
 function rowDownload(chapterId: string, downloads: ChapterListDownloads): RowDownload {
   const item = downloads.queue.find((candidate) => candidate.chapterId === chapterId && candidate.kind === "download");
   // Paused with its bytes kept (the app left, or the network went): it
   // carries on from there, so it keeps its percentage.
   if (item?.status === "queued") {
-    return item.progress > 0 ? { kind: "downloading", percent: Math.floor(item.progress * 100) } : { kind: "queued" };
+    return item.progress > 0 ? { kind: "downloading", percent: percentOf(item.progress) } : { kind: "queued" };
   }
-  if (item?.status === "downloading") return { kind: "downloading", percent: Math.floor(item.progress * 100) };
+  if (item?.status === "downloading") return { kind: "downloading", percent: percentOf(item.progress) };
   if (downloads.downloaded.has(chapterId)) return { kind: "downloaded" };
   if (item?.status === "failed" && item.failure !== null) return { kind: "failed", failure: item.failure };
   return { kind: "none" };

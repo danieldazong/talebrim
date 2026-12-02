@@ -5,24 +5,30 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 
 import { useEntitlement } from "@/hooks/use-entitlement";
 import { track } from "@/lib/analytics";
+import { DISCOVER_TAB } from "@/lib/discover-tabs";
 import { appSettingsOptions } from "@/lib/queries/app-settings";
+import { catalogByTabOptions } from "@/lib/queries/catalog";
 import { libraryItemsByUserOptions } from "@/lib/queries/library-items";
 import { unlocksByUserOptions } from "@/lib/queries/unlocks";
 import { updatesOptions } from "@/lib/queries/updates";
 import { waitFor, type WaitStatus } from "@/lib/query-status";
 import {
+  buildNewStories,
   buildUpdates,
   latestSeen,
+  mergeInbox,
   newestUpdateAt,
   seenAtFromAccount,
   unreadCount,
-  type UpdateItem,
+  type InboxItem,
+  type UnreadCounts,
 } from "@/lib/updates";
 import { useUpdatesStore } from "@/store/updates-store";
 import type { ChapterLockInputs } from "@/types/states";
 
 // The Updates inbox behind Discover's bell (2026-09-30): new chapters of the
-// books on My List. `lib/updates.ts` holds the rules.
+// books on My List, and since 2026-10-06 new stories the reader doesn't follow
+// yet. `lib/updates.ts` holds the rules.
 
 /** The phone's "seen" has rehydrated: until then nothing counts as new or seen. */
 function useUpdatesHydrated(): boolean {
@@ -32,7 +38,7 @@ function useUpdatesHydrated(): boolean {
   );
 }
 
-/** The two lists and "seen", as both the bell and the screen read them. */
+/** The lists (My List, its chapters, the newest stories) and "seen", as both the bell and the screen read them. */
 function useUpdatesData() {
   const { userId } = useAuth();
   const { user } = useUser();
@@ -42,6 +48,14 @@ function useUpdatesData() {
     ...updatesOptions(userId ?? "", bookIds),
     enabled: Boolean(userId) && myList.data !== undefined,
   });
+  // The newest stories: Discover's own list, under its own key, so there is no
+  // request of its own once Discover has loaded, and catalog sync keeps it live.
+  const stories = useQuery({
+    ...catalogByTabOptions(DISCOVER_TAB.id, DISCOVER_TAB.genre),
+    enabled: Boolean(userId),
+  });
+  // A story that was already there when the account joined is not news to it.
+  const joinedAt = user?.createdAt?.getTime() ?? null;
   const onPhone = useUpdatesStore((state) => (userId && state.userId === userId ? state.seenAt : null));
   const onAccount = seenAtFromAccount(user?.unsafeMetadata);
   const seenAt = latestSeen(onPhone, onAccount);
@@ -67,33 +81,42 @@ function useUpdatesData() {
     [userId, user, onAccount],
   );
 
-  return { userId, myList, updates, seenAt, hydrated, markSeen };
+  return { userId, myList, updates, stories, seenAt, joinedAt, hydrated, markSeen };
 }
 
-/** How many chapters are new: the dot on Discover's bell. 0 until both lists load. */
-export function useUnreadUpdates(): number {
-  const { myList, updates, seenAt, hydrated } = useUpdatesData();
-  return useMemo(
-    () => (hydrated && myList.data && updates.data ? unreadCount(buildUpdates(updates.data, myList.data, seenAt)) : 0),
-    [hydrated, myList.data, updates.data, seenAt],
-  );
+const NONE_UNREAD: UnreadCounts = { chapters: 0, stories: 0 };
+
+/**
+ * What is new, by kind: the dot on Discover's bell. Each count is 0 until its
+ * own list loads, and the stories wait for My List too, which they leave out.
+ */
+export function useUnreadUpdates(): UnreadCounts {
+  const { myList, updates, stories, seenAt, joinedAt, hydrated } = useUpdatesData();
+  return useMemo(() => {
+    if (!hydrated || !myList.data) return NONE_UNREAD;
+    return {
+      chapters: updates.data ? unreadCount(buildUpdates(updates.data, myList.data, seenAt)) : 0,
+      stories: stories.data ? unreadCount(buildNewStories(stories.data, myList.data, { joinedAt, seenAt })) : 0,
+    };
+  }, [hydrated, myList.data, updates.data, stories.data, seenAt, joinedAt]);
 }
 
 export type UpdatesView =
   | { status: WaitStatus }
-  /** Nothing on My List: nothing to follow. */
+  /** Nothing on My List, and no new story: nothing to follow. */
   | { status: "no-list" }
-  /** On My List, but no new chapter in 30 days. */
+  /** Nothing new in 30 days. */
   | { status: "empty" }
-  | { status: "ready"; items: UpdateItem[] };
+  | { status: "ready"; items: InboxItem[] };
 
 /**
  * The Updates screen. "New" is measured against "seen" as it was when the
  * screen opened, so the markers stay for this visit while the bell's dot
- * clears at once. Chapters that arrive while it is open are marked seen too.
+ * clears at once. Chapters and stories that arrive while it is open are
+ * marked seen too.
  */
 export function useUpdatesScreen() {
-  const { userId, myList, updates, seenAt, hydrated, markSeen } = useUpdatesData();
+  const { userId, myList, updates, stories, seenAt, joinedAt, hydrated, markSeen } = useUpdatesData();
   const settings = useQuery(appSettingsOptions());
   const unlocks = useQuery({ ...unlocksByUserOptions(userId ?? ""), enabled: Boolean(userId) });
   const entitlement = useEntitlement();
@@ -102,10 +125,16 @@ export function useUpdatesScreen() {
   const [seenAtOpen, setSeenAtOpen] = useState<{ value: number | null } | undefined>(undefined);
   if (seenAtOpen === undefined && hydrated && myList.data && updates.data) setSeenAtOpen({ value: seenAt });
 
-  const items = useMemo(
-    () => (myList.data && updates.data && seenAtOpen ? buildUpdates(updates.data, myList.data, seenAtOpen.value) : null),
-    [myList.data, updates.data, seenAtOpen],
-  );
+  // Chapters and new stories, as one list. The stories don't hold the screen up:
+  // they are Discover's list, usually there already, and join when they arrive.
+  const items = useMemo(() => {
+    if (!myList.data || !updates.data || !seenAtOpen) return null;
+    const chapters = buildUpdates(updates.data, myList.data, seenAtOpen.value);
+    const newStories = stories.data
+      ? buildNewStories(stories.data, myList.data, { joinedAt, seenAt: seenAtOpen.value })
+      : [];
+    return mergeInbox(chapters, newStories);
+  }, [myList.data, updates.data, stories.data, seenAtOpen, joinedAt]);
   const newest = items === null ? null : newestUpdateAt(items);
 
   // Only while the screen is in front: a chapter arriving then has been seen.
@@ -120,7 +149,10 @@ export function useUpdatesScreen() {
   useEffect(() => {
     if (tracked.current || items === null) return;
     tracked.current = true;
-    track("updates_opened", { new_chapters: unreadCount(items) });
+    track("updates_opened", {
+      new_chapters: unreadCount(items.filter((item) => item.kind === "chapter")),
+      new_stories: unreadCount(items.filter((item) => item.kind === "story")),
+    });
   }, [items]);
 
   const lockInputs: ChapterLockInputs | null =
@@ -135,12 +167,13 @@ export function useUpdatesScreen() {
   let waitingOn: { refetch: () => Promise<unknown> }[] = [];
   if (myList.data === undefined) {
     ({ view, waitingOn } = waitFor([myList]));
-  } else if (myList.data.length === 0) {
-    view = { status: "no-list" };
   } else if (items === null) {
     ({ view, waitingOn } = waitFor([updates]));
+  } else if (items.length === 0) {
+    // With nothing on My List there is nothing to follow; otherwise nothing is new.
+    view = myList.data.length === 0 ? { status: "no-list" } : { status: "empty" };
   } else {
-    view = items.length === 0 ? { status: "empty" } : { status: "ready", items };
+    view = { status: "ready", items };
   }
 
   function retry() {

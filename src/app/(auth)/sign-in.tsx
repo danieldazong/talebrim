@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CoverCollage } from "@/components/onboarding/cover-collage";
 import { Body, Button, Heading, Screen } from "@/components/ui";
 import { LEGAL_URLS } from "@/constants/legal";
+import { useAnnounce } from "@/hooks/use-announce";
 import {
   isIdentifierAlreadyExists,
   isSessionExists,
@@ -206,6 +207,9 @@ export default function SignIn() {
   );
 
   const inlineError = validationError ?? submitError;
+  // The error appears away from the button that caused it. `role="alert"` has
+  // no spoken effect in React Native, and a live region is Android's alone.
+  useAnnounce(inlineError);
 
   return (
     <Screen edges={["bottom"]}>
@@ -276,21 +280,21 @@ export default function SignIn() {
                 editable={!submitting}
                 accessibilityLabel="Email address"
                 maxFontSizeMultiplier={1.3}
+                // Stretched to the field's 56dp, so a tap anywhere in it focuses
+                // the input; the text stays centred.
                 style={{
                   flex: 1,
+                  alignSelf: "stretch",
                   color: colors.body,
                   fontFamily: "Inter-Regular",
                   fontSize: 16,
+                  textAlignVertical: "center",
                 }}
               />
             </View>
 
             {inlineError ? (
-              <Text
-                accessibilityLiveRegion="polite"
-                role="alert"
-                className="font-ui text-destructive mt-2 text-sm"
-              >
+              <Text role="alert" className="font-ui text-destructive mt-2 text-sm">
                 {inlineError}
               </Text>
             ) : null}
@@ -321,12 +325,12 @@ export default function SignIn() {
             <View className="min-h-6 flex-1" />
 
             {/* AGENTS.md § Content Rules specifies 18+ and the product name
-                talebrim; the design material reads "17+" and "NovelNow". */}
+                Talebrim; the design material reads "17+" and "NovelNow". */}
             <Text
               className="font-ui text-muted text-center text-sm"
               style={{ paddingBottom: Math.max(insets.bottom, 12) }}
             >
-              You must be 18+ to use talebrim. By continuing you agree to our{" "}
+              You must be 18+ to use Talebrim. By continuing you agree to our{" "}
               <LegalLink label="Terms" url={LEGAL_URLS.terms} /> and{" "}
               <LegalLink label="Privacy Policy" url={LEGAL_URLS.privacy} />.
             </Text>

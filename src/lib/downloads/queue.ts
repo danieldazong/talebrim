@@ -9,8 +9,9 @@
 //
 // Leaving the app, or losing the connection, pauses the chapter in flight and
 // puts it back at the head of the queue, keeping the narration's bytes so far;
-// returning, or reconnecting, carries on from them (a Range request,
-// `File.createDownloadTask()`). Chapters already done stay done. Changed
+// returning, or reconnecting, carries on from them (Android: a Range request
+// from the partial file's length; iOS: URLSession's resume data, kept by
+// `lib/downloads/files.ts`). Chapters already done stay done. Changed
 // 2026-09-30: it used to start that chapter over, which on a 29 MB chapter
 // looked like the download had failed.
 //
@@ -339,9 +340,13 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** A write that ran out of space: the catalog's size was short, or the phone filled meanwhile. */
+/**
+ * A write that ran out of space: the catalog's size was short, or the phone
+ * filled meanwhile. Android says "ENOSPC" or "no space left"; iOS words it for
+ * the reader ("…couldn't be saved because there isn't enough space").
+ */
 function isDiskFull(error: unknown): boolean {
-  return /ENOSPC|no space|disk full|storage full/i.test(messageOf(error));
+  return /ENOSPC|no space|enough (free )?space|disk full|storage full/i.test(messageOf(error));
 }
 
 /** An error that isn't the queue's own: a full disk, else the network, else something else. */

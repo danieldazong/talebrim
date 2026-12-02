@@ -3,6 +3,7 @@ import { Text, View } from "react-native";
 
 import { ReaderPill } from "@/components/reader/reader-pill";
 import type { ReaderPalette } from "@/components/reader/reader-theme";
+import { CHECK_CONNECTION_LINE, OFFLINE_TITLE, TRY_AGAIN_LABEL } from "@/constants/copy";
 import type { ReaderStatus } from "@/types/states";
 
 // M5's non-reading states — prompt 14 step 18. Prompt 15 wires them to the
@@ -72,12 +73,12 @@ function messageFor(
       return {
         icon: "alert-circle-outline",
         message: "We couldn't load this chapter.",
-        caption: "Check your connection and try again.",
+        caption: CHECK_CONNECTION_LINE,
       };
     case "offline":
       return {
         icon: "cloud-offline-outline",
-        message: "You're offline.",
+        message: OFFLINE_TITLE,
         caption:
           "This chapter isn't saved on this device yet. It will open when you reconnect.",
       };
@@ -152,7 +153,7 @@ export function ReaderStateMessage({
         </Text>
       ) : null}
       {status === "failed" ? (
-        <ReaderPill label="Retry" palette={palette} onPress={onRetry} className="mt-2" />
+        <ReaderPill label={TRY_AGAIN_LABEL} palette={palette} onPress={onRetry} className="mt-2" />
       ) : null}
       {status === "unavailable" ? (
         <ReaderPill label="Go back" palette={palette} onPress={onBack} className="mt-2" />
