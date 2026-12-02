@@ -7212,6 +7212,81 @@ under § Clerk Rules.
     you read and save, to choose stories for you.", "Save", "None picked", and "Nothing to
     pick for you yet." (the rail's empty line, which no state reaches today).
 
+## Decisions — 2026-12-02
+
+- **D01 as built: the read-and-listen app's restore point, and the `micro-drama`
+  branch.** Run on 2026-12-02 at the owner's "Implement it", as reviewed the same day
+  (`prompts/drama/D01 — Commit, tag and branch.md`). The micro-drama conversion
+  (`docs/MICRO-DRAMA-ARCHITECTURE.md`, `docs/MICRO-DRAMA-DESIGN.md` and the series in
+  `prompts/drama/`) starts here. Pushing waited for the owner's separate yes.
+  - **GitHub's `main` had moved in both repositories:** the owner's own README edits,
+    made on GitHub (this app's `8c99aba`, 2026-10-21; the dashboard's `8c2423d` and
+    `36f9225`, 2026-10-22), README.md only. The review had read the stored copy of
+    `origin/main` without fetching it. With the owner's yes, `ios` and the dashboard's
+    `dev` fast-forwarded to them before anything was committed, so every push is a
+    fast-forward.
+  - **This app's three commits, on `ios`:**
+    - `983a815`, the code and its record: 123 files under `src`, `app.json`,
+      `package.json`, the lock file, this file, the two accessibility documents and
+      prompts 26 and 27;
+    - `8ec563a`, the reader's architecture (`docs/ARCHITECTURE.md`), prompt 28 and its
+      unbuilt series 28a–28h;
+    - `4b11011`, the Supabase CLI's local state untracked (`supabase/.temp/cli-latest`
+      and `linked-project.json`, committed on 2026-09-22, the day before `.gitignore`
+      listed the folder). The files stay on disk.
+
+    Proven first: `typecheck` and `lint` clean, 648 tests in 40 suites, and both
+    platforms' bundles exported.
+  - **Branches and the tag:** `dev` and `main` fast-forwarded to `4b11011` (`git fetch .
+    ios:dev ios:main`), and `ios` stays local (never pushed). `reader-v1-final`, an
+    annotated tag, is on `4b11011`: the read-and-listen app's restore point, which
+    v1.1's downloads prompt reads from.
+  - **The dashboard's two commits, on `dev`:** `7335363` "Mobile app: the alert's
+    platform label and sound" and `cdb1838` "Mobile app: stories are dated from when they
+    went live". They hold the two migrations applied on 2026-10-06 (`migration list`: 26,
+    local and remote alike), `notify-new-chapters` (identical to the deployed copy), the
+    two verify scripts, the types and its AGENTS.md. Its `typecheck`, `lint` (its 4 known
+    warnings) and `build` passed. `main` fast-forwarded, and `reader-v1-final` is on
+    `cdb1838`. The dashboard keeps working on `dev`.
+  - **`micro-drama`,** cut from `main`: its first commit holds this entry, the two
+    micro-drama documents and the series. App work happens there until D34 merges it back
+    into `dev` and `main`.
+  - **The dashboard admin's Google address** is gone from the current text of both
+    AGENTS.md files (the recommendation of 2026-10-02, "The GitHub repos are public").
+    Old commits keep it. The dashboard's README, as the owner edited it on GitHub on
+    2026-10-22, gives a Gmail address as its contact: the owner's own choice, left as it
+    is.
+  - **The leak check,** on everything to be pushed, found only expected matches: the
+    public API address and the `/sign-in` route among the settings' values, the two
+    support addresses, `+clerk_test@example.com` readers, and image names with `@2x` or
+    `@3x` in `docs/ARCHITECTURE.md`. The dashboard's commits matched nothing.
+  - **The owner's answers** (D01 Part C; 2026-12-02, "yes to all"), by question number:
+    - **1 ·** Talebrim creates every series itself, and only its admins upload them,
+      through the dashboard: no licensed content and no viewer video, so no DRM; no
+      AI-made series before launch.
+    - **2 ·** Cloudflare Stream: the account and Stream now (owner task 1).
+    - **3 ·** Supabase Pro with Small compute before D17's phone tests; Medium only if
+      videos start slowly (owner task 2).
+    - **4 ·** `expo-video`: approved.
+    - **5 ·** Sign in with Apple, native on iOS: Apple's own button
+      (`expo-apple-authentication`).
+    - **6 ·** `expo-haptics`: approved. **6a ·** `expo-clipboard`: approved.
+    - **7 ·** Text size: content to 200%, controls over video to 1.5×.
+    - **8 ·** Inter replaces Fraunces, Literata and Atkinson Hyperlegible.
+    - **9 ·** The bundle ID `com.talebrim.app`. **10 ·** iPhone only in v1.
+    - **11 ·** Comments are on at the first submission, and the owner checks reports
+      every day.
+    - **12 ·** A designer gets the logo and app icon brief now (owner task 4).
+    - **13 ·** The Apple Developer Program for Nouvrix LLC (owner task 3).
+    - **Also decided:** the iPhone is tested first, and Android in one pass (D32a);
+      PostHog's crash plugin, `@posthog/react-native-plugin`, with `posthog-react-native`
+      at the version it needs; "watch 5 episodes" stays, with limits; the Terms become
+      "Terms of Use", and a significant change is announced by email first. The series
+      README, "The owner's decisions", holds the same list.
+  - **Owner tasks:** the Apple Developer Program is active (the owner, 2026-12-02). Its
+    Team ID is still to be given to the agent, for D18's iOS build. Still open: Cloudflare
+    with Stream (task 1), the Supabase upgrade (task 2) and the designer's brief (task 4).
+
 ---
 
 ## Build order — what to build, and what is blocked
