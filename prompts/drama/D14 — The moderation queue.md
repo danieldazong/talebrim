@@ -30,9 +30,14 @@ owns the schema, and its rules apply to everything in that repository.
 >   whether comments are on, with a link there. *(Flip: the switch on Moderation too.)*
 > - **Home marks a wait longer than the app's promise:** an "Over 24 hours" pill when the
 >   oldest open report is older than 24 hours. *(Flip: the age alone.)*
-> - **The word list is the owner's.** The agent builds the editor and never types a real
->   word into it; the walkthrough uses one nonsense test word and removes it. *(Flip: the
->   agent drafts a starter list for the owner to edit and approve.)*
+> - **The word list is the owner's; the agent drafts a starter list** (decided by the owner
+>   on 2026-12-02): in a scratch file outside both repositories, never committed, logged or
+>   in chat, for the owner to edit, approve and paste into the editor themselves. The agent
+>   never types a real word into it; the walkthrough uses one nonsense test word and removes
+>   it.
+> - **A decision can be undone** (decided by the owner on 2026-12-02): Restore on a hidden or
+>   removed comment, and Lift suspension on a suspended viewer, each on its own (D08, step
+>   8).
 
 **BEFORE THIS PROMPT — STOP until all of these are true:**
 1. **D13 is done:** App settings exists as one form (`updateAppConfig`), and the menu has
@@ -40,20 +45,21 @@ owns the schema, and its rules apply to everything in that repository.
 2. **D08's migration is live:** the six comment tables, `app_config`'s comment keys
    (`comments_enabled`, `comment_auto_hide_reports`, the two limits and the word list)
    and the admin functions. Read them in `supabase/migrations/` and the regenerated
-   `src/types/database.ts`. The dashboard needs four things from D08, each through an
+   `src/types/database.ts`. The dashboard needs six things from D08, each through an
    admin-only function:
    - (a) open reports, oldest first: the comment, its episode, the reasons and how many
      viewers reported it;
    - (b) hidden and removed comments;
    - (c) one viewer's comments, by Clerk id;
-   - (d) a decision: keep, remove, or remove and suspend.
+   - (d) a decision: keep, remove, or remove and suspend;
+   - (e) a hidden or removed comment restored;
+   - (f) a suspension lifted.
 
-   § 12.6 names `admin_moderation_queue(p_status)` (for (a), and (b) if its status
-   covers them) and `admin_resolve_report(p_report_id, p_action, p_suspend_days)` for
-   (d). (c) has no name in the docs. A missing function is a schema change, which
-   belongs to D08, not here. If (c) alone is missing, ask the owner: build the rest now
-   and add the search after a small D08 follow-up (recommended, since the queue is what
-   Apple 1.2 asks for), or wait.
+   § 12.6 names `admin_moderation_queue(p_status)` for (a) and (b),
+   `admin_viewer_comments(p_user_id, p_cursor, p_limit)` for (c),
+   `admin_resolve_report(p_report_id, p_action, p_suspend_days)` for (d),
+   `admin_restore_comment(p_comment_id)` for (e) and `admin_lift_suspension(p_user_id)` for
+   (f). A missing function is a schema change, which belongs to D08, not here.
 3. **D12's Home attention list exists,** and D12's test series has a free live episode
    to post test comments under.
 4. **The owner says yes** to the walkthrough's throwaway accounts on Clerk's development
@@ -62,10 +68,11 @@ owns the schema, and its rules apply to everything in that repository.
 If any is false, say which and stop.
 
 **Owner tasks for this prompt** (neither blocks the build):
-1. **Name who checks Moderation every day** (D01's question 11), before comments are
-   switched on for viewers (D34; architecture § 17, stage 6).
-2. **Fill in the word list,** in App settings → Comments, once this is built
-   (architecture § 18.2: "approve the filter's word list").
+1. **Check Moderation every day** once comments are on: that is the owner (decided on
+   2026-12-02; D34; architecture § 17, stage 6).
+2. **Fill in the word list,** in App settings → Comments, once this is built, from the
+   agent's starter list as you edited it (architecture § 18.2: "approve the filter's word
+   list"). D34 doesn't turn comments on while it is empty.
 
 ## Steps
 
@@ -74,8 +81,8 @@ If any is false, say which and stop.
      `p_status` accepts;
    - what one decision does to the other open reports on the same comment (one decision
      should close them all, because the queue shows one row per comment);
-   - what Keep does to a comment hidden by reports (visible again?), whether a removed
-     comment can be brought back, and whether the functions write `activity_log`
+   - what Keep does to a comment hidden by reports (visible again?), what a restore and a
+     lift each change and leave alone, and whether the functions write `activity_log`
      themselves (§ 12.6 says they do);
    - the comment keys' names, types, checks and defaults (`comments_enabled` is expected
      to start off), and how the filter matches a word: case, whole words or parts of
@@ -89,8 +96,10 @@ If any is false, say which and stop.
    no file for Moderation): `resolveReport({ reportId, action, suspendDays })` calls
    `admin_resolve_report()` and nothing else, after `requireAdmin()` and a zod check
    (`suspendDays` only with "remove and suspend", and only 1, 7 or 30). If the function
-   logs the decision (step 1), the action doesn't: one decision, one activity row. It
-   revalidates `/moderation` and `/`.
+   logs the decision (step 1), the action doesn't: one decision, one activity row. Beside
+   it, `restoreComment({ commentId })` calls `admin_restore_comment()` and
+   `liftSuspension({ userId })` calls `admin_lift_suspension()` (both *proposed*), guarded
+   and checked the same way. Each revalidates `/moderation` and `/`.
 4. **Moderation** (new; *proposed* route `/moderation`,
    `src/app/(dashboard)/moderation/page.tsx`), title "Moderation", with a status line
    under it: "Comments are on" or "Comments are off", and "Change in App settings"
@@ -108,16 +117,19 @@ If any is false, say which and stop.
      - a labelled pill: "Visible", or "Hidden" when reports reached the threshold;
      - three actions: "Keep" (outlined), "Remove" (outlined destructive, with a confirm
        that shows the comment) and "Remove and suspend" (outlined destructive, a dialog
-       with 1, 7 or 30 days). The confirm says whether the decision can be undone, from
-       step 1's answer.
+       with 1, 7 or 30 days). The confirm says that the comment can be restored from
+       "Hidden and removed".
 
      After a decision the row leaves the list, with a toast in the past tense ("Comment
      removed. Its author can't comment for 7 days.").
    - **Hidden and removed:** newest decision first; the text, the episode, a "Hidden" or
-     "Removed" pill and the date.
+     "Removed" pill, the date and "Restore" (outlined, one click, like Keep). The comment
+     is visible again and the row leaves ("Comment restored."); its author's suspension, if
+     any, stays, and the toast says so.
    - **Find a viewer's comments:** a Clerk id field, checked against
      `^user_[A-Za-z0-9]+$`, listing that viewer's comments with each one's status, date,
-     likes and reports.
+     likes and reports. A suspended viewer shows "Can't comment until {date}" above the
+     list, with "Lift suspension" (outlined, asks first); it changes no comment.
 
    Both lists are bounded cards that scroll inside themselves, as Home's lists do. The
    screen has no ember button: every decision belongs to one row. States: skeleton rows
@@ -136,7 +148,9 @@ If any is false, say which and stop.
      5 and 60).
    - **Blocked words:** a text box, one word or phrase per line. The action trims each
      line, drops empty lines and repeats, and stores the list in D08's format. The helper
-     line says how the filter matches, from step 1, and shows the count ("42 words").
+     line says how the filter matches, from step 1, and shows the count ("42 words"). It
+     also says that names posing as Talebrim or its staff are refused without being listed
+     (D08, step 6).
 
    The activity log says "Comments turned on", "Comments turned off" or "Comment settings
    updated", and never the words themselves.
@@ -174,9 +188,11 @@ If any is false, say which and stop.
     - **Remove and suspend:** on A, for 1 day. A is removed, every open report on A is
       closed, `commenters.suspended_until` is about a day away, the author's next
       `post_comment()` answers `suspended`, and A shows under "Hidden and removed".
+    - **Undo:** Restore on A. A is visible, and the author is still `suspended`. Lift
+      suspension, from the search: the author posts again. `activity_log` has one row for
+      each, with no viewer's id.
     - **The search:** the author's Clerk id lists A and B with their statuses.
-    - **The filter,** from a reporter's account (the author is suspended by now): a
-      nonsense test word added to the list makes `post_comment()` answer `filtered`;
+    - **The filter,** from a reporter's account: a nonsense test word added to the list makes `post_comment()` answer `filtered`;
       with the word removed, the same text posts.
     - **The limit,** from the same account: with comments per minute set to 2, the third
       quick post answers `rate_limited`.

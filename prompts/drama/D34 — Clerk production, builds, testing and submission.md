@@ -39,7 +39,8 @@ the schema, and its rules apply to everything in that repository.
 >   *(Flip: a password path for review accounts, as its own prompt before submitting.)*
 > - **Comments are on at the first submission, with the owner as the moderator** who
 >   checks the queue every day (decided by the owner on 2026-12-02), once D23's filter,
->   Report and Block are proven on both phones. Otherwise
+>   Report and Block are proven on both phones **and the word list isn't empty** (the owner,
+>   2026-12-02). Otherwise
 >   `comments_enabled` is off and the review notes say comments exist and are off
 >   (guidelines 2.3.1(a), 2.5.19); turning them on later goes with a version whose notes
 >   describe them. *(Flip: off for the first version whatever the moderator.)*
@@ -174,8 +175,11 @@ release and Send for review.
 2. **The compute** (§ 17 stage 6, § 19.1): the owner reads the size (Supabase → Project
    Settings → Compute and Disk); the agent puts it beside D30's measured targets; the owner
    decides any upgrade (a few minutes' restart).
-3. **Comments** (the third call above): the moderator's name, never an email, recorded;
-   the owner sets `comments_enabled` in the dashboard's App settings (D14).
+3. **Comments** (the third call above): the moderator's name, never an email, recorded.
+   **The word list first:** read only its size (`select cardinality(comment_blocked_words)
+   from public.app_config`), never its words. At 0, comments stay off, and the owner fills
+   the list in or submits with comments off. Then the owner sets `comments_enabled` in the
+   dashboard's App settings (D14).
 4. **The review account** (the second call above): with test mode on, the owner signs up a
    fictional `…+clerk_test@example.com` address with the code `424242` (in the development
    build, which now uses production; in the TestFlight build if the first call is flipped):

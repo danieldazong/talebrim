@@ -533,7 +533,7 @@ Opened by Comments on the rail. Comments belong to one episode, so nothing said 
 - **Each comment** (section 9, Comment row): initials, never a photo; the name as first name and last initial; the comment's age; the text, up to 500 characters of plain text, with no links and no pictures; "Reply"; More; the heart and its count.
 - **Replies** are one level deep. "View 3 replies" opens them in place.
 - **The composer** stays at the sheet's bottom edge. Its placeholder is the name other viewers will see: "Comment as Ada O." The send button is the sheet's one ember action, and only once there is text.
-- **The first comment** asks once for the name to show, with the first name and last initial filled in, and one line: "Other viewers see this name. You can change it in Profile." Any name of 2 to 24 characters is accepted, through the same filter as comments.
+- **The first comment** asks once for the name to show, with the first name and last initial filled in, and one line: "Other viewers see this name. You can change it in Profile." Any name of 2 to 24 characters is accepted, through the same filter as comments, unless it poses as Talebrim or its staff.
 - **More** on a comment opens the system's menu:
 
 | Whose comment | The menu |

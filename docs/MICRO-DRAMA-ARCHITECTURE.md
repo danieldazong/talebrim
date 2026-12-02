@@ -1575,13 +1575,13 @@ Google's user-generated content policy adds:
 - **Who can read:** anyone who can open the episode, guests included. A locked episode can't be opened, so its comments can't be read.
 - **Who can post:** a signed-in viewer for whom `can_watch_episode()` says the episode is open, and who isn't suspended.
 - **What a comment is:** plain text, 1 to 500 characters. No links, pictures or mentions in v1.
-- **The name others see** is the commenter's `display_name`: first name and last initial by default, and theirs to change. Never the email, the Clerk id or a photo.
+- **The name others see** is the commenter's `display_name`: first name and last initial by default, and theirs to change. Never the email, the Clerk id or a photo. A name that poses as Talebrim or its staff is refused (the owner, 2026-12-02).
 - **Limits:** 5 comments a minute and 60 a day for each account (suggested; kept in `app_config`).
 - **Likes:** one for each viewer on each comment. Episodes have their own likes (section 12.7).
 - **Order:** Top (most likes, then newest) or Newest, 20 at a time.
-- **Deleting:** a viewer can delete their own comment, and its replies go with it. Editing isn't offered in v1.
+- **Deleting:** a viewer can delete their own comment while it is visible, and its replies go with it. A hidden or removed one stays until the account is deleted, as the moderator's evidence and the author's record (the owner, 2026-12-02). Editing isn't offered in v1.
 - **No push for replies in v1** (section 12.3).
-- **The off switch** is `app_config.comments_enabled`. Off, the app shows no Comments control and the functions refuse. It pauses comments if moderation can't keep up, and lets a build go to App Review before the queue has an owner. If comments are off at a submission, the review notes say so (the feature exists, is off, and is turned on once moderation is staffed), because Apple refuses hidden or dormant features (App Review Guidelines 2.3.1); switching them on later without having said so is that risk.
+- **The off switch** is `app_config.comments_enabled`. It starts off, and isn't turned on for release while the word list is empty (the owner, 2026-12-02). Off, the app shows no Comments control and the functions refuse. It pauses comments if moderation can't keep up, and lets a build go to App Review before the queue has an owner. If comments are off at a submission, the review notes say so (the feature exists, is off, and is turned on once moderation is staffed), because Apple refuses hidden or dormant features (App Review Guidelines 2.3.1); switching them on later without having said so is that risk.
 
 **Data.** Six tables, all written and read only through functions: `anon` and `authenticated` hold no rights on them.
 
@@ -1601,11 +1601,12 @@ Google's user-generated content policy adds:
 | `comments_feed(p_episode_id, p_sort, p_cursor, p_limit)`, `comment_replies(p_comment_id, p_cursor, p_limit)` | anon, authenticated | Visible comments, without the ones the caller blocked or reported. Each row carries the comment's id, the name, the initials, the text, the counts, `liked_by_me` and `is_mine`. Never a user id |
 | `post_comment(p_episode_id, p_parent_id, p_body)` | authenticated | Checks the switch, access to the episode, any suspension, the limits and the filter, then stores the comment. Answers `posted` (with the row), `filtered`, `rate_limited`, `suspended`, `locked`, `unavailable`, `name_needed` (no comment name yet: the app asks for one first, design direction § 10.15) or `comments_off` |
 | `set_comment_like(p_comment_id, p_on)` | authenticated | |
-| `delete_comment(p_comment_id)` | authenticated | The caller's own comment only |
+| `delete_comment(p_comment_id)` | authenticated | The caller's own comment only, while it is visible |
 | `report_comment(p_comment_id, p_reason)` | authenticated | One report for each viewer on each comment; hides the comment at the threshold |
 | `block_viewer(p_comment_id)`, `unblock_viewer(p_block_id)`, `blocked_viewers()` | authenticated | A block names a comment and the server finds its author, so the app never holds another viewer's id |
-| `set_display_name(p_name)`, `commenter_status()` | authenticated | 2 to 24 characters, through the same filter; the caller's own name and any suspension |
+| `set_display_name(p_name)`, `commenter_status()` | authenticated | 2 to 24 characters, through the same filter, and never a name that poses as Talebrim or its staff; the caller's own name and any suspension |
 | `admin_moderation_queue(p_status)`, `admin_resolve_report(p_report_id, p_action, p_suspend_days)` | admins only (`is_admin()`) | The queue, and its three decisions: keep, remove, or remove and suspend the author from commenting. Every decision is written to `activity_log` |
+| `admin_restore_comment(p_comment_id)`, `admin_lift_suspension(p_user_id)` | admins only (`is_admin()`) | The undo (the owner, 2026-12-02), each on its own: a hidden or removed comment made visible again, its author's suspension unchanged; a suspension ended, no comment changed. Each is written to `activity_log` |
 | `admin_viewer_comments(p_user_id, p_cursor, p_limit)` | admins only (`is_admin()`) | One viewer's comments, newest first, in every status: the Moderation section's search by Clerk id (section 14.2) |
 
 Their verify script follows section 9.13: two viewers, a guest, an admin and the service role, proving that a blocked account's comments never come back, that a hidden comment reaches nobody, that a viewer can't post under a locked episode or while suspended, and that no call returns a user id.
@@ -1727,7 +1728,7 @@ The stack stays as it is: Next.js 16.3, React 19.2, `@clerk/nextjs`, supabase-js
 | **Episodes** (inside a series) | A table: number, title, video status, duration, access, publish time (now or scheduled), captions, download status, likes. **Bulk upload:** drop a season's files, which sort by number, upload in turn with real progress and create their episodes. Replace video. Generate or upload captions. Delete, refused when anyone has unlocked the episode |
 | **Tags** | The genre and trope list with labels and order |
 | **Money** | Coin packs (product id, coins, bonus, first top-up, badge, order, active; a note that prices live in the stores); the daily reward ladder; the streak saver; the reward tasks (`reward_tasks`: label, coins, cadence, rule, order, active); free-after-a-wait on/off and hours; earned-coin expiry; the rest-of-series discount; ad caps (v2) |
-| **Moderation** | The queue of reported comments, oldest first: the comment, its episode, the reasons and how many viewers reported it. Three decisions: Keep, Remove, or Remove and suspend the author from commenting for a chosen time. A second list shows hidden and removed comments, and a search finds one viewer's comments by Clerk id. Uses the admin functions only (section 12.6) |
+| **Moderation** | The queue of reported comments, oldest first: the comment, its episode, the reasons and how many viewers reported it. Three decisions: Keep, Remove, or Remove and suspend the author from commenting for a chosen time. A second list shows hidden and removed comments, each with Restore, and a search finds one viewer's comments by Clerk id, with Lift suspension when they are suspended. Uses the admin functions only (section 12.6) |
 | **App settings** | `app_config`: defaults, thresholds, minimum supported app version; the comments switch, limits and word list |
 | **Viewer support** | Look up a viewer by Clerk id. See their coins (lots and history), unlocks and plan mirror. Add or remove coins with a required reason, written to the history and the activity log. Uses the admin functions only (section 9.8) |
 | **Home** | An attention list: videos in error, series with no poster, episodes scheduled today, uploads still processing, comment reports waiting (with the age of the oldest). Recent activity |
@@ -1950,7 +1951,7 @@ This stage needs the owner's store accounts.
 2. The Supabase compute confirmed.
 3. The public pages published.
 4. Store listings, privacy answers and the age rating.
-5. Comments: the moderation queue has a named owner who checks it every day, or `comments_enabled` stays off for the first submission (section 12.6).
+5. Comments: the moderation queue has a named owner who checks it every day and the word list isn't empty, or `comments_enabled` stays off for the first submission (section 12.6).
 6. TestFlight and Play's internal testing.
 7. Submission: the owner presses Submit.
 
