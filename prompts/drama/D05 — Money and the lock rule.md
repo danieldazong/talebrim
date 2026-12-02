@@ -9,8 +9,21 @@ owns the schema, and its rules apply to everything in that repository.
 > § 9.8–§ 9.10, § 9.13, § 10.1, § 10.4, § 10.5, § 10.9, § 11.1–§ 11.7, § 11.11–§ 11.13,
 > § 14.2, § 14.5, § 17 stage 1, as corrected after the video audit), design § 10.6, § 10.8
 > and § 10.9, the dashboard's migrations and verify scripts, and the code on the `ios`
-> branch that day. Review it against the code and AGENTS.md before building ("Review prompt
-> D05 against the code and AGENTS.md, and revise it."), then stop.
+> branch that day.
+> **Reviewed 2026-12-02**, after D04, against both repositories (`micro-drama`, `dev`), the
+> live database, D03 and D04 as built, the pages that read this one (D06, D08, D09, D13,
+> D26, D27) and AGENTS.md ("Review prompt D05 against the code and AGENTS.md, and revise
+> it."). Checked then: none of this page's objects exists; `app_config` holds D03's
+> columns only; `entitlements` checks `^user_[A-Za-z0-9]+$` and holds no row;
+> `has_active_plan()`'s definition hashes to md5 `cf1d2c41fa360b1b6e0a86f4517d9dfd`;
+> `pg_cron` 1.6.4 runs one job, `notify-new-chapters`, as `postgres`; `activity_log` takes
+> `actor_id` and `message`; the names D06, D08, D13, D26 and D27 read match this page.
+> Five findings changed it: `playback_grants()` returns `provider` too (D09's STOP list
+> needs it to choose how to sign); `reader_config()` stays as it is (step 13); the expiry
+> job takes at most 500 viewers a run, hourly, so its locks never outgrow the shared lock
+> table (step 11); both verify scripts must hold with real rows present; and the
+> rehearsal runs once per script, since the CLI prints only the last result set. Next:
+> "Implement prompt D05."
 >
 > **Kind: new build work, database only.** One migration group, two verify scripts, HTTP
 > proofs. No app code (D26 draws the unlock sheet and Wallet), no Edge Function (D09's
@@ -36,19 +49,33 @@ owns the schema, and its rules apply to everything in that repository.
 >   has none. *(Flip: admins open every episode, to review in the app.)*
 > - **`unlock_quote()` carries the active packs' coins,** so the sheet needs one call
 >   (§ 5.3, § 11.5); prices still come from the store. *(Flip: the app reads `coin_packs`.)*
-> - **Only functions that change money take the viewer's lock,** and the daily expiry skips
->   a viewer whose lock is busy (the balance never counts an expired lot anyway). The four
+> - **Only functions that change money take the viewer's lock,** and the expiry skips a
+>   viewer whose lock is busy (the balance never counts an expired lot anyway). The four
 >   readers (quote, summary, history, admin summary) take none: every writer checks again
 >   under the lock. *(Flip: lock the readers too, as § 9.8's note reads literally; wait.)*
+> - **The expiry runs every hour, at most 500 viewers a run, oldest expiry first** (§ 10.9
+>   says daily): a backlog only delays the history's `expire` rows. *(Flip: daily at 03:15
+>   UTC, with the same cap.)*
+> - **`reader_config()` stays as D03 made it** (step 13). *(Flip: add
+>   `earned_coin_expiry_days`, and relax D03's two key checks to "D03's four keys, with the
+>   row's values".)*
 
 **BEFORE THIS PROMPT — STOP until all of these are true:**
-1. **D04 is done:** `drama_viewer_rows_rls.sql` passes live; `episodes_catalog` ends with
-   `like_count`.
+1. **D04 is done** (pushed: `ef3e0c5` on the dashboard's `dev`, `e994b76` on the app's
+   `micro-drama`): `drama_viewer_rows_rls.sql` passes live; `episodes_catalog` ends with
+   `like_count`, its tenth column.
 2. **The entitlement mirror is as `20261002120000` made it** (`has_active_plan()` checks
    `ad_free`). Save `pg_get_functiondef('public.has_active_plan()'::regprocedure)` in the
-   scratchpad now: it must be byte-identical after the push (the rename is D27's, § 11.2).
-3. **The history matches the database** (`npx supabase migration list --linked`), and
-   § 9.13's six scripts, D03's and D04's pass live.
+   scratchpad now (md5 `cf1d2c41fa360b1b6e0a86f4517d9dfd` on 2026-12-02): it must be
+   byte-identical after the push (the rename is D27's, § 11.2).
+3. **The history matches the database:** `npx supabase migration list --linked`
+   (dashboard, on `dev`, nothing uncommitted but this work) shows local and remote alike,
+   32 migrations, the last `20261202092047_drama_episode_likes.sql`. The eight verify
+   scripts pass live with their counts: `reader_tables_rls` 47, `new_chapter_alerts_rls`
+   67, `audio_read_policy` 27, `entitlements_rls` 31, `locked_text_rls` 29,
+   `books_published_at` 31, `drama_catalog_rls` 379, `drama_viewer_rows_rls` 240. Never run
+   `verify/v2/`: it fails by design. A first `ECONNRESET` from the pooler is transient:
+   run the call again.
 4. **The owner has given the two money values** (Owner tasks, 1).
 
 If any is false, say which and stop.
@@ -65,12 +92,13 @@ whatever these say (Apple 3.1.1).
 
 ## Part A — the tables (dashboard repository)
 
-1. **Re-audit against D03 and D04 as built:** `episodes_catalog`,
-   `episodes_id_series_id_key`, `app_config`'s columns, `reader_config()`'s body
-   (`pg_get_functiondef`), `entitlements`. Models: `20261003120000_wait_unlock.sql`
-   (answers as data, the advisory lock), `20261002120000` (a server-only table; a definer
-   function's grants), `20260928130000` (a `cron.schedule`). Where D03's or D04's code
-   differs from this page on a name, the code wins; report it.
+1. **Re-audit against D03 and D04 as built:** `episodes_catalog` (ten columns since D04),
+   `episodes_id_series_id_key`, `app_config`'s columns, `entitlements`. Models:
+   `20261003120000_wait_unlock.sql` (answers as data, the advisory lock), `20261002120000`
+   (a server-only table; a definer function's grants), `20260928130000` (a
+   `cron.schedule`), D04's `20261202092039` (a pair key on `(episode_id, series_id)`; a
+   function returning rows). Where D03's or D04's code differs from this page on a name,
+   the code wins; report it.
 2. **Three files** (`npx supabase migration new`): `drama_money_tables`,
    `drama_money_functions`, `drama_expire_earned_coins_schedule` (*proposed*), house style,
    each starting with `select set_config('lock_timeout', '5s', true);`.
@@ -116,7 +144,8 @@ whatever these say (Apple 3.1.1).
      `received_at timestamptz default now()`.
 4. **`app_config` gains** `rest_of_series_discount_pct int` (0–50) and
    `earned_coin_expiry_days int` (above 0), their defaults the owner's values. A change
-   reaches new credits and quotes only: a lot keeps the date it was given.
+   reaches new credits and quotes only: a lot keeps the date it was given. Neither goes
+   into `reader_config()` (step 13).
 5. **Triggers:** `public.set_updated_at()` before update on `coin_packs` and
    `coin_accounts` (§ 9.9).
 6. **Access** (§ 9.10): RLS on all six, `revoke all ... from anon, authenticated`, then:
@@ -140,9 +169,14 @@ whatever these say (Apple 3.1.1).
    `jsonb` with a `status` word (the archive's key, which D06 and D08 read) and the numbers
    named here (*proposed* keys); the lock rule answers its five words as `text`. An
    exception is only for a call that can't be valid (22023) or a caller who may not
-   (42501). **The viewer's lock:** a function that writes money or an unlock first runs
+   (42501). `balance`, wherever an answer carries it, is `coin_balance()`'s object. Called
+   without a caller (`service_role` keeps its default `EXECUTE`), a viewer function answers
+   `{"status": "unavailable"}`, and `coin_history()` no rows. **The viewer's lock:** a
+   function that writes money or an unlock first runs
    `perform pg_advisory_xact_lock(hashtextextended('viewer:' || <user id>, 0))` (the key is
-   *proposed*; D06 and D08 take the same), then reads again all it decides on.
+   *proposed*; D06 and D08 take the same), then reads again all it decides on. A function
+   that returns rows is `language sql`, as D04's `continue_watching()`: in plpgsql its
+   output columns would be variables that clash with the tables' columns.
 8. **The lock rule** (§ 9.8, § 1.3):
    - **`episode_watch_state(p_episode_id uuid, p_user_id text) returns text`**
      (*proposed*), stable, internal: `unavailable` without a row in `episodes_catalog`
@@ -159,10 +193,12 @@ whatever these say (Apple 3.1.1).
    - **`playback_grants(p_user_id text, p_episode_ids uuid[])`,** stable, `service_role`
      only (§ 9.8, § 10.1): one row per distinct id, exactly `episode_id`, `access`
      (`episode_watch_state()` for that viewer; a guest when the id is null or empty),
-     `video_asset_id`, `provider_asset_id`, `thumbnail_seconds`, `caption_languages`, the
-     last four from the **current** video and only when `access` is `free`, `unlocked` or
-     `member` (null otherwise: nothing to sign). A null or empty array: no rows; over 10 ids:
-     22023. Vendor ids leave the database only through `playback`.
+     `video_asset_id`, `provider`, `provider_asset_id`, `thumbnail_seconds`,
+     `caption_languages`, the last five from the **current** video and only when `access`
+     is `free`, `unlocked` or `member` (null otherwise: nothing to sign). `provider` isn't
+     in § 9.8's list: D09's STOP list asks for it, to choose how to sign. A null or empty
+     array: no rows; more than 10 distinct ids: 22023. Vendor ids leave the database only
+     through `playback`.
 9. **The ledger** (§ 11.3, § 11.4), three internal helpers (*proposed*):
    - **`coin_balance(p_user_id text) returns jsonb`,** `{"available", "purchased",
      "earned", "debt"}`: coins left in purchased lots; in earned lots ending after `now()`
@@ -203,8 +239,8 @@ whatever these say (Apple 3.1.1).
       `floor(total ÷ n)`, one more on the lowest-numbered `total mod n`), one `spend`
       (−total, `series_id`, `note` the count) → `unlocked` with `episodes` and `balance`.
       Later releases aren't included.
-    - **`set_auto_unlock(p_on boolean)`:** the lock; the account made if missing →
-      `{"status": "saved", "auto_unlock": ...}`.
+    - **`set_auto_unlock(p_on boolean)`:** null → 22023; the lock; the account made if
+      missing → `{"status": "saved", "auto_unlock": ...}`.
     - **`coin_summary()`,** stable: `coin_balance()`'s numbers; `expiring` (the next 5
       earned lots, `coins` and `expires_at`); `auto_unlock`; `first_top_up_eligible`.
     - **`coin_history(p_before timestamptz default null, p_limit int default 30)`,**
@@ -227,13 +263,17 @@ whatever these say (Apple 3.1.1).
       `already_refunded`; else `remaining` → 0, `original_amount − remaining` joins the
       debt, a `refund` (−`original_amount`, `lot_id`) → `refunded` with `balance`. Unlocks
       stay; the balance never drops below 0.
-    - **`expire_earned_coins()`** (§ 10.9): for each viewer with earned lots past their date
-      and coins left, `pg_try_advisory_xact_lock` on their key (busy: skipped), then each
-      lot → 0 with an `expire` (−remaining, `lot_id`) → `{"viewers", "lots", "coins",
-      "skipped"}`.
+    - **`expire_earned_coins()`** (§ 10.9): the viewers with earned lots past their date
+      and coins left, oldest such lot first, **at most 500 a run** (*proposed*). Each
+      viewer's lock is held until the run ends, and the shared lock table holds about 64
+      locks per server connection (a few thousand in all on today's instance), so an
+      uncapped run would fail whole, every time, once that many viewers' coins expire
+      together. For each, `pg_try_advisory_xact_lock` on their key (busy: skipped, taken
+      next run), then each lot → 0 with an `expire` (−remaining, `lot_id`) →
+      `{"viewers", "lots", "coins", "skipped"}`.
     - **Its schedule,** in its own file as `20260928130000`: `select
-      cron.schedule('expire-earned-coins', '15 3 * * *', $$select
-      public.expire_earned_coins()$$);` (*proposed* name and hour, 03:15 UTC). It runs SQL
+      cron.schedule('expire-earned-coins', '15 * * * *', $$select
+      public.expire_earned_coins()$$);` (*proposed* name; every hour at :15). It runs SQL
       as the owner: no Edge Function, no secret.
 12. **For admins** (`authenticated`; 42501 unless `public.is_admin()`; § 14.2):
     - **`admin_viewer_summary(p_user_id text)`,** stable: `account` (auto-unlock, debt,
@@ -249,43 +289,59 @@ whatever these say (Apple 3.1.1).
       (`actor_id` the admin's `sub`; a past-tense message with the viewer's Clerk id, the
       signed amount, the bucket and the reason, *proposed* copy; no name or email) →
       `adjusted` with `balance`.
-13. **`reader_config()`** is replaced (same signature, grants restated) to add
-    `earned_coin_expiry_days`, which the Rewards and Get coins terms show (design § 10.8,
-    § 10.9). D03's keys stay as they are.
-14. **Rehearse** as D03 did (`begin;`, the three files, both scripts, `rollback;`, nothing
-    left). Five broken copies must each fail: `unlock_episode` without the lock;
-    `spend_coins` taking bought coins first; a refund adding no debt; `credit_coins` without
-    `on conflict`; `playback_grants` giving a locked episode its video.
-15. **Push with the owner's yes:** `npx supabase db push`; Part C live; then compare
-    `has_active_plan()`'s definition with STOP item 2's copy.
+13. **`reader_config()` stays as D03 made it,** though D03's migration comment names this
+    group as adding `earned_coin_expiry_days`. No screen reads the days from it: Get coins
+    shows dates from `coin_summary()` (design § 10.8), Rewards gets the days from D06's
+    `daily_reward_status()`, and D13 edits the column. A fifth key would also fail four
+    checks of D03's `drama_catalog_rls.sql`, which asserts exactly four keys for the guest
+    and a viewer.
+14. **Rehearse** as D04 did, once per script, since the CLI prints only the last result
+    set: `begin;`, the three files, one script, `rollback;`, run with
+    `npx supabase db query --linked -f <file>`. Every check passes, the eight existing
+    scripts pass over the three files the same way, and nothing stays (no D05 table, no
+    `expire-earned-coins` in `cron.job`). Five broken copies must each fail the script
+    named: `unlock_episode` without the lock, `spend_coins` taking bought coins first, a
+    refund adding no debt, `credit_coins` without `on conflict` (`drama_coins.sql`);
+    `playback_grants` giving a locked episode its video (`drama_playback_grants.sql`).
+15. **Push with the owner's yes:** `npx supabase db push --dry-run`, then
+    `npx supabase db push --yes`; Part C live; then compare `has_active_plan()`'s
+    definition with STOP item 2's copy. If the push stops part-way, stop: an applied file
+    is history, so fix forward in a new one.
 
 ## Part C — the verify scripts
 
 D03's house style, rolled back, each seeding its own series as the owner. Callers: the
 guest, viewers A and B, subscriber S (an active `ad_free` row), E (an ended plan), an
-admin, `service_role`, the owner; ids `user_rlstestCoinsA`, `…B`, `…S`, `…E`.
+admin, `service_role`, the owner; ids `user_rlstestCoinsA`, `…B`, `…S`, `…E`. **Both
+scripts must hold with real rows present** (they run for years): they count only their
+own ids, `rlstest` packs and `rlstest-` source refs, never a table's total. The bullets
+are grouped by subject, not run order: B's owner-given unlocks (rest of the series) come
+after the checks that need B without them, and the delete rule last.
 
 **`supabase/verify/drama_coins.sql`** sets `app_config` for the run (discount 15, expiry
 30) and seeds series P (20 coins, free count 1: episode 1 free, 2–7 locked, all live; 8
 scheduled; 9 `processing`), a draft series D with a ready, past, locked episode, and packs
-`rlstest_coins_100` (100 + 10), `rlstest_first` (first top-up), `rlstest_off` (inactive).
+`rlstest_coins_100` (100 + 10), `rlstest_first` (first top-up), `rlstest_off` (inactive),
+after turning off any real active first top-up pack (rolled back with the rest).
 It proves:
 - **Who touches what:** A reads only its rows of the four viewer tables and can't insert,
   update, delete or truncate any (42501); B's rows survive; the guest gets 42501 on all six
   tables; the admin reads no viewer's row and gets 42501 on `coin_pending_refunds`;
-  `service_role` reads all. `coin_packs`: A sees only active rows, the admin all; A can't
-  write; a second active first top-up is refused (23505).
+  `service_role` reads all. `coin_packs` (its `rlstest` rows): A sees only the active
+  ones, the admin all; A's insert is refused (42501), and its update and delete change
+  nothing; a second active first top-up is refused (23505).
 - **Checks refuse** a purchased lot with a date, an earned lot without one, `remaining`
   above `original_amount`, a purchased lot from `daily_reward`, a `spend` above 0, a
   non-Clerk account id (23514) and a repeated `(source, source_ref)` (23505).
-- **Credit:** `credit_coin_purchase(A, rlstest_coins_100, txn-1)` → `credited`, 110, one lot,
-  one `credit`, `first_top_up_at` set; again → `already_credited`, nothing new;
+- **Credit:** `credit_coin_purchase(A, rlstest_coins_100, rlstest-txn-1)` → `credited`, 110,
+  one lot, one `credit`, `first_top_up_at` set; again → `already_credited`, nothing new;
   `rlstest_off` still credits (to a probe id, `user_rlstestCoinsZ`, so A's numbers below
   hold); an unknown product → `unknown_product`; a bad id → `invalid`; A and the guest
   can't call it (42501).
 - **Balance:** with A's earned lots of 30 (ending in 2 days), 20 (in 10) and 15 (ended
-  yesterday, not zeroed), `coin_summary()` → available 160, purchased 110, earned 50, debt
-  0; `expiring` lists 30, then 20.
+  2000-01-01, not zeroed, so the expiry's oldest-first run takes it first),
+  `coin_summary()` → available 160, purchased 110, earned 50, debt 0; `expiring` lists 30,
+  then 20.
 - **Quote:** `unlock_quote(P2)` for A → `locked`, `price` 20, available 160, `rest` `{6,
   120, 102}`, `wait` null, not eligible, no first top-up in `packs`; for B → eligible, the
   first top-up first; for S → `member`; P1 → `free`; P8 → `unavailable`.
@@ -303,15 +359,17 @@ It proves:
   again → `already_open`. B, given unlocks of P2–P6 by the owner: `rest` null,
   `unavailable`. S → `already_open`; D → `unavailable`.
 - **Auto-unlock:** `set_auto_unlock(true)` → `saved`; A's quote shows it; B's untouched.
-- **Expiry:** `expire_earned_coins()` → `lots` 1, `coins` 15, the lot at 0, an `expire` of
-  −15, A's available unchanged; again → 0 lots; A can't call it (42501); `cron.job` holds
-  `expire-earned-coins` with its schedule.
-- **Refund with debt:** `refund_coin_purchase(A, txn-1)` → `refunded`: the lot at 0, the
-  debt 110 minus what it held, available never below 0, A's unlocks kept; again →
-  `already_refunded`; `credit_coin_purchase(A, …, txn-2)` repays the debt first (its lot's
-  `remaining` 110 minus the debt; debt 0).
-- **Refund before purchase:** `refund_coin_purchase(B, txn-9)` → `pending`, one row;
-  `credit_coin_purchase(B, …, txn-9)` → `refunded`, the row gone, B's available and debt 0.
+- **Expiry:** `expire_earned_coins()` answers at least 1 lot and 15 coins (real lots may
+  join them); A's 2000-01-01 lot is at 0, with one `expire` of −15, and A's available is
+  unchanged; a second run writes A nothing; A can't call it (42501); `cron.job` holds
+  `expire-earned-coins` at `15 * * * *`.
+- **Refund with debt:** `refund_coin_purchase(A, rlstest-txn-1)` → `refunded`: the lot at 0,
+  the debt 110 minus what it held, available never below 0, A's unlocks kept; again →
+  `already_refunded`; `credit_coin_purchase(A, …, rlstest-txn-2)` repays the debt first
+  (its lot's `remaining` 110 minus the debt; debt 0).
+- **Refund before purchase:** `refund_coin_purchase(B, rlstest-txn-9)` → `pending`, one
+  row; `credit_coin_purchase(B, …, rlstest-txn-9)` → `refunded`, the row gone, B's
+  available and debt 0.
 - **Admin tools:** `admin_viewer_summary(A)` holds A's lots, transactions, unlocks and
   `plan` null (S's: its row); A calling it → 42501. `admin_adjust_coins(A, 50, 'earned',
   'Sorry for the playback problem.')` → `adjusted`: an `admin` lot ending in 30 days, an
@@ -321,8 +379,7 @@ It proves:
 - **Functions:** all security definer, empty `search_path`; `anon` and `PUBLIC` execute
   none; `authenticated` executes the six viewer functions, `can_watch_episode` and the two
   admin ones, not the four server ones; `service_role` executes those four; nobody executes
-  the helpers or `episode_watch_state`. `reader_config()` adds `earned_coin_expiry_days`
-  (30) to D03's four keys.
+  the helpers or `episode_watch_state`.
 
 **`supabase/verify/drama_playback_grants.sql`** seeds P (free count 1): 1 live, free,
 captioned `{en,es}`; 2 live, locked; 3 live, locked, unlocked by A; 4 scheduled; 5
@@ -330,29 +387,39 @@ captioned `{en,es}`; 2 live, locked; 3 live, locked, unlocked by A; 4 scheduled;
 - **`can_watch_episode()`:** the guest 42501; A: 1 `free`, 2 `locked`, 3 `unlocked`, 4, 5,
   D and a random id `unavailable`; B: 3 `locked`; S: 2 and 3 `member`, 1 `free` (free comes
   first); E, the admin and `service_role`: 2 `locked`.
-- **`playback_grants()`** as `service_role`: for null and `''`, 1 `free` with its four video
-  columns (`{en,es}`), 2 and 3 `locked` without, the rest `unavailable` without; for A, 3
-  `unlocked` with them; for S, 2 and 3 `member` with them; for E and the admin's id, 2
-  `locked`; a repeated id once; an empty array no rows; 11 ids 22023; exactly six columns;
-  with a ready replacement pending on 1, still the current video.
+- **`playback_grants()`** as `service_role`: for null and `''`, 1 `free` with its five video
+  columns (`cloudflare_stream`, `{en,es}`), 2 and 3 `locked` without, the rest
+  `unavailable` without; for A, 3 `unlocked` with them; for S, 2 and 3 `member` with them;
+  for E and the admin's id, 2 `locked`; a repeated id once; an empty array no rows; 11
+  distinct ids 22023; exactly seven columns, `provider` after `video_asset_id`; with a
+  ready replacement pending on 1, still the current video.
 - **Who may call:** the guest, A and the admin get 42501 on `playback_grants`; both
   functions are security definer with an empty `search_path`.
 
-Then re-run § 9.13's six scripts, D03's and D04's, each with its count.
+Then re-run the eight scripts of the STOP list, unchanged, each with its count.
 
 ## Part D — types and gates
 
-16. Regenerate `src/types/database.ts` in both repositories as D03 did: additions only (six
-    tables, `app_config`'s two columns, the functions; the helpers show too, though no
-    client may call them). The dashboard's `typecheck`, `lint` and `build`; the app's
-    `typecheck`, `lint` and `test`.
+16. **Types, with a baseline first.** Before the push, run both generators into the
+    scratchpad and diff each against its committed `src/types/database.ts` (after D04 both
+    matched exactly); if the generator has drifted, keep its output as the baseline and
+    report the drift. After the push, regenerate into both repositories (dashboard:
+    `npx supabase gen types typescript --linked`, redirected from Git Bash; app:
+    `npm run types:gen`): against the baseline, additions only (six tables, `app_config`'s
+    two columns, the functions; the helpers show too, though no client may call them).
+    Then the dashboard's `typecheck`, `lint` (0 errors, its 4 known warnings) and `build`;
+    the app's `typecheck`, `lint` and `test` (648 tests in 40 suites at D04).
 
 ## Part E — HTTP proofs
 
-17. A scratch script as D03's (the `.env` read in-process, nothing printed; throwaway
-    viewers A, B and S from Clerk's Backend API, tokens minted and used at once), with a
-    test series (free 1, locked 2–8, live; `rlstest` slug, `rlstest-` video ids) and packs
-    `rlstest_coins_100` and `rlstest_coins_20`, made with the service key:
+17. A scratch script as D04's (the `.env` read in-process, nothing printed; throwaway
+    viewers A, B and S from Clerk's Backend API: `POST /v1/users` with
+    `skip_password_requirement`, then `POST /v1/sessions` and
+    `POST /v1/sessions/{id}/tokens`, a token that lives 60 seconds, minted just before use
+    and its `sub` and `role` checked locally), with a test series (free 1, locked 2–18,
+    live; `rlstest` slug, `rlstest-` video ids) and packs `rlstest_coins_100` and
+    `rlstest_coins_20`, made with the service key, the packs **turned off** (a pack that's
+    off still credits), so no viewer's list shows them:
     - **A's path:** with no coins, `rpc/unlock_quote` on 2 → `locked`, available 0, and
       `rpc/unlock_episode` → `insufficient`; a credit (service key, a unique
       `rlstest-txn-…`) → `credited`, then `already_credited`; a wrong price →
@@ -366,8 +433,10 @@ Then re-run § 9.13's six scripts, D03's and D04's, each with its count.
       (`ad_free`, an hour) → `member`, and `locked` once it is deleted.
     - **Refused** (read the body): the guest's `unlock_quote` and `can_watch_episode`; A's
       `credit_coin_purchase` and `playback_grants`; A's insert into `coin_lots`.
-    - **Timing:** the median of 10 `unlock_quote` and 10 `unlock_episode` calls from this
-      PC, against § 5.3's 400 ms and 1.5 s (targets for after the compute upgrade).
+    - **Timing:** the median of 10 `unlock_quote` calls and of 10 real unlocks (episodes
+      9–18, after two more `rlstest_coins_100` credits for A) from this PC, against § 5.3's
+      400 ms and 1.5 s (targets for after the compute upgrade; D04's like insert took a
+      median 348 ms on today's instance).
     - **Clean up** with the service key: the throwaways' `episode_unlocks` first (they
       block the episodes' delete), then transactions, lots, accounts, pending refunds and
       `entitlements` rows (`delete-account` learns these tables in D08); the test packs,
@@ -378,13 +447,15 @@ Then re-run § 9.13's six scripts, D03's and D04's, each with its count.
 A Decisions entry in the app's AGENTS.md, "D05 as built": the files, the objects, each
 *proposed* name as built, the lock key, every function's answers and keys (D06, D08, D09,
 D13 and D26 read them), the owner's two values, both scripts' counts, the type diffs, the
-proofs and timings, and anything that differs from this page. A paragraph in the dashboard
-AGENTS.md's "The micro-drama conversion". Commit only if the owner asks. End the report
-with § Owner reminders' open items, one line each.
+proofs and timings, and anything that differs from this page. A bullet in the dashboard
+AGENTS.md's "The micro-drama conversion", as D04's: the objects, who writes each, the
+expiry job, the verify commands. Commit only if the owner asks. End the report with
+§ Owner reminders' open items, one line each.
 
 Do not:
-- rename `ad_free` or change `has_active_plan()` (D27); build the wait or rewards (D06),
-  account deletion (D08), `playback` (D09), or `sync-purchases` and the webhook (D26).
+- rename `ad_free` or change `has_active_plan()` (D27); change `reader_config()` (step 13);
+  build the wait or rewards (D06), account deletion (D08), `playback` (D09), or
+  `sync-purchases` and the webhook (D26).
 - put a price, a currency or a store product in a table or function (rule 6); seed real
   packs; expire bought coins; let the balance go below 0.
 - let a client write a money table, give `anon` a money object, or let an argument say who
@@ -399,11 +470,15 @@ Do not:
 Sources: architecture § 1.1, § 1.3, § 4.3–§ 4.5, § 5.3, § 8.5, § 8.6, § 9.2, § 9.4,
 § 9.8–§ 9.10, § 9.13, § 9.14, § 10.1, § 10.4, § 10.5, § 10.7, § 10.9, § 11.1–§ 11.7,
 § 11.11–§ 11.13, § 14.2, § 14.5, § 17 stage 1; design § 10.6, § 10.8, § 10.9; the README;
-D03, D04, and what D06, D08, D09 and D13 expect of this page; the dashboard's
-`20261002120000`, `20261003120000`, `20260928130000`, `entitlements_rls.sql`,
-`v2/wait_unlock_rls.sql` (its advisory-lock check) and its AGENTS.md § Data Model Notes
-("The server knows who subscribes", "Wait-for-free was built here, and taken out again");
-the app's `src/types/states.ts` (`resolveChapterState()`, the rule moved to the server).
-Public references, not re-read for this page:
-https://www.postgresql.org/docs/current/explicit-locking.html#ADVISORY-LOCKS and
+D03 and D04 and their records (AGENTS.md, Decisions — 2026-12-02), and what D06, D08, D09,
+D13, D26, D27 and D28 expect of this page; the dashboard's `20261002120000`,
+`20261003120000`, `20260928130000`, D04's `20261202092039`, `entitlements_rls.sql`,
+`drama_catalog_rls.sql` (its `reader_config()` checks), `v2/wait_unlock_rls.sql` (its
+advisory-lock check) and its AGENTS.md § Data Model Notes ("The server knows who
+subscribes", "Wait-for-free was built here, and taken out again"); the app's
+`src/types/states.ts` (`resolveChapterState()`, the rule moved to the server); the live
+database as read on 2026-12-02 (no D05 object, `app_config`'s columns, `cron.job`, the
+lock settings, `has_active_plan()`'s hash). Public references, not re-read for this page:
+https://www.postgresql.org/docs/current/explicit-locking.html#ADVISORY-LOCKS,
+https://www.postgresql.org/docs/current/runtime-config-locks.html and
 https://supabase.com/docs/guides/database/extensions/pg_cron .
