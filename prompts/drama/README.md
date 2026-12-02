@@ -212,8 +212,9 @@ from the two docs or the code. A name a prompt needs that neither gives is marke
 - **Migrations live only in the dashboard repository**: additive until D35, each with
   the owner's yes, a verify script that plays a guest, two viewers, a subscriber, an
   admin and `service_role` and rolls back, regenerated types diffed to show additions
-  only (in both repositories), and the dashboard's `typecheck`, `lint` and `build`.
-  Every existing verify script still passes.
+  only (in both repositories, against a baseline regenerated before the migration, since
+  the generator itself drifts: D03, step 12), and the dashboard's `typecheck`, `lint` and
+  `build`. Every existing verify script still passes.
 - **Secrets by name only.** Never printed, never in chat, never in a file that is
   committed; both GitHub repositories are public, so no personal email address either
   (AGENTS.md, "The GitHub repos are public").

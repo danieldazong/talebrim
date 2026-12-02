@@ -1053,6 +1053,115 @@ New entries go under a dated heading after the last one. A Decisions entry dated
     nothing in `src` changed.
   - **Committed** on 2026-12-02 at the owner's "commit D02": one commit on `micro-drama`
     with D02's revised prompt, and the dashboard's section in one commit on its `dev`.
+- **D03 as built.** Run on 2026-12-02 at the owner's "Implement it", as reviewed the same
+  day (`prompts/drama/D03 — The catalogue.md`). Dashboard repository only; in this
+  repository only `src/types/database.ts` was regenerated. The entry sits under this
+  heading rather than a new one because the build fell on the heading's own date.
+  - **The owner's two defaults:** `default_free_episodes` 10 and
+    `default_coins_per_episode` 20, both as recommended.
+  - **The files,** pushed with the owner's yes, which named `activity_log`'s two new
+    columns: `20261202080331_drama_catalog_tables.sql`,
+    `20261202080338_drama_catalog_views.sql`, `20261202080344_drama_catalog_storage.sql`
+    and `20261202080350_drama_catalog_broadcast.sql`, with
+    `supabase/verify/drama_catalog_rls.sql`. The history is 30 migrations, local and
+    remote alike.
+  - **The objects:**
+    - Tables `series`, `video_assets`, `episodes` (with `episodes_id_series_id_key`,
+      `unique (id, series_id)`, for D04's and D05's foreign keys), `tags`, `series_tags`
+      and `app_config` (one row, `id = 1`), with RLS on all six. Admins (`is_admin()`)
+      select, insert, update and delete `series`, `episodes`, `tags` and `series_tags`;
+      they read `video_assets`, and read and update `app_config`'s row, with no insert or
+      delete (no grant for either). Viewers read and write none of it, `anon` holds
+      nothing, and `service_role` keeps ALL.
+    - `activity_log` gained `series_id` and `episode_id` (nullable, on delete set null,
+      indexed). `book_id`, `chapter_id` and its two policies are unchanged.
+    - Triggers: `set_updated_at()` on the five tables; `series_set_published_at`, on the
+      existing `set_published_at()` (so D35 keeps that function); and
+      `episodes_set_access`, on the new `set_episode_access()` (plpgsql, empty
+      `search_path`, run as the caller). It fills a missing access on insert only, and
+      gives a row whose series doesn't exist `locked`, so the foreign key refuses it
+      (23503) rather than the null check.
+    - Views `episodes_catalog` (exactly `id, series_id, number, title, access,
+      duration_seconds, published_at, has_captions, thumbnail_seconds`: the one
+      definition of a live episode) and `series_catalog` (22 columns, ending `tags`,
+      `episode_count`, `free_episode_count`, `latest_episode_at`). Both are
+      `security_invoker = off, security_barrier = on`, with SELECT for `anon` and
+      `authenticated` only.
+    - Buckets `posters` (public, 2 MB, `image/webp`; `posters_read` to `public`, and
+      `posters_insert`, `_update` and `_delete` for admins) and `captions` (private,
+      10 MB, `text/vtt`; `captions_read` for admins only).
+  - **For D17, exactly as built:**
+    - `reader_config()` returns one JSON object with exactly `poster_cdn_domain`
+      (`https://fwjrdzzdtshbqrfkgivd.supabase.co`), `default_coins_per_episode`,
+      `min_supported_app_version` (null) and `social_proof` (`like_count_min` 1,
+      `comment_count_min` 1, `new_label_days` 14, `rising_top_percent` 10,
+      `rising_min_viewers_24h` 200, `top_in_tag_min_series` 20), or null without the
+      row. `anon` and `authenticated` execute it. It generates as `Returns: Json`, so the
+      app parses the answer as untrusted data.
+    - The broadcast: `public.broadcast_series_change()` on ten statement-level triggers
+      (`series_broadcast_insert`, `_update` and `_delete`, the same three for `episodes`
+      and `series_tags`, and `video_assets_broadcast_update`). Private topic
+      `drama_catalog`, event `catalog_changed`, payload `{"series_ids": [...],
+      "episode_ids": [...]}`: `series_ids` is never empty, and `episode_ids` is `[]` for
+      a series or tag change and `null` past 100 ids. **Found at the build:
+      `realtime.send()` adds the message's own `id` to the payload,** so a received
+      payload has the keys `episode_ids`, `id` and `series_ids`. The parser must ignore
+      keys it doesn't use, as today's `parseCatalogChange()` does. The select policy is
+      `viewers receive drama catalogue broadcasts`; there is no insert policy.
+  - **The verify script: 379 checks.** The page's minimum, plus the tables' grants, the
+    tags' tie-break, a tag turned off, a published series with no episode, and each
+    broadcast branch: a series update and take-down, a draft's silence, an episode
+    update and delete, a draft episode's silence, a tag change, captions arriving, a
+    pending video's silence, a video leaving ready, and 101 episodes giving `null`. Its
+    Realtime checks ran live on every run, because today's partition already existed
+    (2026-12-01 to 12-05), so none said `none live`. A copy with `live` forced false
+    passed with 22 `none live` rows.
+  - **Rehearsed first,** inside a transaction that rolled back: 379 of 379 after one fix
+    to the script (`confdeltype` needs a cast). Each broken copy failed it: no `ready`
+    filter (16 failures), `anon` reading `series` (2), `security_invoker` on (34), every
+    episode free (3). The live database had no new object afterwards.
+  - **Live:** `drama_catalog_rls` 379 of 379, after the push and again after Part D;
+    `reader_tables_rls` 47, `new_chapter_alerts_rls` 67, `audio_read_policy` 27,
+    `entitlements_rls` 31, `locked_text_rls` 29, `books_published_at` 31.
+  - **Types:** the baseline, regenerated into the scratchpad before the push, differed
+    from each committed file by 33 lines (7 removed, 26 added: PostgREST 14.17,
+    `ComputedFields: never`, `Args: Record<PropertyKey, never>`), as the review found.
+    After the push both `src/types/database.ts` files were regenerated (the dashboard's
+    from Git Bash, this one with `npm run types:gen`). Against the baseline each adds
+    402 lines and removes none, the same 402 in both: six tables, two views,
+    `reader_config`, and `activity_log`'s two columns and relationships. The refresh
+    travels with them into the commit.
+  - **Gates:** the dashboard's `typecheck`, `lint` (0 errors, its 4 warnings) and
+    `build`; this app's `typecheck`, `lint` and 648 tests in 40 suites.
+  - **HTTP proofs, 34 of 34,** from a scratch script with a throwaway viewer made through
+    Clerk's Backend API and deleted afterwards:
+    - The guest read both views and `rpc/reader_config` (200, the four keys), and was
+      refused all six tables (401, 42501). The viewer read `series` as `[]` and was
+      refused an insert (403, 42501).
+    - A test series made with the service key (its episode 1 defaulted to free) was
+      invisible as a draft. Published, it showed `episode_count` 1 with no vendor field.
+    - The viewer joined the private `drama_catalog` topic and received `catalog_changed`
+      naming the series on publish and on delete; the guest's join failed
+      (Unauthorized).
+    - A WebP poster was served by its public URL with no token (`max-age=31536000`); the
+      viewer's upload was refused (403), and a PNG was refused by the bucket (415). A
+      caption was refused to the guest and the viewer, and served by a signed URL.
+    - Nothing remained afterwards: no test row, probe or Clerk user.
+  - **Different from the page:** this entry's heading and the payload's `id` (both
+    above); `app_config`'s value columns have no column defaults, because the values
+    are the row's (later groups' columns come with defaults, as the page says); the
+    bucket insert has no `on conflict`, so an unexpected bucket fails the migration
+    rather than being kept; and the storage teardown notes that Storage now refuses a
+    direct delete from `storage.buckets` and `storage.objects` unless the transaction
+    sets `storage.allow_delete_query`.
+  - **Found, not changed:** `activity_log` still carries the project's default ALL grants
+    for `anon` and `authenticated`, TRUNCATE included. RLS governs its rows and
+    PostgREST can't send a TRUNCATE, so the API can't reach it; revoking it changes a
+    dashboard table, which is the owner's call.
+  - **Committed** on 2026-12-02 at the owner's "commit D03": one commit on `micro-drama`
+    (this entry, the regenerated types, D03's revised prompt and the series README's
+    baseline rule), and one on the dashboard's `dev` (the four migrations, the verify
+    script, its regenerated types and its AGENTS.md notes).
 
 ---
 

@@ -8,8 +8,18 @@ owns the schema, and its rules apply to everything in that repository.
 > `docs/MICRO-DRAMA-ARCHITECTURE.md` (§ 1.3, § 6.5–§ 6.8, § 8.6, § 8.9, § 9.1–§ 9.14,
 > § 12.2, § 14.5, § 17 stage 1, as corrected that day after the video audit), the
 > dashboard's migrations and verify scripts, and the code on the `ios` branch that day.
-> Review it against the code and AGENTS.md before building ("Review prompt D03 against the
-> code and AGENTS.md, and revise it."), then stop.
+> **Reviewed 2026-12-02**, after D02, against both repositories, the live database and
+> AGENTS.md ("Review prompt D03 against the code and AGENTS.md, and revise it."). Checked
+> then: none of the objects this page creates exists yet (no `series`, `episodes`,
+> `video_assets`, `tags`, `series_tags` or `app_config`, no `series_catalog`,
+> `episodes_catalog`, `reader_config()`, `broadcast_series_change()` or
+> `set_episode_access()`, no `posters` or `captions` bucket); the history matches (26
+> migrations, local and remote, the last `20261006190100`); the six verify scripts pass
+> live with § 9.13's counts; the database is PostgreSQL 17.6. Two findings changed the
+> page: the generated types already drift from their committed files before any new
+> migration (Part C, step 12), and `realtime.messages` had no partition for today, so a
+> broadcast sent with nobody connected is lost (step 9, Part B and Part D). Next:
+> "Implement prompt D03."
 >
 > **Kind: new build work, database only.** One migration group in the dashboard
 > repository, its verify script and its HTTP proofs. No app code (D17 reads these objects),
@@ -33,9 +43,10 @@ owns the schema, and its rules apply to everything in that repository.
 >   on the series that already carry it.)*
 > - **`production_type` stays out of the views** until the content question is answered
 >   (§ 20 item 1). *(Flip: show it now.)*
-> - **The broadcast also fires when a ready video's captions, duration or thumbnail
->   change,** since `episodes_catalog` shows them and captions arrive after "ready" (§ 6.5
->   step 5); § 9.9 names only "becomes ready". *(Flip: § 9.9's wording.)*
+> - **The broadcast fires whenever a video changes what `episodes_catalog` shows:** it
+>   becomes ready, stops being ready (D09's repair of a video Cloudflare no longer has),
+>   or its captions, duration or thumbnail change, since captions arrive after "ready"
+>   (§ 6.5 step 5); § 9.9 names only "becomes ready". *(Flip: § 9.9's wording.)*
 > - **`episodes` gains `unique (id, series_id)`,** so D04 and D05 check each copied
 >   `series_id` with a foreign key. *(Flip: trust the copies.)*
 > - **Admins read and update `app_config`'s one row but never insert or delete one,** and
@@ -43,17 +54,22 @@ owns the schema, and its rules apply to everything in that repository.
 >   cascade from `tags` that silently takes a tag off every series.)*
 
 **BEFORE THIS PROMPT — STOP until all of these are true:**
-1. **D02 is done:** the app's AGENTS.md is the micro-drama one (its Data section holds the
-   migration discipline used here), and the dashboard's has "The micro-drama conversion".
+1. **D02 is done:** the app's AGENTS.md is the micro-drama one (its "Data — who writes
+   what, and migrations" section holds the discipline used here; D02's commits are `7c6c3b8`
+   in the app and `5b02af5` in the dashboard), and the dashboard's has "The micro-drama
+   conversion".
 2. **The history matches the database:** `npx supabase migration list --linked`
    (dashboard, on `dev`, nothing uncommitted but this work) shows local and remote alike,
-   the last being `20261006190100_books_published_at.sql` (D01, Part B).
+   26 migrations, the last being `20261006190100_books_published_at.sql` (D01, Part B).
+   The pooler sometimes refuses a first connection (`ECONNRESET`): run the call again
+   before concluding anything.
 3. **The six existing verify scripts pass live now,** with § 9.13's counts:
    `reader_tables_rls` 47, `new_chapter_alerts_rls` 67, `audio_read_policy` 27,
    `entitlements_rls` 31, `locked_text_rls` 29, `books_published_at` 31 (`npx supabase db
-   query --linked -f supabase/verify/<name>.sql`). Never run `verify/v2/`: it fails by
-   design.
-4. **The owner has given the two catalogue defaults** (Owner tasks, 1).
+   query --linked -f supabase/verify/<name>.sql`; the report's `result` column says `PASS`
+   or `FAIL` for each check). Never run `verify/v2/`: it fails by design.
+4. **The owner has given the two catalogue defaults** (Owner tasks, 1). They are the
+   owner's numbers: the agent never picks them.
 
 If any is false, say which and stop.
 
@@ -62,8 +78,10 @@ If any is false, say which and stop.
 **1 · Two catalogue defaults** (tell the agent) — *blocks the `app_config` row; a minute.*
 `default_free_episodes`, how many episodes a new series starts with free (§ 11.12: "the
 first 10–12"; recommended 10); `default_coins_per_episode`, a new series' coins per episode
-(§ 11.8 and § 11.12 give DramaBox's 20; recommended 20). They are counts, never prices
-(rule 6); D13's App settings changes them later, and each series sets its own in D11.
+(§ 11.8 names DramaBox's roughly 20-coin episode, and § 4.3, § 11.5 and § 11.7 use 20 in
+their examples; recommended 20). They are counts, never prices (rule 6); D13's App
+settings changes them later, and each series sets its own in D11. "Recommended for both"
+is a complete answer.
 
 **2 · Your yes before the push** (step 11), as for every migration, naming the two new
 `activity_log` columns: a change to a table the live dashboard owns.
@@ -135,7 +153,10 @@ first 10–12"; recommended 10); `default_coins_per_episode`, a new series' coin
      Later groups add theirs, each with a default: D05 `rest_of_series_discount_pct`,
      `earned_coin_expiry_days`; D06 `daily_reward_ladder`, `streak_saver_per_week`,
      `wait_unlock_enabled`, `wait_unlock_hours` and, at 0, the three v2 ad keys; D08 the
-     comment keys.
+     comment keys. § 9.2 also lists "when a follower count shows" among `social_proof`'s
+     thresholds, but § 12.2 shows no such number in v1 (the rail's My List carries none), so
+     there is no key for it: the release that shows one adds it. D13 draws one number field
+     for each key as built, and D24 reads `new_label_days`.
    - **`activity_log` gains two columns** (§ 9.5): `series_id uuid` nullable → `series`
      on delete set null, and `episode_id uuid` nullable → `episodes` on delete set null,
      each indexed, beside `book_id` and `chapter_id`, which stay exactly as they are. It is
@@ -148,7 +169,8 @@ first 10–12"; recommended 10); `default_coins_per_episode`, a new series' coin
      `video_assets`, `tags`, `app_config` (`<table>_set_updated_at`);
    - **first publish:** the existing `public.set_published_at()` before insert or update on
      `series` (`series_set_published_at`): it serves any row with `status` and
-     `published_at`, and `series.status` is the same enum. The comment says D35 keeps it;
+     `published_at`, and `series.status` is the same enum. The comment says the catalogue
+     uses it now, so D35's step 1 finds a trigger outside `books` calling it and keeps it;
    - **default access:** new `public.set_episode_access()` (*proposed*), plpgsql, `set
      search_path = ''`, before insert on `episodes` (`episodes_set_access`): a null
      `access` becomes `free` for a `number` up to the series' `free_episode_count`, else
@@ -171,10 +193,16 @@ first 10–12"; recommended 10); `default_coins_per_episode`, a new series' coin
    shows each series' live count. Later groups replace the body to add their app-facing
    keys, same signature (D05 `earned_coin_expiry_days`, D08 `comments_enabled`); it never
    returns a comment word list or limit. `revoke all ... from public`; `execute` to `anon,
-   authenticated`. `reader_settings()` stays for the legacy app.
+   authenticated` (the project's default privileges also grant `anon` and `service_role`
+   `EXECUTE` by name, which is why the trigger functions below each revoke `anon`
+   explicitly). `reader_settings()` stays for the legacy app. A `returns jsonb` function
+   generates as `Returns: Json`, not an object type, so D17 reads the answer as untrusted
+   data: "as built" says so.
 7. **The views** (§ 9.7), in `drama_catalog_views`, both `with (security_invoker = off,
    security_barrier = on)` for `20261002130000`'s reasons; `revoke all ... from anon,
-   authenticated`, then `select` to both (guest viewing).
+   authenticated`, then `select` to both (guest viewing). Supabase's advisor flags both as
+   security-definer views: expected (the dashboard AGENTS.md, Data Model Notes, "Locked
+   chapter text").
    - **`episodes_catalog`,** exactly these columns in this order (D04 appends `like_count`,
      D08 `comment_count`): `e.id, e.series_id, e.number, e.title, e.access,
      v.duration_seconds, e.publish_at as published_at, cardinality(v.caption_languages) > 0
@@ -188,7 +216,8 @@ first 10–12"; recommended 10); `default_coins_per_episode`, a new series' coin
      coins_per_episode, release_status, original_language, is_dubbed, audio_language,
      feature_rank, published_at, created_at, updated_at`, then `tags` (a jsonb array of
      `{"id", "slug", "label", "kind", "sort"}` for its **active** tags, in the series' own
-     order, `position`; `[]` when none: § 9.7, the ids being what
+     order, `position`, then the tag's `sort` and `slug` so equal positions never swap
+     between calls; `[]` when none: § 9.7, the ids being what
      `viewer_profiles.taste_tag_ids` stores and `sort` the dashboard's order for Discover's
      tag strip), then `episode_count`, `free_episode_count` and `latest_episode_at` over its
      rows in `episodes_catalog`. The series' own `free_episode_count` column is left out:
@@ -217,9 +246,12 @@ first 10–12"; recommended 10); `default_coins_per_episode`, a new series' coin
      ...; return null`, so it never fails a save. One message when it found an id, from:
      `series` new and old rows that are published (old rows catch take-downs); `episodes`
      new and old rows with a `publish_at`, in a published series; `series_tags` rows'
-     series, when published; `video_assets` updates leaving a row `ready` that became ready
-     or changed `caption_languages`, `duration_seconds` or `thumbnail_seconds`, mapped to
-     the episodes whose current video it is, in a published series.
+     series, when published; `video_assets` updates that change what `episodes_catalog`
+     shows of a video (a row that is `ready` before or after, and whose `status`,
+     `caption_languages`, `duration_seconds` or `thumbnail_seconds` changed), mapped to the
+     episodes whose current video it is and that have a `publish_at` (drafts stay silent),
+     in a published series. A video made current by an `episodes` update is announced by
+     that update, so the order of D09's two writes doesn't matter.
    - **Ten statement-level triggers,** one per table and event (transition tables allow
      one event): `series_broadcast_insert`, `_update`, `_delete`, the same three for
      `episodes` and `series_tags`, and `video_assets_broadcast_update` (*proposed*).
@@ -230,15 +262,27 @@ first 10–12"; recommended 10); `default_coins_per_episode`, a new series' coin
    - A scheduled episode going live writes nothing: D07's job sends that message on the
      same topic, event and payload (§ 10.6). The `catalog` topic keeps serving the legacy
      app.
+   - **Today's `realtime.messages` partition may not exist.** Realtime makes a day's
+     partition only while a client is connected (`docs/AGENTS-READER-V1.md`, "Live catalog
+     updates"). On 2026-12-02 the table's partitions stopped at 2026-10-11, and a plain
+     supabase-js connection made today's within 22 seconds (they then ran to 2026-12-05, so
+     they go stale again about three days after the last connection). A `send` with no
+     partition fails inside the function's exception block and is lost, harmlessly when
+     nobody listens. That is why Part B's message check can say `none live`, and why Part
+     D joins the channel, and waits for the partition, before it writes anything.
 10. **Rehearse.** The four files and Part B's script in one scratch file between `begin;`
     and `rollback;`, run with `npx supabase db query --linked -f <file>` (the dashboard
-    AGENTS.md's method of 2026-10-02 and 2026-10-06): every check passes, and afterwards
-    `to_regclass('public.series')` is null, no `posters` bucket exists and `activity_log`
-    has no `series_id`. Two broken copies must each fail the script: one whose
-    `episodes_catalog` drops `v.status = 'ready'`, one that grants `anon` `select` on
-    `series`.
+    AGENTS.md's method of 2026-10-02 and 2026-10-06; the CLI prints the last result set, so
+    the script's report `select` is the last statement before `rollback;`): every check
+    passes, and afterwards `to_regclass('public.series')` is null, no `posters` bucket
+    exists and `activity_log` has no `series_id`. Four broken copies must each fail the
+    script: one whose `episodes_catalog` drops `v.status = 'ready'`, one that grants `anon`
+    `select` on `series`, one whose views keep `security_invoker` on (a viewer then sees no
+    episode), and one whose `episodes_set_access` makes every episode `free`.
 11. **Push with the owner's yes,** once they have seen the files and the rehearsal: `npx
-    supabase db push`. Then run Part B live.
+    supabase db push`. Then run Part B live. If the push stops part-way, stop: the files
+    already applied are history, so fix forward in a new file and never edit an applied
+    one.
 
 ## Part B — the verify script
 
@@ -248,10 +292,12 @@ a subtransaction that ends by raising `P0001`; the report in a temp table; calle
 `set local role` and `request.jwt.claims`; a missing precondition raises `VF001`. It seeds
 its own rows as the owner and reads no real series. Callers: the guest (`anon`), viewers A
 and B, subscriber S (an active `ad_free` row in `entitlements`), an admin, `service_role`,
-the owner; fake ids `user_rlstestCatalogA`, `…B`, `…S`. Seed: published series P (free count
-2) with tags T1 (genre, 0), T2 (trope, 1), T3 (inactive, 2); episodes 1 and 2 live with
-ready videos (1 captioned `{en}`, 2 given `locked`), 3 scheduled tomorrow, 4 a draft, 5 past
-but `processing`; a draft series D with a ready, past episode. It proves:
+the owner; fake ids `user_rlstestCatalogA`, `…B`, `…S` (letters and digits only, as
+`entitlements.user_id`'s check requires). Seed: published series P (free count 2) with tags
+T1 (genre, 0), T2 (trope, 1), T3 (inactive, 2); episodes 1 and 2 live with ready videos (1
+captioned `{en}` and holding a `processing` pending replacement, 2 given `locked`), 3 with a
+ready video, scheduled tomorrow, 4 a draft, 5 past but `processing`, 6 past with no video at
+all; a draft series D with a ready, past episode. It proves:
 
 - **Tables:** A, B and S read no row of the six tables, insert nothing (42501), update or
   delete nothing (`rows=0`, or 42501 without a grant), never truncate; the guest gets
@@ -260,28 +306,35 @@ but `processing`; a draft series D with a ready, past episode. It proves:
   series, an episode, a tag and a `series_tags` row; reads `video_assets` but can't write
   it; reads and updates `app_config` but can't insert or delete a row (42501).
   `service_role` writes all six.
-- **Checks refuse** a bad slug, a 121-character logline, `coins_per_episode` 0,
-  `release_status` `paused`, an `audio_language` of `English`, `production_type` `cgi`,
-  number 0, a second episode 1 (23505), `access` `maybe`, `status` `done`, a negative
-  `size_bytes`, a repeated `(provider, provider_asset_id)` (23505) and an `app_config`
-  row with `id` 2.
+- **Checks refuse,** each constraint at least once (this list is the minimum): a bad slug,
+  a 121-character logline, `coins_per_episode` 0, `release_status` `paused`, an
+  `audio_language` of `English`, `production_type` `cgi`, number 0, a second episode 1
+  (23505), `access` `maybe`, `status` `done`, a negative `size_bytes`, a repeated
+  `(provider, provider_asset_id)` (23505), a tag `kind` of `mood`, a negative
+  `series_tags.position`, a `min_supported_app_version` of `1.2` and an `app_config` row
+  with `id` 2.
 - **`activity_log`:** `series_id` and `episode_id` are nullable `uuid`s whose foreign keys
   set null on delete; the admin inserts an entry naming P and its episode 1; deleting P
   (as the owner) leaves that entry with both empty; A still reads no entry and can't insert
   one; `book_id` and `chapter_id` are as they were.
-- **Triggers:** episodes 1 and 2 inserted without `access` are `free` and 3 `locked`; a
-  given value is kept; `published_at` is null as a draft, stamped on publishing, kept
-  through a take-down and a second publish; `updated_at` moves on each of the five tables.
+- **Triggers:** an episode inserted without `access`, or with an explicit null, is `free`
+  at number 1 and `locked` at number 3 (free count 2); episode 2, given `locked`, stays so
+  though it is inside the free count (a given value is kept); `published_at` is null as a
+  draft, stamped on publishing, kept through a take-down and a second publish;
+  `updated_at` moves on each of the five tables.
 - **Foreign keys:** deleting a current video is refused (23503); deleting a pending one
   empties the column; deleting a tag in use is refused (23503); deleting a series takes
-  its episodes and tags.
-- **`episodes_catalog`,** the same for the guest, A, S and the admin: P's 1 and 2 only;
-  `has_captions` true for 1, false for 2; `published_at` equals `publish_at`; moving 3's
-  `publish_at` to a second ago (as the owner) adds it; its first nine columns are step 7's,
-  in order (checked by position, so D04's and D08's appended columns don't break it).
+  its episodes and its `series_tags` rows, and no tag.
+- **`episodes_catalog`,** the same for the guest, A, S and the admin: P's 1 and 2 only (3
+  to 6 and D's episode never), with 1 still listed while its pending replacement
+  processes; `has_captions` true for 1, false for 2; `published_at` equals `publish_at`;
+  moving 3's `publish_at` to a second ago (as the owner) adds it; its first nine columns
+  are step 7's, in order (checked by position, so D04's and D08's appended columns don't
+  break it).
 - **`series_catalog`:** P for every caller, never D; `episode_count` 2, `free_episode_count`
   1, `latest_episode_at` the later of 1 and 2; `tags` holds T1 then T2 with id, slug,
-  label, kind and sort, never T3; no `status` or `production_type`; `published_at` set.
+  label, kind and sort, never T3; no `status` or `production_type`; `published_at` set; its
+  22 columns are step 7's, in order (no later group appends to this view).
 - **No vendor id:** no column of either view is named like `provider%`, `%video_asset%`
   or `download%`.
 - **Options and grants:** both views `security_invoker=off`, `security_barrier=on`;
@@ -298,21 +351,38 @@ but `processing`; a draft series D with a ready, past episode. It proves:
   reason, record it and let Part D prove it.
 - **Realtime:** one select policy names `drama_catalog`, no insert policy does; the ten
   triggers exist, after and statement-level; a published series' update succeeds, and,
-  when today's `realtime.messages` partition exists, leaves one message on the topic
-  naming P (else `none live`).
+  when today's `realtime.messages` partition exists, leaves one `catalog_changed` row on
+  the topic whose `payload -> 'series_ids'` holds P (read as the owner, which bypasses the
+  table's RLS; its columns are `topic`, `extension`, `payload`, `event`, `private`, and
+  more), else the check says `none live`. Expect `none live` on the first run unless a
+  client connected in the last three days or so (step 9); after Part D's Realtime step has
+  made the partition, run this script once more, and this check must then say it is live.
 - **A plan changes nothing:** S's counts in both views equal A's.
 
 Then re-run the six scripts of the STOP list, each with its count.
 
 ## Part C — types and gates
 
-12. Regenerate `src/types/database.ts` in both repositories: the dashboard with `npx
-    supabase gen types typescript --linked`, redirected from Git Bash (PowerShell's
-    `Out-File` adds a byte-order mark), the app with `npm run types:gen`. Each diff is
-    additions only: six tables, two views, `reader_config`, and `activity_log`'s two
-    columns and their relationships (§ 9.14). Never hand-edit it.
-13. The dashboard's `typecheck`, `lint` (0 errors, its known warnings) and `build`; the
-    app's `typecheck`, `lint` and `test`.
+12. **Types, with a baseline first.** Before step 11's push, run both generators into the
+    scratchpad (never over the repositories' files) and diff each result against its
+    committed `src/types/database.ts`. On 2026-12-02, with the database unchanged, each
+    differs by 33 lines (7 removed, 26 added), none of them this migration's: Supabase has
+    upgraded the project's PostgREST since October, so `PostgrestVersion` reads "14.17"
+    (was "14.5"), `ComputedFields: never` is added to every table and view (16), and each
+    function without arguments reads `Args: Record<PropertyKey, never>` instead of `Args:
+    never` (one is also reformatted). Keep those two files as the baseline. After the
+    push, regenerate into `src/types/database.ts` in both repositories: the dashboard with
+    `npx supabase gen types typescript --linked`, redirected from Git Bash (PowerShell's
+    `Out-File` adds a byte-order mark), the app with `npm run types:gen` (its
+    `supabase@latest` warns that `--project-id` is deprecated; it still works). Against the
+    baseline each diff removes nothing and adds only this migration's: six tables, two
+    views, `reader_config`, and `activity_log`'s two columns and their relationships
+    (§ 9.14). The dashboard's file also holds `graphql_public`, which the app's `--schema
+    public` leaves out. Never hand-edit either. The refresh travels with these types into
+    the commit, so D04 onward diff from it.
+13. The dashboard's `typecheck`, `lint` (0 errors, its 4 known warnings) and `build`; the
+    app's `typecheck`, `lint` and `test` (648 tests in 40 suites at D02). If a gate fails
+    on the refresh rather than on this migration, the fix is in the caller.
 
 ## Part D — HTTP proofs
 
@@ -321,33 +391,48 @@ Then re-run the six scripts of the STOP list, each with its count.
     `SUPABASE_SERVICE_ROLE_KEY`, `CLERK_SECRET_KEY`) and prints no value. A throwaway
     viewer is made through Clerk's Backend API (`talebrim.drama.<n>+clerk_test@example.com`),
     its token minted and used at once (it lives 60 seconds). Read each answer's body, not
-    just its status (dashboard AGENTS.md, Storage's traps).
+    just its status (dashboard AGENTS.md, Storage's traps). The script takes supabase-js
+    from the dashboard's `node_modules` by absolute path (2.116.0, as in the app); Node
+    24's own `WebSocket` serves Realtime. The admin path isn't repeated over HTTP: Part B
+    plays the admin in SQL, and D11's first save from the dashboard proves it with a real
+    admin token.
     - **Guest** (anon key, no token): both views and `rpc/reader_config` answer 200;
-      `series`, `episodes`, `video_assets`, `tags`, `app_config` are refused (42501).
+      `series`, `episodes`, `video_assets`, `tags`, `series_tags` and `app_config` are
+      refused (42501).
     - **Viewer:** `series` answers `[]`; an insert is refused.
     - **A test series** made with the service key (`rlstest` in its slug, a video row whose
-      `provider_asset_id` starts `rlstest-`, one past episode): invisible to the guest as a
-      draft; published, it shows with `episode_count` 1 and no vendor field anywhere.
-    - **Realtime:** the viewer joins the private `drama_catalog` topic with supabase-js
-      (`realtime.setAuth(token)`, `private: true`) and receives `catalog_changed` naming
-      the series when it is published and when it is deleted; the guest's join fails.
+      `provider_asset_id` starts `rlstest-`, one past episode): invisible to the guest and
+      the viewer as a draft; published, it shows with `episode_count` 1 and no vendor
+      field anywhere.
+    - **Realtime:** the viewer joins the private `drama_catalog` topic first with
+      supabase-js (`realtime.setAuth(token)`, `private: true`). The join is what makes
+      today's partition, so poll `realtime.messages`' partitions (`pg_inherits`, through
+      `npx supabase db query --linked`) until today's exists (about 20 seconds on
+      2026-12-02; report it if two minutes pass) before any write. Then the test series is
+      published and later deleted, and the viewer receives
+      `catalog_changed` naming it each time. Realtime closes a private channel when its
+      token expires: mint a fresh token and `setAuth` it before each write. The guest's
+      join fails. Afterwards run Part B's script again: its Realtime check must now say
+      it is live.
     - **Posters:** a WebP probe uploaded with the service key is served by the public URL
       without a token; the viewer's upload is refused; a PNG is refused by the bucket.
     - **Captions:** a `.vtt` probe can't be read by the guest or the viewer; a signed URL
       made with the service key serves it.
-    - **Clean up:** the probes, the test series (its episodes and tags go with it), the
-      video row and the Clerk user; check nothing remains.
+    - **Clean up:** the probes, the test series (its episodes and `series_tags` rows go
+      with it), the video row and the Clerk user; check nothing remains.
 
 ## Record it
 
-A Decisions entry in the app's AGENTS.md, "D03 as built": the files, every object, each
-*proposed* name as built, `reader_config()`'s keys and the broadcast's topic, event and
-payload exactly as built (D17 reads them), the owner's two defaults, the script's check
-count, the type diffs (lines added, none removed), the proofs, and anything that differs
-from this page. A paragraph in the dashboard AGENTS.md's "The micro-drama conversion": the
-objects, who writes each, the verify command; and under its Data Model Notes, the change
-to `activity_log`, as `books.published_at`'s was recorded. Commit only if the owner asks.
-End the report with § Owner reminders' open items, one line each.
+A Decisions entry in the app's AGENTS.md, under a new dated heading after the last, "D03
+as built": the files, every object, each *proposed* name as built, `reader_config()`'s
+keys (and that it generates as `Json`) and the broadcast's topic, event and payload
+exactly as built (D17 reads them), the owner's two defaults, the script's check count and
+what its Realtime check said on each run, the types' baseline refresh and the diffs
+against it (lines added, none removed), the proofs, and anything that differs from this
+page. A paragraph in the dashboard AGENTS.md's "The micro-drama conversion": the objects,
+who writes each, the verify command; and under its Data Model Notes, the change to
+`activity_log`, as `books.published_at`'s was recorded. Commit only if the owner asks. End
+the report with § Owner reminders' open items, one line each.
 
 Do not:
 - touch a legacy table, view, function, bucket, trigger or the `catalog` topic beyond
@@ -359,14 +444,18 @@ Do not:
 - seed tags, series or real content, or leave a test row, probe or throwaway behind.
 - add `like_count`, `comment_count` (D04, D08) or the scheduled-episode broadcast (D07).
 - print a secret, write one to a file, or put a personal email address anywhere.
-- push without the owner's yes, hand-edit a generated types file, or commit unasked.
+- push without the owner's yes, edit a migration once it is applied (fix forward),
+  hand-edit a generated types file, overwrite one before the baseline is taken, or commit
+  unasked.
 
 Sources: architecture § 1.3, § 6.2, § 6.5–§ 6.8, § 8.6, § 8.9, § 9.1–§ 9.14 (§ 9.2, § 9.5,
 § 9.7 and § 9.11 as corrected on 2026-12-01), § 10.1–§ 10.3, § 12.2, § 14.5, § 17
 stage 1; the README's "Who builds what"; D09's caption plan; the
 dashboard's migrations of step 1, its verify scripts, and its AGENTS.md § Data Model
 Notes, § Supabase Rules and the storage proofs under prompt 12 (Prompt Series Notes); the
-app's `src/lib/catalog-sync.ts` (today's topic, event and payload). Public references, not
-re-read for this page: https://supabase.com/docs/guides/realtime/authorization ,
+app's `src/lib/catalog-sync.ts` (today's topic, event and payload); `docs/AGENTS-READER-V1.md`,
+"Live catalog updates" (the daily partitions); the live database as read on 2026-12-02
+(default privileges, `is_admin()`, `activity_log`, `realtime.messages`, the buckets).
+Public references, not re-read for this page: https://supabase.com/docs/guides/realtime/authorization ,
 https://supabase.com/docs/guides/storage/security/access-control and
 https://www.postgresql.org/docs/current/sql-createview.html .
