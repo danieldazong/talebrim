@@ -1162,6 +1162,111 @@ New entries go under a dated heading after the last one. A Decisions entry dated
     (this entry, the regenerated types, D03's revised prompt and the series README's
     baseline rule), and one on the dashboard's `dev` (the four migrations, the verify
     script, its regenerated types and its AGENTS.md notes).
+- **D04 as built.** Run on 2026-12-02 at the owner's "Implement it", as reviewed the same
+  day (`prompts/drama/D04 — Viewer rows and likes.md`). Dashboard repository only; in this
+  repository only `src/types/database.ts` was regenerated.
+  - **The files,** pushed with the owner's yes: `20261202092039_drama_viewer_rows.sql` and
+    `20261202092047_drama_episode_likes.sql` (the proposed names), with
+    `supabase/verify/drama_viewer_rows_rls.sql`. The history is 32 migrations, local and
+    remote alike.
+  - **The objects** (every *proposed* name built as proposed):
+    - `watch_progress`: `user_id` (text, defaults to the caller), `episode_id`, `series_id`
+      → `series`, `position_seconds` ≥ 0, `duration_seconds` (nullable, ≥ 0), `completed`
+      (default false), `updated_at`, `created_at`. Primary key `(user_id, episode_id)`; the
+      pair key `watch_progress_episode_id_series_id_fkey` → `episodes (id, series_id)`,
+      cascading on delete and update; indexes `(user_id, updated_at desc)`, `(user_id,
+      series_id)`, `(episode_id, series_id)`, `(series_id)`.
+    - `follows`: `user_id`, `series_id` → `series`, `created_at`; primary key `(user_id,
+      series_id)`, index `(series_id)`.
+    - `viewer_profiles`: `user_id` primary key, `taste_tag_ids uuid[]` (default `{}`, at
+      most 50), `created_at`, `updated_at` (`viewer_profiles_set_updated_at`).
+    - `episode_likes`: `user_id`, `episode_id`, `series_id`, `created_at`; primary key
+      `(user_id, episode_id)`, the same pair key; indexes `(user_id, series_id)`,
+      `(episode_id, series_id)`, `(series_id)`.
+    - `episode_like_counts`: `episode_id` primary key → `episodes` (cascade), `like_count`
+      ≥ 0, kept only by `count_episode_like()` (security definer; trigger
+      `episode_likes_count`, after insert or delete; a delete never goes below 0 and never
+      inserts).
+    - `episodes_catalog` gained `like_count` (0 when none) as its tenth column; its nine
+      columns, options and grants are as they were, and `series_catalog` is unchanged.
+    - Access: RLS on all five. `authenticated` holds select, insert, update and delete on
+      `watch_progress` and `follows`; select, insert and update on `viewer_profiles`;
+      select, insert and delete on `episode_likes`; select on `episode_like_counts`, whose
+      one policy is `is_admin()`. Every viewer-table policy is `user_id = (select auth.jwt()
+      ->> 'sub')` with no `is_admin()` branch; a like's insert also needs the episode in
+      `episodes_catalog`. `anon` holds nothing on the five; `service_role` keeps ALL.
+  - **For D07 and D21, exactly as built:**
+    - **The progress clock** (`set_progress_clock()`, trigger `watch_progress_set_clock`,
+      before insert or update): `updated_at` is `clock_timestamp()` on every write, whatever
+      the client sent, the owner's and the service role's included; `created_at` is the
+      first write's time, kept on every update and upsert. D07 counts "started an episode"
+      by `created_at`.
+    - **`merge_guest_progress(p_rows jsonb)`** returns `jsonb` (`Json` in the types).
+      `p_rows` is a JSON array of at most 200 elements, newest first, each
+      `{"episode_id": "<uuid>", "position_seconds": <number ≥ 0>, "duration_seconds":
+      <number ≥ 0, null or absent>, "completed": <boolean>}`; other keys are ignored. It
+      answers `{"inserted": n, "skipped": n}`, every element counted once: malformed
+      elements, repeats, unknown episodes and episodes the caller already has a row for
+      are skipped (the server's row wins); the rest are inserted oldest first, with the
+      episode's own `series_id`. No caller: 42501. Not an array, or more than 200: 22023.
+    - **`continue_watching(p_limit int default 20)`** returns `series_id, episode_id,
+      episode_number, position_seconds, last_episode_id, last_episode_number, updated_at`:
+      one row per series the caller watched, over live episodes only, newest first. It
+      keeps caught-up series (History needs them), with `episode_id`, `episode_number`
+      and `position_seconds` null. `p_limit` is clamped to 1–100 (null means 20); without
+      a caller, no row. **The generated type shows those three as non-null:** D21 treats
+      them as nullable.
+    - Both functions are security definer with an empty `search_path`, executable by
+      `authenticated` (and `service_role`, which has no caller); `continue_watching` is
+      `stable`, so PostgREST answers a GET too.
+  - **The verify script: 240 checks.** The page's list, plus the tables' grants, policies,
+    keys, indexes and triggers; ten malformed merge elements; 200 rows accepted; `p_limit`
+    0 and null; a progress row and a follow landing on a non-live episode or a draft
+    series; a row moved to another series refused (23503).
+  - **Rehearsed first,** inside a transaction that rolled back: 240 of 240, and the seven
+    older scripts passed over the new migrations. Each broken copy failed it: a like policy
+    without the live check (10 failures), a delete branch that upserts (5: deleting an
+    episode and a series failed with 23503), `set_updated_at()` as the clock (13), a clock
+    that leaves `created_at` to the client (4). Nothing stayed.
+  - **Live:** `drama_viewer_rows_rls` 240 of 240; `reader_tables_rls` 47,
+    `new_chapter_alerts_rls` 67, `audio_read_policy` 27, `entitlements_rls` 31,
+    `locked_text_rls` 29, `books_published_at` 31, `drama_catalog_rls` 379.
+  - **Types:** the baseline, regenerated before the push, matched both committed files
+    exactly. After the push each `src/types/database.ts` gained 215 lines and lost none, the
+    same 215 in both: the five tables with their relationships, `like_count` on
+    `episodes_catalog`, `continue_watching` (rows) and `merge_guest_progress` (`Json`).
+  - **Gates:** the dashboard's `typecheck`, `lint` (0 errors, its 4 warnings) and `build`;
+    this app's `typecheck`, `lint` and 648 tests in 40 suites.
+  - **HTTP proofs, 33 of 33,** with two throwaway viewers made through Clerk's Backend API
+    and a test series made with the service key; afterwards no viewer row, series, video or
+    Clerk user remained.
+    - Progress: an insert carrying times of 2000-01-01 came back with the server's (equal)
+      times; D21's upsert (`on_conflict=user_id,episode_id`, `resolution=merge-duplicates`)
+      moved `updated_at` and kept `created_at`; B read `[]`; the guest got 401.
+    - Likes: A's like 201 and the guest read `like_count` 1; B's made 2; A again 409
+      (`23505`), and with `resolution=ignore-duplicates` 201 with nothing changed; the
+      scheduled episode 403 (`42501`); A's delete made 1; the guest's like 401; a viewer
+      reads no count row and can't write one.
+    - My List and tastes: a follow added, added again with ignore-duplicates (still one
+      row) and removed; a profile upserted twice (one row).
+    - The functions: `rpc/merge_guest_progress` answered `{"inserted": 1, "skipped": 3}`
+      and kept the server's row; `rpc/continue_watching` resumed at episode 2, 15 s; B saw
+      none of A's; the guest got 401 from both; `service_role` got no row and 42501.
+    - **Timing,** from this PC on `t3.nano`: like insert median 348 ms (336–380), delete
+      352 ms (328–360), against § 5.3's 800 ms.
+  - **Different from the page:** `episode_like_counts` is made before `episode_likes`, on
+    purpose. Postgres runs the cascades from `episodes` in the order their keys were made,
+    so an episode's count row goes before its likes, and the "never inserts" rule is what
+    keeps an episode delete working (the broken copy proved it). A repeat in the merge
+    counts as its first *well-formed* element: a malformed first copy doesn't hide a later
+    good one.
+  - **Found, not changed (for D07's review):** a guest's history merged at sign-in gets
+    `created_at` from the merge, so `viewers_24h` would count that viewer as starting each
+    merged series that day (once per series; at most 200 rows).
+  - **Committed** on 2026-12-02 at the owner's "commit D04": one commit on `micro-drama`
+    (this entry, the regenerated types and D04's revised prompt), and one on the
+    dashboard's `dev` (the two migrations, the verify script, its regenerated types and its
+    AGENTS.md bullet).
 
 ---
 
