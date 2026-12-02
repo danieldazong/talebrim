@@ -492,6 +492,9 @@ must not grow one. Every migration:
 - comes with a verify script that plays a guest, two viewers, a subscriber, an admin and
   `service_role`, and rolls back;
 - is followed by regenerated types in both repositories, diffed to show additions only;
+- if it creates a table that holds a viewer's id, adds that table to `delete_viewer_rows()`
+  in the same file, so deleting an account removes its rows (`drama_comments.sql` fails
+  otherwise);
 - is followed by the dashboard's `typecheck`, `lint` and `build`, with every existing
   verify script still passing.
 
@@ -1661,6 +1664,107 @@ New entries go under a dated heading after the last one. A Decisions entry dated
     `micro-drama` (D07's revised prompt, the regenerated types, this entry with the
     inspector note) and two on the dashboard's `dev` (the migrations, the function, its
     config, the verify script and the types; its AGENTS.md bullet).
+- **D08 as built.** Run on 2026-12-02 at the owner's "implement it", as reviewed the same
+  day with the owner's calls (`prompts/drama/D08 — Comments, and account deletion for every
+  new table.md`). Dashboard repository only; in this repository only `src/types/database.ts`
+  was regenerated. Built before D09 at the owner's word, after D07 was committed.
+  - **What went live,** with the owner's one yes after the rehearsal:
+    `20261202194354_drama_comments.sql`, then `delete-account` redeployed (version 13). With
+    `supabase/verify/drama_comments.sql`. The history is 39 migrations, local and remote
+    alike.
+  - **The objects** (every *proposed* name kept):
+    - Tables `comments`, `comment_likes`, `comment_reports`, `viewer_blocks`, `commenters`
+      and `episode_comment_counts`: RLS on, no policy, no grant to `anon` or `authenticated`.
+      The pair key on `comments` follows an episode that moves. `created_at` of comments,
+      reports and blocks is `clock_timestamp()`.
+    - Count triggers `comments_count`, `comment_likes_count` and `comment_reports_count`:
+      they lock the row that holds the count (`for no key update`), then recount in a later
+      statement. Only an insert makes the episode's count row.
+    - `app_config`: `comments_enabled` (false), `comment_auto_hide_reports` (3),
+      `comment_limit_per_minute` (5), `comment_limit_per_day` (60), `comment_blocked_words`
+      (empty; no null or empty entry). `reader_config()` has a fifth key,
+      `comments_enabled`.
+    - `episodes_catalog.comment_count`, the eleventh column, an integer.
+  - **For D14, D17, D19 and D23, exactly as built:**
+    - `comments_feed(p_episode_id, p_sort default 'top', p_cursor, p_limit default 20)` and
+      `comment_replies(p_comment_id, p_cursor, p_limit)` return `id, display_name, initials,
+      body, like_count, reply_count, created_at, liked_by_me, is_mine, cursor`. Sorts `top`
+      and `newest`; 1 to 50 rows; replies oldest first; 22023 for another sort or a cursor
+      that isn't one. A guest calls both.
+    - `post_comment()`: `posted` (with `comment`, the feed's row), `filtered`,
+      `rate_limited` (`retry_after`, whole seconds), `suspended` (`suspended_until`),
+      `locked`, `unavailable`, `name_needed`, `comments_off`. The limits come before the
+      filter, so a link sent while limited answers `rate_limited`.
+    - `set_comment_like()`: `ok` (`liked`, `like_count`); `delete_comment()`: `deleted`, only
+      one's own visible comment; `report_comment()`: `reported`, `already_reported` (reasons
+      `spam`, `harassment`, `sexual`, `spoiler`, `other`, else 22023); `block_viewer()`:
+      `blocked` (`block_id`); `unblock_viewer()`: `unblocked`; `blocked_viewers()`:
+      `block_id, display_name, initials, created_at`; `set_display_name()`: `saved`
+      (`display_name`, `initials`), `filtered`; `commenter_status()`: `ok` (`display_name`,
+      `initials`, `suspended_until`, null once it has ended). Each also answers
+      `unavailable`, and those that act on a comment `comments_off`.
+    - `admin_moderation_queue(p_status)` (`open`, `hidden`, `removed`): `comment_id, body,
+      status, created_at, episode_id, episode_number, series_id, series_title, reports,
+      reasons` (JSON counts)`, report_id, reported_at, decided_at, author_name, author_id,
+      suspended_until`. `admin_viewer_comments(p_user_id, p_cursor, p_limit)`.
+      `admin_resolve_report(p_report_id, p_action, p_suspend_days)`: `keep`, `remove`,
+      `remove_and_suspend` (1 to 365); `resolved`, `already_resolved`, `unavailable`.
+      `admin_restore_comment(p_comment_id)`: `restored`, `already_visible`, `unavailable`.
+      `admin_lift_suspension(p_user_id)`: `lifted`, `not_suspended`. They write their own
+      `activity_log` rows.
+    - **The generated types mark these non-null, and they can be null:** the queue's
+      `report_id`, `reported_at`, `decided_at`, `author_name` and `suspended_until`, and the
+      viewer list's `display_name` and `suspended_until`.
+  - **The filter's domains:** com, net, org, info, biz, co, io, xyz, dev, tv, gg, ly, cc, tk,
+    ru, cn, uk, ng, and `t.me` and `wa.me` by name. English words that are domains are left
+    out.
+  - **`delete_viewer_rows(p_user_id)`** (`service_role`): sixteen tables, one count each,
+    under the money lock then the comment lock. `delete-account` calls it after its own
+    rows; a failure is `rows_failed`, as before.
+  - **For D15:** a deletion removes the sixteen tables' rows, the replies under the viewer's
+    comments, and the likes and reports on them. It keeps `activity_log`: this group's rows
+    name no viewer, and `admin_adjust_coins()`'s name one by Clerk id. One limit: a hidden or
+    removed reply goes when its parent's author deletes the parent (§ 12.6).
+  - **Settled at the build,** different from the page: `www.` is a link only with something
+    after it ("Awww. He knew" isn't); a name's runs of spaces are stored as one; an ended
+    suspension reads as none in `commenter_status()`; six internal helpers beside the two
+    checks (`comment_checked_text`, `lock_comment`, `comment_initials`, `comment_cursor`,
+    `comment_cursor_parts`, `comment_rows`), so each rule is written once; and one more lock
+    rule, a parent before its reply, without which a report on a reply and a delete of its
+    parent could deadlock.
+  - **The verify script: 569 checks.** The page's list, plus the structure, 90 refused
+    attempts on the tables, and every answer of every function. One session can't show two
+    comments at once; the proofs do.
+  - **Rehearsed first,** once per script, rolled back: 569, and the twelve older scripts
+    passed, two with the lines step 16 names (`drama_catalog_rls`: the remembered row and two
+    key lists; `drama_coins`: one). 24 broken copies each failed it: the page's sixteen, and
+    words bounded by `\m` and `\M`, a hidden parent's replies counted, a like under a lock,
+    `reader_config()` leaking the list, the limits ignored, a report hiding at once, a lift
+    naming the viewer, and a deletion without the comment lock. Deleting a viewer with 300
+    comments of one episode's 600 took 86 ms. Nothing stayed.
+  - **Live:** `drama_comments` 569 of 569; `reader_tables_rls` 47, `new_chapter_alerts_rls`
+    67, `audio_read_policy` 27, `entitlements_rls` 31, `locked_text_rls` 29,
+    `books_published_at` 31, `drama_catalog_rls` 379, `drama_viewer_rows_rls` 240,
+    `drama_coins` 339, `drama_playback_grants` 60, `drama_rewards` 385,
+    `drama_stats_and_alerts` 138.
+  - **Types:** the baselines matched both committed files. After the push each gained 383
+    lines and lost none, the same in both.
+  - **Gates:** `deno check`; the dashboard's `typecheck`, `lint` (0 errors, its 4 warnings)
+    and `build`; this app's `typecheck`, `lint` and 648 tests in 40 suites.
+  - **HTTP proofs, 52 of 52,** with two throwaway viewers made through Clerk's Backend API, a
+    test series and a test task; afterwards nothing remained and comments were off. Two
+    viewers posting at the same moment, four times: eight rows and `comment_count` 8; two
+    liking one comment together, twice each: two likes. T1 held a row in all sixteen tables
+    through the real functions; `delete-account` answered 200 with each table's count,
+    `already_gone`, `deleted`, `deleted`; everyone else's rows were the same by md5, and
+    Clerk answered 404. No token or a garbage one 401, `GET` 405, `OPTIONS` 200. **Timing,**
+    from this PC on `t3.nano`: `comments_feed` median 347 ms (335–408), within 600;
+    `post_comment` median 351 ms in simultaneous pairs, one of the eight at 875, over 800.
+  - **Found, not changed:** the log says "for 1 days" after a one-day suspension.
+  - **Committed** on 2026-12-02 at the owner's "commit D08", not pushed: three commits on
+    `micro-drama` (D08's revised prompt with the documents that carry its rules, the
+    regenerated types, this entry) and two on the dashboard's `dev` (the migration, the
+    function, the verify scripts and the types; its AGENTS.md notes).
 
 ---
 
