@@ -1760,7 +1760,12 @@ New entries go under a dated heading after the last one. A Decisions entry dated
     Clerk answered 404. No token or a garbage one 401, `GET` 405, `OPTIONS` 200. **Timing,**
     from this PC on `t3.nano`: `comments_feed` median 347 ms (335–408), within 600;
     `post_comment` median 351 ms in simultaneous pairs, one of the eight at 875, over 800.
-  - **Found, not changed:** the log says "for 1 days" after a one-day suspension.
+  - **The log's "1 days", fixed the same day** (the owner: "fix the "1 days" text"):
+    `20261202204141_drama_comment_log_wording.sql` replaces `admin_resolve_report()` with
+    only that wording changed ("for 1 day"). Rehearsed and pushed: 40 migrations, local and
+    remote alike. `drama_comments` expects it (569, and 568 without the fix), the twelve other
+    scripts keep their counts, the types don't change, and no log row carried the old
+    wording.
   - **Committed** on 2026-12-02 at the owner's "commit D08", not pushed: three commits on
     `micro-drama` (D08's revised prompt with the documents that carry its rules, the
     regenerated types, this entry) and two on the dashboard's `dev` (the migration, the
