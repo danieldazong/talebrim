@@ -1570,9 +1570,9 @@ New entries go under a dated heading after the last one. A Decisions entry dated
     - `wait_unlock_hours` has no upper check, as the page says: above 596,523 hours the
       seconds don't fit an integer, and the claim and a running wait's quote raise. D13's
       form should bound it.
-  - **Committed** on 2026-12-02 with the owner's yes, not pushed: three commits on
-    `micro-drama` (D06's revised prompt, the regenerated types, this entry) and two on the
-    dashboard's `dev` (the migration with its verify scripts and types; its AGENTS.md
+  - **Committed** on 2026-12-02 with the owner's yes, and pushed the same day: three commits
+    on `micro-drama` (D06's revised prompt, the regenerated types, this entry) and two on
+    the dashboard's `dev` (the migration with its verify scripts and types; its AGENTS.md
     bullet).
 - **D07 as built.** Run on 2026-12-02 at the owner's "implement it", as reviewed the same
   day (`prompts/drama/D07 — Statistics and new-episode alerts.md`). Dashboard repository
@@ -1660,9 +1660,9 @@ New entries go under a dated heading after the last one. A Decisions entry dated
     message); one more broken copy (an inactive main tag) and one for the 100 limit.
   - **Found, not changed (for D22's review):** its owner task 1 still says a series alerts at
     most once in 2 hours, and its STOP 4 and owner task 2 use Expo Go.
-  - **Committed** on 2026-12-02 at the owner's "commit D07", not pushed: three commits on
-    `micro-drama` (D07's revised prompt, the regenerated types, this entry with the
-    inspector note) and two on the dashboard's `dev` (the migrations, the function, its
+  - **Committed** on 2026-12-02 at the owner's "commit D07", and pushed the same day: three
+    commits on `micro-drama` (D07's revised prompt, the regenerated types, this entry with
+    the inspector note) and two on the dashboard's `dev` (the migrations, the function, its
     config, the verify script and the types; its AGENTS.md bullet).
 - **D08 as built.** Run on 2026-12-02 at the owner's "implement it", as reviewed the same
   day with the owner's calls (`prompts/drama/D08 — Comments, and account deletion for every
@@ -1766,10 +1766,12 @@ New entries go under a dated heading after the last one. A Decisions entry dated
     remote alike. `drama_comments` expects it (569, and 568 without the fix), the twelve other
     scripts keep their counts, the types don't change, and no log row carried the old
     wording.
-  - **Committed** on 2026-12-02 at the owner's "commit D08", not pushed: three commits on
-    `micro-drama` (D08's revised prompt with the documents that carry its rules, the
-    regenerated types, this entry) and two on the dashboard's `dev` (the migration, the
-    function, the verify scripts and the types; its AGENTS.md notes).
+  - **Committed** on 2026-12-02 at the owner's "commit D08": three commits on `micro-drama`
+    (D08's revised prompt with the documents that carry its rules, the regenerated types,
+    this entry) and two on the dashboard's `dev` (the migration, the function, the verify
+    scripts and the types; its AGENTS.md notes). The wording fix is one more in each
+    ("commit the fix"). Pushed the same day, both branches, at the owner's "push both
+    repositories to GitHub"; both `main`s untouched.
 
 ---
 
