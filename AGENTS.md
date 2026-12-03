@@ -2123,6 +2123,71 @@ New entries go under a dated heading after the last one. A Decisions entry dated
     `micro-drama` (this entry) and two on the dashboard's `dev` (the screen, the Comments
     card and Home's row with their reads and actions; its AGENTS.md notes). Both `main`s are
     untouched.
+- **D15 as built.** Run on 2026-12-03 at the owner's "Implement it", as reviewed the same
+  day (`prompts/drama/D15 — The public pages.md`), with "Yes, go ahead" for the preview's
+  two throwaways. Dashboard code only: no migration, function or type change, and no app
+  code. The owner flipped none of the page's calls: D15 went before D09, D10 and D12; the
+  drafts sit beside the live pages, read at an admin-only preview; the new page is
+  `/community-guidelines`; the switches are named on Profile; both stores are named; no
+  number the owner sets appears.
+  - **The owner's yes, 2026-12-03:** "yes to the D15 drafts, D34 builds the email send". The
+    yes keeps the drafts as written: the three promises (every report reviewed within 24
+    hours, deletion by email within 30 days, copies in backups "for a limited time"); "Terms
+    of Use", the guidelines' lists and the switches on Profile; still no court, venue or
+    arbitration clause; and the four statements the agent couldn't tie to a source (the
+    kinds of hate the guidelines name, "offers of coins or money" as spam, coins that "can't
+    be exchanged, transferred or sold", and "an older version may not play until you do").
+    **D34 builds the email** the Changes sections promise before a significant change takes
+    effect.
+  - **The code:** `src/data/public-pages-draft.ts` (new) holds `HELP_DRAFT`,
+    `COMMUNITY_GUIDELINES_DRAFT`, `TERMS_OF_USE_DRAFT`, `PRIVACY_POLICY_DRAFT`,
+    `DELETE_ACCOUNT_DRAFT` and `DRAFT_PAGES`, in the footer's order, dated 3 December 2026.
+    `src/data/public-pages.ts` changed in two ways only: it exports `p`, `list`, `steps`,
+    `email`, `OPERATOR` and `OPERATOR_FULL`, and `PublicDocument.path` allows
+    `/community-guidelines`. The preview, `src/app/(public)/drafts/[page]/page.tsx` (new),
+    awaits `requireAdmin()` before anything else, answers `notFound()` for any other page,
+    carries `noindex, nofollow` and one title for every draft ("Draft · Talebrim"), and
+    renders a draft under "Draft, not published. Links inside open the published pages." The
+    `(public)` layout's comment now says the preview is where `requireAdmin()` runs there.
+  - **What the drafts add to the live pages:** video viewing for guests and accounts; Sign
+    in with Apple and its private relay address; comments (the comment name, reports,
+    blocks, deleting one's own while visible, hidden and removed ones kept until the account
+    goes); coins, the daily reward and tasks, expiry, what a refund does, auto-unlock and
+    the rest of a series; free after a wait; Talebrim Unlimited on both stores; analytics
+    before and after sign-in, playback events and error reports; what support (D13) and
+    moderators (D14) see; Cloudflare, Apple and Google among the processors; the full
+    deletion list; the Community guidelines, new.
+  - **Checks:** `typecheck`, `lint` (0 errors, its 4 warnings) and `build`, which lists the
+    four live pages static and `/drafts/[page]` dynamic. The four live pages' `<main>`,
+    footer and title, signed out, were identical before the first edit and after the last.
+    Signed out, `/drafts/privacy` answered 307 to `/sign-in`; the throwaway viewer landed on
+    `/not-authorised`; the throwaway admin got 200 for all five, each `noindex, nofollow`;
+    an unknown page answered 404. At 393 and 1280 wide no draft scrolls sideways, body text
+    is 15px and headings 16px (the first run's five failures were the check's own selector,
+    catching the 12px "Last updated" line the live pages share; re-checked 5 of 5). None of
+    the old app's words; one email address, `support@nouvrix.com`; every link to one of the
+    five pages; one number outside the allowed kinds, "12 months" in the Terms' liability
+    clause, kept from the live Terms. Both throwaways deleted (Clerk 404). Screenshots stay
+    in the scratchpad.
+  - **For D23 and D25:** the Community guidelines' path is `/community-guidelines`, which
+    answers 404 on talebrim.com until D34 publishes it. The app's `LEGAL_URLS`
+    (`src/constants/legal.ts`) gains `communityGuidelines` with that address; D23's page
+    says how its link behaves before then.
+  - **The hand-off to D34:** check every statement against the built app (each "where to
+    tap", the video service D10 chose, what D18 and D30 send and whether the analytics
+    switch covers error reports, and how the update prompt behaves, behind "an older version
+    may not play until you do"); build the email send for a significant change (the owner,
+    2026-12-03); move the drafts into `src/data/public-pages.ts` in place of the live
+    documents, with `PUBLIC_PAGES` holding all five in `DRAFT_PAGES`' order; add
+    `src/app/(public)/community-guidelines/page.tsx`, shaped like the other four; delete the
+    draft module and the preview route; set `updated` to the day of publication; run the
+    gates; publish with the owner's yes (`dev` pushed, `main` fast-forwarded); and check
+    live that the five pages answer 200 and `/drafts/privacy` 404.
+  - **Not done yet:** publication, at D34. Until then talebrim.com shows the read-and-listen
+    app's pages.
+  - **Committed and pushed** on 2026-12-03 at the owner's approval: one commit on
+    `micro-drama` (this entry) and two on the dashboard's `dev` (the drafts, the preview and
+    the two edits to the live module; its AGENTS.md notes). Both `main`s are untouched.
 
 ---
 
