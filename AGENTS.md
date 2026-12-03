@@ -1864,9 +1864,10 @@ New entries go under a dated heading after the last one. A Decisions entry dated
   - **Committed** on 2026-12-03 at the owner's "commit D11", before their walkthrough: two
     commits on `micro-drama` (D11's revised prompt with the series README's D11 and D12
     rows, then this entry) and two on the dashboard's `dev` (the screens with their reads,
-    actions and rules; its AGENTS.md notes). Not pushed; both `main`s untouched. D09's
-    revised page and D10's page stay uncommitted: D09 waits for Cloudflare, and D10's is
-    another session's.
+    actions and rules; its AGENTS.md notes). The two on `micro-drama` were pushed the same
+    day, with D12's revised page, at the owner's "push it to GitHub"; the dashboard's two
+    are not pushed, and both `main`s are untouched. D09's revised page and D10's page stay
+    uncommitted: D09 waits for Cloudflare, and D10's is another session's.
 
 ---
 
