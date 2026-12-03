@@ -9,10 +9,52 @@ Read AGENTS.md first and follow it strictly. Do only what is on this page.
 > Android in D32a, the Android pass. Review it against the code and AGENTS.md before
 > building ("Review prompt D16 against the code and AGENTS.md, and revise it."), then stop.
 >
+> **Reviewed 2026-12-03**, after D15's build, with D09, D10 and D12 not built, against
+> `micro-drama` (whose `src` is the read-and-listen app's, tag `reader-v1-final`, plus
+> regenerated types), the iPhone's development build and AGENTS.md ("Before we implement
+> the prompt D16, go through the prompt and check if there is anything worth changing").
+> Checked then: every file Part A deletes, fixes or keeps exists (`discover.tsx` and
+> `my-list.tsx` are this page's new files); `expo-symbols` 57.0.3, `sf-symbols-typescript`
+> 2.2.0 (its `Overrides` takes `SFSymbolsVersion: "4.2"`) and
+> `@expo-google-fonts/material-symbols` 0.4.48 are installed;
+> `expo-symbols/androidWeights/medium` resolves to `MaterialSymbols_500Medium`;
+> expo-symbols' iOS floor is 16.4; there are 224 `maxFontSizeMultiplier` values; the tab
+> bar's names, the 12px `nav__label`, and the tokens and the font, typography and colour
+> names Part B removes are all where the page says; `.env.local` holds every key the app
+> reads, and D16 needs none. Findings that changed the page:
+> - **The iPhone runs Talebrim's development build,** not Expo Go, since 2026-12-02: Expo
+>   Go can't open the project. Precondition 4, the iOS checklist and the way the agent
+>   reads the phone change with it. D16 needs no new build: the fonts load at run time
+>   through `expo-font` (no font plugin in `app.json`), and `expo-symbols` is already in
+>   the build.
+> - **The four Inter files are on the owner's PC:** `C:\Users\PC\Desktop\vibe coding\MOBILE
+>   APP\fonts\Inter.zip` holds them under `static/`, from the same Google Fonts download as
+>   the app's 18pt files (its `Inter_18pt-Regular.ttf` matches the app's byte for byte).
+>   Part B copies them from there; the owner's steps are the fallback.
+> - **D16 goes before D09, D10 and D12** (a call): D15 is done, and the page reads no
+>   table and plays no video.
+> - **The design now says 12 for the tab labels** (§ 4.2, § 9), so that call is settled;
+>   § 16 now names the files by cut, which the ExtraBold call follows.
+> - **The welcome screen is `src/app/(auth)/onboarding.tsx`,** with the two `font-display`
+>   uses. **"Go to Discover"** on the not-found screen calls `routeAfterAuth()`, whose `/`
+>   becomes Watch, so step 3 says how it and the error fallback reach `/discover`.
+> - **The `audio` and `inverted` buttons** are used only by files Part A deletes, so both
+>   go; a button's height is `min-h-11` in `global.css`'s `btn` utility.
+> - **React Native 0.86.3 has both contrast checks:** `isDarkerSystemColorsEnabled` and
+>   `darkerSystemColorsChanged` on iOS, `isHighTextContrastEnabled` and
+>   `highTextContrastChanged` on Android.
+> - **The owner's iPhone XR can't run iOS 26** (Apple's iOS 26 starts at the iPhone 11), so
+>   it draws the tab bar's blur; Liquid Glass waits for a newer phone.
+> - **The owner's Git rule** (AGENTS.md § Committing and pushing to GitHub): the report's
+>   one Git question is the owner's approval.
+>
+> Next: "Implement prompt D16."
+>
 > **Kind: adapted, and a removal.** The tokens stay; the type becomes Inter only; icons
 > move to SF Symbols and Material Symbols; the tab bar gets four tabs; the read-and-listen
 > code goes. No database, function or native change: `expo-audio` and `expo-keep-awake`
-> stay installed until D18's new build removes them.
+> stay installed until D18's new build removes them, and the iPhone keeps its development
+> build.
 >
 > **Why here.** It is the first app prompt. Every screen after it builds on these tokens,
 > this type ramp, this icon component and these four tabs, and the reader, audio, parity
@@ -20,6 +62,9 @@ Read AGENTS.md first and follow it strictly. Do only what is on this page.
 > shapes alive.
 >
 > **The calls the owner may flip:**
+> - **D16 goes before D09, D10 and D12.** D15 is done, and this page reads no table and
+>   plays no video. The app's new screens wait for content later: D17 shows the catalogue
+>   as it stands, and D18 needs D09's `playback`. *(Flip: wait for D12's test series.)*
 > - **The reader-era screens that later prompts adapt stay, trimmed so they compile**, with
 >   `TODO(<feature>)` markers where they reached retired code: Search (D24), Updates and
 >   the alerts sheet (D22), M10 (D27), Profile and Your genres (D17, D25). *(Flip: delete
@@ -28,11 +73,11 @@ Read AGENTS.md first and follow it strictly. Do only what is on this page.
 >   Android, draws Material Symbols from its own font dependency
 >   (`@expo-google-fonts/material-symbols`), so nothing new is installed. *(Flip:
 >   `@expo/vector-icons`' MaterialIcons on Android.)*
-> - **ExtraBold uses Inter's 24pt cut**, because 800 is drawn only at 34 and 40 and
->   design § 4.1 gives titles of 22 and above the 24pt cuts; § 16's file list names only
->   the 24pt SemiBold and Bold. *(Flip: the 18pt ExtraBold.)*
-> - **Tab labels stay 12px, as built.** Design § 9 says 11 pt, and § 4.2 says "tab labels
->   11 as built", but `nav__label` draws 12. *(Flip: 11.)*
+> - **ExtraBold uses Inter's 24pt cut only**, because 800 is drawn only at 34 and 40, and
+>   design § 4.1 and § 16 give titles of 22 and above the 24pt cuts. *(Flip: the 18pt
+>   ExtraBold too.)*
+> - **Tab labels stay 12px, as built,** as design § 4.2 and § 9 now say. *(Flip: 11,
+>   Apple's minimum.)*
 > - **Every `Button` variant is 50 tall**, so buttons stacked together match (design § 9
 >   gives 50 for the primary; § 10.13's three sign-in buttons are all 50). *(Flip: the
 >   primary only.)*
@@ -44,20 +89,39 @@ Read AGENTS.md first and follow it strictly. Do only what is on this page.
 1. **D02 is done:** AGENTS.md is the micro-drama one, and the app is on `micro-drama` with
    a clean tree.
 2. **The owner has answered D01's questions 7 and 8** (the text-size caps and the type
-   rules); D02 recorded them. This page writes them into code.
-3. **Stages 1–3 are done through D15, or through D12** (the README's "Overlap"). This page
-   reads no new table: the order is the series', not a data need.
-4. **The iPhone runs Expo Go for SDK 57**, signed in to the same Expo account as the
-   terminal, and the old app's downloads are removed on every phone (Owner task 1).
+   rules): done on 2026-12-02, recorded in AGENTS.md (§ Accessibility, Decisions — D01's
+   answers). This page writes them into code.
+3. **D15 is done** (the README's order: D16 follows D15). D09, D10 and D12 may come later
+   (the first call): this page reads no table, so the order is the series', not a data
+   need.
+4. **The iPhone runs Talebrim's development build** (`com.talebrim.app`, since
+   2026-12-02; AGENTS.md § Running the development build on the phones) and reaches Metro:
+   `npx expo start --dev-client` with `REACT_NATIVE_PACKAGER_HOSTNAME` set to the PC's
+   Wi-Fi IPv4. No new build is needed. And the old app's downloads are removed on every
+   phone (Owner task 1).
 
 If any is false, say which and stop.
 
 ## Owner tasks for this prompt
 
-**1 · Remove the old downloads** (in the app as it is today, on the iPhone and on the
-itel) — *blocks this page's code reaching a phone; a minute each.* Profile → Downloads &
-offline storage → Remove all downloads. This page deletes the code that knows where those
-files are, so after it they would stay on the phone with nothing to remove them.
+**1 · Remove the old downloads** — *blocks this page's code reaching a phone; a minute
+each.* This page deletes the code that knows where the old app kept its downloaded
+chapters, so any left on a phone afterwards would stay there with nothing to remove them.
+Do it while the phone still runs today's app:
+- **The iPhone** (Talebrim's development build, connected to Metro): open Talebrim, tap
+  **Profile**, then **Downloads & offline storage**, then **Remove all downloads**. If the
+  row shows nothing downloaded, there is nothing to do.
+- **Expo Go on the iPhone** can't open the project any more, so it can't remove what it
+  kept. If you don't use Expo Go for anything else, press and hold its icon, tap **Remove
+  App**, then **Delete App**: its downloads go with it.
+- **The Android phone (the itel)**, which still has the read-and-listen app's build: open
+  **Settings**, then **Apps**, then **Talebrim**, then **Storage**, and tap **Clear
+  storage** (on some Android phones, **Clear data**). That removes the downloads and signs
+  that phone out; D32a installs the new build there.
+
+**Nothing else to set up.** D16 needs no key, account or download from the owner: the
+fonts are already on the PC (Part B, step 2), and `.env.local` holds every key the app
+reads (checked by name on 2026-12-03).
 
 ## Part A — retire the read-and-listen code (architecture § 16; README "Who builds what")
 
@@ -115,7 +179,7 @@ files are, so after it they would stay on the phone with nothing to remove them.
    | `src/lib/analytics.ts` (+ test) | Remove the events whose senders are gone (`chapter_opened`, `chapter_finished`, `continue_resumed`, `hero_opened`, `hero_swiped`, `handoff`, `paywall_shown`, `paywall_dismissed`, `download_requested`, `download_failed`, `download_removed`, `offline_chapter_opened`), `trackHandoffStart`, `trackHandoffLanded`, `StoryProps`, `restore_tapped`'s `paywall`, and the retired type imports |
    | `src/lib/query-keys.ts`, `src/lib/query-client.ts` (+ tests) | Remove the `book`, `chapters`, `readingPosition`, `downloads` and `audio` keys; `NEVER_PERSISTED` keeps `billing` |
    | `src/lib/__tests__/no-leaks.test.ts` | Drop the chapter-list, library and downloads cases |
-   | `src/app/+not-found.tsx`, `src/components/error-fallback.tsx` | "Go to Discover" goes to `/discover` (it went to `/`, which is now Watch) |
+   | `src/app/+not-found.tsx`, `src/components/error-fallback.tsx` | "Go to Discover" reaches `/discover`, not `/`, which is now Watch: the fallback's `router.replace("/")` becomes `router.replace("/discover")`, and so does the not-found screen's signed-in call to `routeAfterAuth()` once onboarding is done (before it, `routeAfterAuth()` still opens the genre picker). `routeAfterAuth()` itself keeps `POST_ONBOARDING_ROUTE` = `/`: after sign-in the app opens on Watch. D17 rebuilds the gate |
 4. **Kept, compiling, until their prompt.** After step 3 none of these imports a deleted
    file. Some are reached by no screen for a few prompts; that is expected, and each owning
    prompt adapts them (architecture § 16, "Adapt"):
@@ -141,9 +205,20 @@ files are, so after it they would stay on the phone with nothing to remove them.
    `--font-title-semibold` and `--font-title-bold` (*proposed*: Inter's 24pt cuts, for
    sizes of 22 and above). The colours are otherwise unchanged ("Nothing is added").
 2. **Fonts.** Add `Inter_18pt-Bold.ttf`, `Inter_24pt-SemiBold.ttf`, `Inter_24pt-Bold.ttf`
-   and `Inter_24pt-ExtraBold.ttf` from the same Google Fonts Inter download the 18pt files
-   came from (its `static/` folder; `assets/fonts/Inter-OFL.txt` covers them). If you can't
-   download them, ask the owner to put them there. Register them in `src/lib/fonts.ts` as
+   and `Inter_24pt-ExtraBold.ttf` to `assets/fonts/`, from the same Google Fonts Inter
+   download the 18pt files came from: `C:\Users\PC\Desktop\vibe coding\MOBILE
+   APP\fonts\Inter.zip`, whose `static/` folder holds all four (its
+   `static/Inter_18pt-Regular.ttf` matches the app's copy byte for byte;
+   `assets/fonts/Inter-OFL.txt` covers them). Extract only those four files, by name, and
+   check each copy's SHA-256 against the zip's. If the zip has gone, the owner puts them
+   there:
+   1. Open https://fonts.google.com/specimen/Inter in a browser and click **Get font**,
+      then **Download all**.
+   2. Open the downloaded zip and its **static** folder.
+   3. Copy `Inter_18pt-Bold.ttf`, `Inter_24pt-SemiBold.ttf`, `Inter_24pt-Bold.ttf` and
+      `Inter_24pt-ExtraBold.ttf` into `C:\Users\PC\Desktop\talebrim-app\assets\fonts\`.
+
+   Register them in `src/lib/fonts.ts` as
    `Inter-Bold`, `Inter-ExtraBold`, `Inter-Title-SemiBold` and `Inter-Title-Bold`
    (*proposed*), matching the tokens exactly. Delete every `Fraunces*`, `Literata*` and
    `AtkinsonHyperlegible*` file and its OFL file from `assets/fonts/`. `src/theme/
@@ -159,7 +234,8 @@ files are, so after it they would stay on the phone with nothing to remove them.
    rebuild, now `--font-title-bold` in champagne. `Heading` becomes Large title
    (`type-large-title font-title-bold`, champagne) and `Body` becomes Body (`type-body
    font-ui`). `_layout.tsx`'s `headerTitleStyle` and the welcome screen's two
-   `font-display` (D17 deletes that screen) move to Inter. Afterwards `rg
+   `font-display` (`src/app/(auth)/onboarding.tsx`; D17 deletes that screen) move to
+   Inter. Afterwards `rg
    "font-display|font-body|font-reader|text-reader"` over `src` finds nothing.
 5. **`src/theme/colors.ts`:** remove `readerLight`, `readerSepia`, `readerColors`,
    `nowPlayingGradient` and `heroCardFadeGradient`. Keep `collageFadeGradient` (the age
@@ -169,9 +245,10 @@ files are, so after it they would stay on the phone with nothing to remove them.
    `OVER_VIDEO_MAX_FONT_SCALE = 1.5`, *proposed* names). `Heading`, `Body`, `Button`,
    `StateScreen` and the tab bar use them.
 7. **Increase Contrast** (§ 3.3): `src/hooks/use-increase-contrast.ts` (*proposed*) reads
-   the system setting and its change event (React Native's `AccessibilityInfo`:
-   `isDarkerSystemColorsEnabled` on iOS, `isHighTextContrastEnabled` on Android — verify
-   both in RN 0.86). With it on, `muted` text becomes `body` at 80% and hairlines double;
+   the system setting and its change event (React Native 0.86.3's `AccessibilityInfo`,
+   checked on 2026-12-03: `isDarkerSystemColorsEnabled()` with `darkerSystemColorsChanged`
+   on iOS, `isHighTextContrastEnabled()` with `highTextContrastChanged` on Android). With it
+   on, `muted` text becomes `body` at 80% and hairlines double;
    scrims follow in D19. `StateScreen` and the tab bar's labels use it.
 
 ## Part C — icons (design § 7)
@@ -209,7 +286,8 @@ files are, so after it they would stay on the phone with nothing to remove them.
    circle mid-slide. Everything else stays: the spring, the stretch, Reduce Motion, the
    press sink, the glass. `GlassView` keeps `colorScheme="dark"`, which holds the glass
    dark over bright content, so § 3.3's light-appearance pair is never drawn while it
-   does: verify on an iOS 26 device when there is one.
+   does: verify on an iOS 26 device when there is one. The owner's iPhone XR can't run
+   iOS 26, so it draws the blur (`expo-blur`), and that is what this page's checklist sees.
 3. **The placeholders:** `src/app/(tabs)/index.tsx` (Watch, `// TODO(watch)`, D19),
    `discover.tsx` (`// TODO(discover)`, D24) and `my-list.tsx` (`// TODO(my-list)` for
    Saved, D22; `// TODO(progress)` for History, D21). Each is a `StateScreen` with the
@@ -225,9 +303,10 @@ Every other component in § 9 is built by the prompt that first draws it: the gl
 and the rail (D19), the episode tile and the sheets (D20), the comment row and composer
 (D23), the pill and the list row with their first screens.
 
-1. **`Button`:** labels Headline 17/600; every variant 50 tall; `audio` folds into
-   `accent`; `inverted` goes if nothing uses it after Part A. Disabled 40%; loading keeps
-   the label for screen readers.
+1. **`Button`:** labels Headline 17/600; every variant 50 tall (today the `btn` utility in
+   `global.css` sets `min-h-11`, 44); `audio` folds into `accent` and `inverted` goes,
+   with their `btn--audio` and `btn--inverted` utilities (only files Part A deletes use
+   either). Disabled 40%; loading keeps the label for screen readers.
 2. **`Chip`:** 32 visible in both variants, hit slop to 44.
 3. **`ProgressBar`:** 2 pt `ember` on a `body` 20% track by default (the `progress`
    utility); the scrubbing state is D19's.
@@ -267,10 +346,15 @@ and the rail (D19), the episode tile and the sheets (D20), the comment row and c
 - `rg -n "TODO\((watch|discover|my-list|progress|search|updates|alerts|unlimited)\)" src`
   lists exactly the markers this page added.
 
-## iOS checklist (the owner's iPhone, in Expo Go)
+## iOS checklist (the owner's iPhone, on Talebrim's development build)
 
-All of it runs in Expo Go (`npx expo start --go`); none needs a development build. The
-agent reads the app over Metro (AGENTS.md, "Learned on 2026-10-06" and "2026-10-07").
+All of it runs on the development build the iPhone already has; none needs a new build.
+The agent starts Metro (`npx expo start --dev-client`, with `REACT_NATIVE_PACKAGER_HOSTNAME`
+set to the PC's Wi-Fi IPv4) and the owner opens Talebrim and taps the server, or scans the
+connection QR code (AGENTS.md, "Learned on 2026-12-03"). Run it as the automated
+walkthrough: the agent drives and reads the app over Metro (AGENTS.md, "Learned on
+2026-10-06", "2026-10-07" and "2026-12-02": the target is `com.talebrim.app (iPhone)`, and a
+CDP client's `Origin` is Metro's own address), and the owner only taps when asked.
 1. The app opens, signed in, on the four-tab shell, with Watch selected.
 2. The tabs: SF Symbols, outline when idle and filled on the circle; the labels Watch,
    Discover, My List, Profile in Inter Medium; no serif anywhere (read every `Text`'s font
@@ -301,8 +385,9 @@ A Decisions entry in AGENTS.md, "D16 as built": the files removed and the test c
 before and after; the tokens and fonts added and removed; `Icon`, `ICONS` and the SF Symbols
 pin; the tab bar's four tabs and the re-tuned fade; `StateScreen`; the interim screens kept
 and their markers; the contrast pairs and the pinned gaps; what was seen on the iPhone and
-what wasn't. Update `docs/design-system.md` (Part F). Commit only if the owner asks. End the
-report with § Owner reminders' open items, one line each.
+what wasn't. Update `docs/design-system.md` (Part F). The report asks one thing about Git,
+the owner's approval (AGENTS.md § Committing and pushing to GitHub: `micro-drama` only,
+never `main`), and ends with § Owner reminders' open items, one line each.
 
 Do not:
 - uninstall `expo-audio` or `expo-keep-awake`, touch `patches/`, `app.json` or `eas.json`,
@@ -317,7 +402,9 @@ Do not:
 
 Sources: design § 3–§ 9, § 13, § 16; architecture § 3.1, § 8.1–§ 8.4, § 16; the README
 ("Who builds what", "Rules every prompt follows"); AGENTS.md § Styling Rules, § NativeWind
-Rule, § Style Exception Rules, § Accessibility and Decisions 2026-10-01 ("NativeWind's rem is
+Rule, § Style Exception Rules, § Accessibility, § Running the development build on the
+phones ("Learned on 2026-12-02" and "2026-12-03"), § Committing and pushing to GitHub, and
+Decisions 2026-10-01 ("NativeWind's rem is
 14 on native"), 2026-10-03 ("The tab bar's sliding circle"), 2026-10-07 ("Liquid Glass tab
 bar", "The circle bar on iOS"); `node_modules/expo-symbols` 57.0.3 (types, Android
 implementation) and `sf-symbols-typescript` 2.2.0; Expo's SDK 57 Symbols page,
