@@ -1868,6 +1868,101 @@ New entries go under a dated heading after the last one. A Decisions entry dated
     day, with D12's revised page, at the owner's "push it to GitHub"; the dashboard's two
     are not pushed, and both `main`s are untouched. D09's revised page and D10's page stay
     uncommitted: D09 waits for Cloudflare, and D10's is another session's.
+- **D13 as built.** Run on 2026-12-03 at the owner's "Yes, implement prompt D13", as
+  reviewed the same day (`prompts/drama/D13 — Money, app settings and viewer support.md`),
+  with "yes, run the test" for the walkthrough's throwaways and test series. Dashboard code
+  only: no migration, function or type change, and no app code. Built before D09, D10 and
+  D12: the owner said yes to the page's first call, and the series README's D13 row says so.
+  The owner flipped none of the other calls.
+  - **The screens,** each with its loading, empty, failed-read and error states, in the menu
+    after Tags (Money, Viewer support, App settings, then Settings): `/money` (Coin packs;
+    one form of Daily reward, Free after a wait and Coins; Reward tasks), `/app-settings`
+    (Defaults for new series, Posters read-only, The app, Social proof) and `/viewers` with
+    `/viewers/<id>` (Coins, Lots, History, Unlocks, Plan, Adjust coins).
+  - **For D14, D26, D28 and D33, exactly as built:** reads in `lib/money-queries.ts`
+    (`getAppConfig`, `getCoinPacks`, `getRewardTasks`, `getViewerSummary`); one strict
+    schema per form in `lib/money-schema.ts`, shared by the form and its action; actions
+    `saveCoinPack(input, "create" | "update")`, `setCoinPackActive`, `updateMoneySettings`,
+    `saveRewardTask(input, "create" | "update")`, `setRewardTaskActive`
+    (`app/actions/money.ts`), `updateAppConfig` (`app-config.ts`, the one D14 extends) and
+    `adjustViewerCoins` (`viewers.ts`, which calls `admin_adjust_coins()` and logs nothing).
+    Activity entries as the page proposed: "Coin pack {id} added", "… updated", "… turned
+    on", "… turned off", "Money settings updated", "Reward task {slug} added" (and the same
+    three), "App settings updated".
+  - **Settled at the build,** different from the page or left open by it: on and off are
+    switches in the tables, as Tags' are, not dialog fields, and a new pack or task is saved
+    off; "Best value" is a switch; a task's label holds 60 characters and its description
+    160 (*proposed*); the Coin packs card sits above the settings form and Reward tasks
+    below it, so a dialog's submit never reaches the form; Viewer support writes times in
+    UTC, the same on server and browser, rather than formatting after mount; the viewer page
+    calls `requireAdmin()` itself, beside its Clerk lookup; the two dialogs share
+    `components/money/dialog-fields.tsx`.
+  - **The walkthrough** (headless Edge over CDP on the dev server, the live database, a
+    throwaway admin and viewer with unguessable `example.com` addresses signed in by ticket,
+    a scripted test series, test rows prefixed `d13test`): **92 checks passed, none
+    failed.** 70 as the admin: the menu's order; every refusal on the page (a capital in a
+    product id, six ladder values, 0 expiry days, 60%, 169 hours, a second first top-up
+    pack, a second daily watching task, a malformed version and Clerk id) with nothing
+    saved; each confirm in the page's words; one activity entry per change, the adjustments'
+    the function's; the social-proof merge keeping the other keys; +100 bought, +50 earned
+    (its lot expiring 30.000 days on), −30 bought, a removal of 1,000 earned refused; the
+    viewer's own unlock of episode 2 shown under Unlocks and History; no account, a wrong
+    shape; Series, Tags, Settings, Stories and Home as before. 10 for admins only (signed
+    out 307 to the sign-in on all four routes; the viewer on `/not-authorised`; its token
+    refused both functions, 403 `42501`); 3 failed reads (the dev server pointed at an
+    unreachable address: each screen's error card with Try again, no empty state); 2
+    re-checks of the last two fixes; 7 at cleanup. The loading skeleton was caught on a
+    client-side navigation.
+  - **Fixed after the screenshots:** "Pays 10" wrapped under a watching task's coins; the
+    empty version field's placeholder read "1.0.0", like a version set (now "None"); the
+    discount's helper said "price" (now "coins").
+  - **Left clean:** the viewer went through `delete-account` (its coin, unlock and claim
+    rows with it), then the test series, the `d13test` packs and tasks, `app_config`
+    restored to its saved row and compared, the throwaway admin's 20 activity entries, and
+    the admin. Every count matched the start; no stats, alert or count row for the test
+    series stayed; Clerk answered 404 for both.
+  - **Gates:** the dashboard's `typecheck`, `lint` (0 errors, its 4 warnings) and `build`;
+    both type generators match the committed files (the dashboard's without `--schema`);
+    `drama_coins` 339 of 339 and `drama_rewards` 385 of 385 live; no "price" in the new
+    files but the note and comments.
+  - **For later walkthroughs:** stopping the dev server's background task leaves Next's own
+    server listening on 3000; stop the listener by its command line before starting another.
+  - **New words for the owner's review,** beyond the page's: "Use the product id you'll give
+    it in both stores. It can't change once saved."; "Its product id stays as it is: both
+    stores know the pack by it."; "Bonus coins are bought coins too, so they never expire.";
+    "Offered only to a viewer who has never bought coins. One can be on at a time."; "Shows
+    “Best value” on this pack in the app."; "Coin pack added. It's off until you turn it
+    on."; "Another pack already uses this product id."; "Earned coins for each day in a row,
+    then Day 1 again. A change reaches the next claim."; "How many single missed days a
+    streak survives in any 7 days."; "One locked episode of a series opens free after the
+    wait. Subscribers don't need it."; "Off the coins for unlocking the rest of a series at
+    once, 0 to 50. Reaches the next quote."; "Only things done inside the app. It's saved
+    off, so you can check it first."; "Claims already made keep what they paid. A change
+    reaches later claims."; "What viewers read in Rewards."; "Follow series", "Finish
+    episodes"; "Pays at most {cap} coins, whatever is set here: a fourteenth of the daily
+    reward's week."; "A follow task is once only: a daily one would pay every day for the
+    same follows."; "Once each day, counting the episodes finished that day. One daily
+    watching task can be on at a time."; "Once per viewer, counting every episode they've
+    finished."; "Another task already uses this slug."; "Every poster address starts with
+    this. Changing it needs a developer."; "Older apps ask their viewer to update. Leave it
+    empty and every version is fine."; "Write it as 1.2.3, or leave it empty"; "Below these,
+    the app shows no number. Every number it shows is real." and the six thresholds' labels;
+    "One viewer's coins, unlocks and plan, by Clerk id. No email, name or photo."; "Clerk
+    has no account with this id, but these rows remain."; "Couldn't check the account with
+    Clerk. Coins can be adjusted once it answers: reload the page to try again."; "That
+    isn't a Clerk user id"; "Never bought"; "The newest 100."; "The change and its reason go
+    in the viewer's coin history."; "Check the change"; "Coins added. Available now: {n}.";
+    "Nothing was saved. Reload the page and try again."; "Enter a whole number from {min} to
+    {max} for {label}".
+  - **Found, not changed:** an admin adjustment's lot reference is a random id, which tells
+    support nothing; Viewer support shows it as stored.
+  - **Not done yet:** the owner's own walkthrough at `http://localhost:3000` (their coin
+    packs and reward tasks, owner tasks 1 and 2, whenever they have them), and Part G:
+    talebrim.com doesn't have these screens until the owner says to move `main`.
+  - **Committed** on 2026-12-03 at the owner's "commit D13", before their walkthrough: two
+    commits on `micro-drama` (the series README's D13 row, then this entry) and two on the
+    dashboard's `dev` (the screens with their reads, actions and schemas; its AGENTS.md
+    notes). Nothing is pushed, and both `main`s are untouched.
 
 ---
 
