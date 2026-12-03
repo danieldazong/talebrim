@@ -947,6 +947,13 @@ request, no summarising what the diff shows.
 When a feature is finished, end the report with its one Git question (§ Committing and
 pushing to GitHub), then § Owner reminders' open items, one line each.
 
+**No pop-up questions** (the owner, 2026-12-03). Never ask through the question dialog (the
+`AskUserQuestion` tool), during a prompt, a phone walk-through or anything else. When the
+owner has to do something (a tap on the phone, a setting, a dashboard step) or decide
+something, stop the work and say it in the chat: exactly what to do, where, and why in one
+line, then ask them to reply "done" once it is finished (for a decision, the
+recommendation first and the exact words to reply). Wait for that reply before going on.
+
 ---
 
 ## Committing and pushing to GitHub
@@ -2338,6 +2345,10 @@ New entries go under a dated heading after the last one. A Decisions entry dated
     guide; this entry, with the 2026-12-03 phone notes; the no-pop-up rule). The dashboard
     had nothing to commit. Both `main`s are untouched. D09's and D10's revised pages stay
     uncommitted: they are other sessions' work.
+- **No pop-up questions.** On 2026-12-03, after D16's phone walk-through, the owner asked
+  that nothing be asked through the question dialog again: when they must act or decide,
+  the agent stops, writes the step in the chat and waits for "done". § Communication Style
+  holds the rule.
 
 ---
 
