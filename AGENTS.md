@@ -774,7 +774,15 @@ npx expo export --platform ios --no-minify --no-bytecode --output-dir <folder>
 ```
 
 Export one platform at a time: two at once ran out of memory ("Learned on 2026-10-06").
-It takes about a minute and a half and needs no phone.
+It takes about a minute and a half and needs no phone. If Node crashes at the end before
+the bundle is written (it did once, D16), run it again with
+`NODE_OPTIONS=--max-old-space-size=6144`.
+
+**After moving or deleting a route,** regenerate `.expo/types/router.d.ts` before trusting
+typecheck: a running dev server's watcher adds new routes but never drops deleted ones
+(D16), so a link to a removed screen still typechecks. Restart Metro, or run the CLI's own
+`regenerateDeclarations()` (`@expo/router-server/build/typed-routes`, resolved from
+`node_modules/expo/node_modules/@expo/cli`) with `EXPO_ROUTER_APP_ROOT` set to `src/app`.
 
 Do not disable a rule to silence an error; fix the cause. An inline disable needs a
 justification comment. Do not reformat files you did not otherwise change.
@@ -871,6 +879,53 @@ for SDK 58, and Apple allows only the latest Expo Go on a device.
 - **The owner's iPhone is an XR, which can't run iOS 26** (Apple's iOS 26 starts at the
   iPhone 11). It draws the tab bar's pre-26 blur (`expo-blur`), never Liquid Glass, so a
   Liquid Glass check needs a newer iPhone.
+
+**Learned on 2026-12-03 (D16's walk-through):**
+- **Press only inside the control.** Over CDP, call the `onPress` found in the chosen
+  control's own subtree, never one found among its neighbours: a search that also walked a
+  control's siblings pressed the Privacy Policy link (Safari opened) and the alerts
+  sheet's Turn off.
+- **Reduce Motion is read at launch.** Reanimated's `useReducedMotion()` keeps the value
+  the app started with: a Reduce Motion check changes the setting first, then the owner
+  closes and reopens the app.
+- **Text size has two switches.** The owner's iPhone runs at "Small" (scale 0.88). A
+  per-app size (Settings › Accessibility › Per-App Settings) overrides the main Larger
+  Text slider: when a text-size check doesn't move, look there.
+- **Signing out releases the phone's alerts.** After a walk-through that signs out, the
+  owner signs back in and turns New chapter alerts on, and the agent confirms the iPhone's
+  row in `push_tokens` (a count, `platform = 'ios'`). Once, after alerts were turned off by
+  mistake, the first "Notify me" didn't reach the server and a second toggle did.
+- **A route by link** is `talebrimapp://<route>` (the app's scheme); over CDP,
+  `Linking.openURL()` opens one as a tapped link would.
+
+**Learned on 2026-12-04 (D17's walk-through, driven from the PC):**
+- **The owner wants the walk-through driven from the PC** ("take control of my iphone and
+  automate the whole step … just tell me to click on something then you do the rest",
+  2026-12-03): press the app's own controls over CDP, sign test accounts in, and ask only
+  for what needs hands (an iOS setting).
+- **Restart the JavaScript with the inspector's `Page.reload`** (React Native DevTools'
+  reload, sent on the target's socket): it worked three times on the development build;
+  the target is back in about 5 seconds, then wait until `__r` and a fiber root exist.
+  Metro's own "reload" broadcast (the terminal's r) reaches its socket, but the
+  development build ignores it. A reload is not a native cold start.
+- **The app's Stack sits under expo-router's `__root`:**
+  `navigationRef.getRootState().routes[0].state` holds `(tabs)`, `sign-in` and the rest.
+- **Expo's `fetch` doesn't use `XMLHttpRequest`,** and supabase-js keeps its own reference
+  to `fetch`: to see what each request carries, wrap the client's `accessToken` for a
+  moment.
+- **A link to a screen the navigator doesn't hold is ignored while the app runs**
+  (expo-router's linking returns early): the viewer stays put.
+- **Talebrim has its own text size on the owner's iPhone** (Settings › Accessibility ›
+  Per-App Settings › Talebrim, "Small", 0.882): the main Larger Text slider doesn't reach
+  it.
+- **The phone's everyday account isn't the developer address,** so the owner-only probe
+  is hidden on it. With the owner's yes, a one-time Clerk sign-in ticket
+  (`POST /v1/sign_in_tokens`, 60 seconds, passed straight into the app's
+  `signIn.create({ strategy: "ticket" })`, never printed or saved) signs the phone into an
+  account with no typing; the phone went back to its own account the same way.
+- **`useAuth().isLoaded` reads false for a moment at every sign-in and sign-out** (clerk-js
+  sets the session to `undefined` first): never unmount anything on it
+  (`useClerkLoaded()`).
 
 ### The Android phone
 
@@ -2349,6 +2404,181 @@ New entries go under a dated heading after the last one. A Decisions entry dated
   that nothing be asked through the question dialog again: when they must act or decide,
   the agent stops, writes the step in the chat and waits for "done". § Communication Style
   holds the rule.
+
+---
+
+## Decisions — 2026-12-04
+
+- **D17 as built.** Run on 2026-12-03 and 04 at the owner's "implement it", as reviewed on
+  2026-12-03 (`prompts/drama/D17 — Age check and Update required screens — The catalogue,
+  guests and the age check.md`). App code only: no database, function, native, `app.json`
+  or `eas.json` change, and no new build. Precondition 4 was false (`max_connections` 60,
+  Nano): the owner replied "run on t3.nano, yes, run the test". The owner flipped none of
+  the page's calls.
+  - **The catalogue in the app:**
+    - `types/series.ts`: `SeriesRow` and `EpisodeRow` (`Pick`s of the views' rows with `id`
+      made non-null; the fetchers drop a row without one), `parseSeriesTags()` (`{ id,
+      slug, label, kind, sort }` in order, a malformed entry dropped) and
+      `parseReaderConfig()` (null for a non-object; each key null when missing, mistyped
+      or blank; `social_proof` always an object of six nullable numbers).
+    - Query-key roots (`lib/query-keys.ts`): `series` (`list()`, `detail(id)`), `episodes`
+      (`bySeries(id)`), `config`, persisted; `likes`, `progress`, `follows`, `tastes`,
+      `rewards`, each `all(userId)`, persisted in the viewer's bucket; `billing`, `coins`,
+      `unlockQuote`, `comments`, never persisted (`NEVER_PERSISTED` lists all four;
+      `query-client.test.ts` pins each). The read-and-listen keys stay until D22 and D24.
+    - `lib/queries/series.ts`: `seriesListOptions()` (`id, title, logline, synopsis,
+      poster_path, release_status, feature_rank, published_at, tags, episode_count,
+      free_episode_count, latest_episode_at`; `feature_rank` nulls last, then
+      `published_at` newest, then `id`, at most 200), `seriesDetailOptions(id)` (the same
+      columns, null when not published) and `episodesBySeriesOptions(id)` (`id, series_id,
+      number, title, access, duration_seconds, published_at, has_captions, like_count,
+      comment_count`, by number). `lib/queries/config.ts`: `readerConfigOptions()` (an hour
+      fresh). Columns no screen draws yet are left out (`slug`, `maturity`, the poster's
+      size, `coins_per_episode`, the languages, the two timestamps, `thumbnail_seconds`):
+      a later prompt adds one when it draws it, as D24's page says.
+    - `lib/posters.ts`: `posterUrl(domain, path)`, null for either missing, a trailing
+      slash dropped. Not in the bundle yet: nothing imports it until D19 and D24.
+  - **The catalogue sync:** topic `drama_catalog`, event `catalog_changed`.
+    `parseCatalogChange()` needs a non-empty `series_ids` and `episode_ids` as a list or
+    null, ignores every other key (`id` included), and is null, refresh everything, for
+    anything else. `invalidateCatalog()`: always `series.list`; each named series'
+    `series.detail` and `episodes.bySeries`; null: the `series`, `episodes` and `config`
+    roots. Signed in, the channel as before (`catalogChannelStatus()` keeps its last
+    status for the probe); a guest joins nothing and refreshes everything at each start
+    in the foreground and each return to it. The legacy library and updates predicates
+    went, with three tests that pinned them; `catalog-sync.test.ts` is new.
+  - **The age check and the gate:**
+    - The `device` store (`store/device-store.ts`, key `talebrim.store.device`, version 1,
+      `ageCheckPassed` only, registered with the hydration gate; sign-out never clears it)
+      replaced `splash-store` (deleted).
+    - `app/age-check.tsx`, as the [First launch] board draws it. Measured on the XR at its
+      own text size: the collage 0–400 (`CoverCollage` gained `height` and `logo`), the
+      mark 40 × 36 at (24, 404), the title at 460, the line at 545, "I'm 18 or older" 50
+      tall at 702, "I'm under 18" 44 tall at 760 (`Button`'s `text` variant,
+      `btn--text`), the footnote at 814, ending at the bottom safe area. "I'm 18 or older"
+      saves the answer and sends `age_check_passed`; "I'm under 18" sends
+      `age_check_failed` and shows the exit in place, nothing saved.
+    - The gate (`app/_layout.tsx`): `!ageCheckPassed` shows `age-check` alone;
+      `ageCheckPassed` shows `(tabs)`, `search`, `your-genres`, `sign-in` and `verify`
+      (both `presentation: "modal"`), and inside it `isSignedIn` guards `subscription`,
+      `updates`, `support` and `alerts`; `sso-callback` and `health` stay outside. Passing
+      the check lands on Watch with no `unstable_settings`. `useOnboardingComplete()`
+      went; `useOnboardingSync()` stays; `useAlertTaps()` takes `isSignedIn`.
+    - Retired: `(auth)/_layout.tsx`, `onboarding.tsx`, `genres.tsx`, `images.covers` and
+      its four files; `sign-in.tsx` and `verify.tsx` moved to `app/` with `git mv`.
+      `+not-found` and the error fallback go to `/age-check` before the check, `/discover`
+      after.
+  - **Guests and `requireAccount()`:** `useRequireAccount()`
+    (`hooks/use-require-account.ts`) is true when signed in; otherwise it sends
+    `signin_prompt_shown { reason }`, keeps the reason and `usePathname()` in memory
+    (`lib/auth-routing.ts`: `SIGN_IN_REASONS`, `isSignInReason()`,
+    `rememberSignInPrompt()`, tested), pushes `/sign-in?reason=…` and is false.
+    `routeAfterAuth(sessionId)` acts once for each new session (Android finishes a Google
+    or Apple sign-in twice), sends `signin_completed { reason }` when a prompt asked, and
+    closes the sign-in screens: `dismissTo(opener)`, else `dismissAll()` while
+    `canDismiss()`, else `replace("/")`. A viewer already signed in when sign-in opens is
+    sent back at once. Profile for a guest: the line and the ember "Sign in"
+    (`requireAccount("profile")`); hidden: the upsell, Manage subscription, Restore, the
+    alerts row, Help with its heading, Development, Sign out, Delete account and the
+    restore line; kept: Your genres, Usage analytics, Terms, Privacy, the version.
+  - **The update screen:** `lib/app-version.ts`'s `isBelowMinimum()` (part by part, as
+    numbers; false for anything missing or malformed, tested); `RootNavigator` draws
+    `components/update-required.tsx` in place of the stack when
+    `nativeApplicationVersion` is below `min_supported_app_version`. "Update" opens
+    Google Play on Android; on iOS it waits for the app's id (`// TODO(store-link)`,
+    D34).
+  - **The probe** (`app/health.tsx`): a Catalogue section (series, episodes cached, the
+    minimum, the poster host, the channel) and "Ask the age check again". Being outside
+    the gate, the probe hands over to the age check itself when the answer is cleared.
+  - **Found at the walk-through, and fixed:** signing out on Profile came back on Watch.
+    `AuthedQueryProvider` and `AuthGate` rendered nothing while `useAuth().isLoaded` was
+    false, which Clerk reports for a moment at every sign-in and sign-out, so the whole
+    app unmounted and started again; a guest signing in over a series player (D20) would
+    have lost it. Both now wait for Clerk's first load only (`hooks/use-clerk-loaded.ts`:
+    `useClerk().loaded` through `useSyncExternalStore`), and the cache bucket follows
+    `userId ?? null`. Proven on the phone: reader B's, the developer account's and a
+    Google account's sign-outs stayed on Profile, and sign-ins kept the same tabs.
+  - **Different from the page:** `dismissAll()` rather than `dismiss()` in a loop (the
+    router runs a dismissal after the next render, so the loop could never end); a
+    guest's link to an account-only screen leaves the viewer where they are, not on Watch
+    (expo-router ignores a link to a screen the navigator doesn't hold, which no anchor
+    changes), and nothing opens; guests also catch up at each start, as a join does; the
+    guest line ends with a full stop; `genres_saved`'s `from` lost `onboarding` with the
+    genre picker.
+  - **Gates:** `typecheck` and `lint` clean; 405 tests in 33 suites (374 in 28 before:
+    `catalog-sync`, `auth-routing`, `posters`, `app-version` and `types/series` are new).
+    Both exports, one at a time, hold no "Read it.", no genre picker, no `splash-store`
+    and no jpg (the four covers were the only ones); they predate the sign-out fix, which
+    touched no platform file. The route types were regenerated with the CLI's own module.
+  - **HTTP proofs, 23 of 23,** from a scratch script with a throwaway viewer (Clerk Backend
+    API, deleted, 404): as a guest and as the viewer, the app's exact selects on both
+    views (the columns read from its source), `reader_config()`, the tags through
+    `parseSeriesTags()`, episodes 1 free and 2 locked with 0 likes and comments, no vendor
+    id; the guest refused the `series` table (401); `posterUrl()`'s address 200,
+    `image/webp`, `max-age=31536000`. Requests took 330 to 530 ms on Nano.
+  - **The iPhone** (the XR on its development build, over Metro, driven from the PC; the
+    owner did the text size, and on their own a sign-out and a Google sign-in):
+    1. A first launch (the saved answer removed, the JavaScript reloaded): the age check,
+       its five strings and nothing else, the title a heading, Inter only, the layout
+       above, the links to `talebrim.com/terms` and `/privacy`.
+    2. At 2.643× (Talebrim's own per-app size) the content is 1,338 points on an 896
+       screen and scrolls; nothing leaves the width, and at the end both buttons and the
+       footnote are on screen.
+    3. "I'm under 18": the exit, two strings, nothing to press, nothing saved; after a
+       reload, the question again.
+    4. Passing lands on Watch, saved; the four tabs each open and select; the probe (the
+       developer account, by ticket) read 1 series, 0 episodes cached, minimum none, the
+       poster host, `SUBSCRIBED`, and its button brought the check back; passing it
+       landed on Watch.
+    5. Signing out from Profile: a guest on Profile, no age check, the line and an ember
+       "Sign in" (50 tall), none of the hidden rows.
+    6. As a guest: the cache held the test series, its episodes and the settings, three
+       requests with no token; `talebrimapp://subscription` opened nothing; two real
+       returns to the app ran one catch-up each, every catalogue query refetched within
+       1.5 s.
+    7. Reader B through the modal (`reason` `profile`): back on Profile with the account
+       card, the modal closed; `signin_prompt_shown` and `signin_completed`, both
+       `profile`. The owner's own Google sign-in through it sent the same pair.
+    8. Signed in, a logline change reached the cached row 1.2 s after the broadcast
+       arrived (the 750 ms batch, then the request).
+    9. The minimum at 99.0.0: after a return (signalled, not a real one) the update screen
+       stood in place of everything, no button on iOS. Offline with no settings in memory
+       it gave way to the tabs; online again it returned. Cleared: gone at the next
+       return.
+    10. LogBox empty, no red box, since the last reload.
+    11. Originality: the words are design § 11.3's and Talebrim's own; the look is the
+        board's.
+    12. Put back: the phone on its own Google account (by ticket), New chapter alerts on
+        through Profile's sheet (iOS already allowed them), one iOS row in `push_tokens`
+        for that account.
+  - **Not seen:** Android (D32a); a native cold start read by the agent (restarts were the
+    inspector's reload of the JavaScript; the owner's own first launch after D17 reached
+    the phone did pass the check: its saved answer was there at the first read); a
+    cold-start link; a real return for the update screen; Apple sign-in.
+  - **Test data, made and removed:** the test series (published, a 1 × 1 WebP test file,
+    tag `d17-test-genre`, two `ready` videos with fake ids, episodes 1 free and 2 locked),
+    a logline change, the minimum at 99.0.0. Afterwards no series, episode, video, tag,
+    link, poster file, stats, alert, count or activity row remained; the minimum is null;
+    the live counts matched the start (1 draft series, 0 published, 0 episodes, 0 active
+    tags).
+  - **Left for the owner:** Talebrim's own text size came back at 0.823 (one notch smaller
+    than its 0.882): Settings › Accessibility › Per-App Settings › Talebrim › Larger Text,
+    one notch to the right.
+  - **New words, copy for the owner's review:** "Stories worth staying up for";
+    "Talebrim's series are made for adults. Are you 18 or older?"; "I'm 18 or older";
+    "I'm under 18"; "By continuing you agree to the Terms of Use and Privacy Policy.
+    Talebrim collects anonymous usage data to improve the app, which you can turn off in
+    Profile."; "Talebrim is for adults"; "Talebrim's series are made for people 18 and
+    older."; "Update Talebrim"; "This version of Talebrim is no longer supported. Update
+    the app to keep watching."; "Update"; "Sign in to save series, unlock episodes and
+    keep your coins."; "Sign in".
+  - **Committed and pushed** on 2026-12-04 at the owner's approval: five commits on
+    `micro-drama` (D17's revised page with the series README's D17 row; the catalogue
+    queries, keys and sync; the age check, the gate, guest sign-in and the update screen;
+    the fix that keeps the app mounted while Clerk switches accounts; this entry, with the
+    phone notes of 2026-12-03 and 04). The dashboard had nothing to commit. Both `main`s
+    are untouched. D09's and D10's revised pages stay uncommitted: they are other
+    sessions' work.
 
 ---
 
