@@ -54,7 +54,7 @@ the schema.
 | D15 | Dashboard: the public pages | dashboard | Privacy, Terms, Community guidelines (new), Help and Delete account drafted; published at D34 | D14 |
 | **Stage 4** | **The new app** (branch `micro-drama`) | | | |
 | D16 | App: design tokens and the shell | app | Inter and the tokens, the four tabs, the route skeleton, the reader and audio code retired, with the modules that can't compile without it (Library, Continue, Picked for You: rebuilt by D21, D22 and D24) | D15 (or D12, see below) |
-| D17 | App: the catalogue, guests and the age check | app | Series and episode queries, the new catalogue sync, guest mode, the age check, `requireAccount(reason)` | D16 |
+| D17 | App: the catalogue, guests and the age check | app | Series and episode queries, the new catalogue sync, guest mode, the age check, `requireAccount(reason)` | D16 (it may go before D09, D10 and D12, its checks on a scripted test series: D17's first call) |
 | D18 | App: the player engine and the new development builds | app | `expo-video`, the player pool, playback tokens, `expo-audio` removed, the iOS development build (Android's is D32a's) | D17; approvals; the Apple Developer Program for the build |
 | D19 | App: the Watch feed, its rail and likes | app | The feed, the overlay, the five-control rail, likes and double-tap, Share | D18 |
 | D20 | App: the series player, the Episodes sheet and auto-advance | app | The series player, the chapter card, the Episodes sheet | D19 |
