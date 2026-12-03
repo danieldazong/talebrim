@@ -2018,6 +2018,111 @@ New entries go under a dated heading after the last one. A Decisions entry dated
   GitHub holds the words and the steps; "dev/main" in them means the working branches, as
   at D05. Committed and pushed the same day at the owner's approval: two commits on
   `micro-drama`, the D11 and D13 entries' "not pushed" corrected, then this rule.
+- **D14 as built.** Run on 2026-12-03 at the owner's "implement prompt D14", as reviewed the
+  same day (`prompts/drama/D14 — The moderation queue.md`), with "Yes, run the test" for the
+  walkthrough's throwaways, its test series and comments switched on while it ran. Dashboard
+  code only: no migration, function or type change, and no app code. The owner flipped none
+  of the page's calls, so D14 went before D12 and made Home's card.
+  - **Part A held:** the five admin functions, the comment columns and the filter are as D08
+    built them, with `admin_resolve_report()` as the wording fix replaced it; no later
+    migration touches them.
+  - **The screens:** `/moderation` (Waiting, Hidden and removed, By viewer; `?view=hidden`
+    and `?view=viewer&viewer=<id>` keep the view), App settings' Comments card, Home's
+    "Series: needs attention" card with its one row, and Moderation in the menu after Viewer
+    support (`MessageSquareWarning`, no badge).
+  - **For D12, D23 and D34, exactly as built:** reads in `lib/moderation-queries.ts`
+    (`getModerationQueue`, `getModeratedComments`, `getViewerComments`, `getReportsWaiting`,
+    `getCommentsEnabled`, `getCommentSettings`); actions in `app/actions/moderation.ts`
+    (`resolveReport({ reportId, action, suspendDays })`, `restoreComment({ commentId })` and
+    `liftSuspension({ userId })`, each one function call with no log of its own,
+    revalidating `/moderation` and `/`); the Comments card saved by `updateAppConfig` with
+    the rest of App settings, one activity entry per part changed and never the words; types
+    in `types/moderation.ts`; `lib/age.ts`, `components/shell/local-time.tsx` and
+    `components/shell/reports-waiting-row.tsx`. Home's card is D14's: D12 adds its four
+    kinds to it, each read beside `getReportsWaiting()`.
+  - **Settled at the build,** different from the page or left open by it:
+    - "Show more" reads through a fourth action, `loadViewerComments()`, which writes
+      nothing and revalidates nothing;
+    - 7 days is chosen when the suspend dialog opens;
+    - Hidden and removed merges two lists of at most 200 each, so a full one says "The
+      newest 200 of each.";
+    - the Blocked words box is stored as the filter reads an entry (zero-width characters
+      out, runs of spaces as one, trimmed), without empty lines and repeats in any case, at
+      most 2,000 lines of 100 characters (*proposed*);
+    - when one save needs more than one confirm they queue, the comment switch's first and
+      the version's last;
+    - `PageHeader`'s `subLine` takes a node, so Moderation's status line holds its link;
+    - Home's row has no kind pill: "3 reported comments waiting", "oldest 5 h", and the
+      `Over 24 hours` pill;
+    - a full load streams Moderation's own skeleton, and a click on the dev server shows
+      Home's first, since the dev server doesn't prefetch.
+  - **The walkthrough** (headless Edge over CDP on the dev server, the live database read
+    through `db query --linked`, a throwaway admin and four viewers with unguessable
+    `example.com` addresses, a scripted test series published while it ran): **117 checks
+    passed, and two failed** on the script's own read of a page mid-reload, re-checked
+    passing on a settled page; with 9 checks of the age words at their boundaries.
+    - Part 1 (58): comments off refused a post (`comments_off`); turning them on asked in
+      the page's words, with the empty-list line, and logged "Comments turned on" alone; one
+      report showed B as Visible with its reason, and Home as "1 reported comment waiting",
+      "oldest 1 min"; three reports hid A, which left a guest's feed and showed in both
+      lists; Keep; Remove and suspend for 1 day (A removed, its three reports closed, the
+      author suspended for 86,392 seconds and refused); a stale tab's Keep answered "Another
+      decision was made on this comment first." and changed nothing; Restore kept the
+      suspension; the lift let the author post again; one activity entry per decision, none
+      naming a viewer.
+    - Part 2 (23): the filter, with a nonsense test word made at random and written to no
+      file (refused in any case, never as part of a word, and gone once removed); the
+      per-minute limit at 2 (the third quick post `rate_limited`); a failed decision offline
+      (the row kept, the reason above its buttons); App settings' other cards. Its loading
+      check caught Home's skeleton, so a re-check (5) caught Moderation's own on a full
+      load, with the 1-day choice and Cancel deciding nothing.
+    - Admins only (7): signed out 307 to the sign-in, a viewer on `/not-authorised`, and the
+      five functions refusing a viewer's token (403, 42501). Failed reads (8): each view,
+      Home's card and App settings showed their error card with Try again and no empty
+      state.
+  - **Not seen live:** the `Over 24 hours` pill, which needs a report a day old; its rule is
+    checked at its boundaries.
+  - **Left clean** (18 checks): comments off and `app_config` the saved row again, through
+    the screen (its off confirm read); the four viewers through `delete-account`, their
+    comments, reports and names gone and the queue empty through the function; the test
+    series with its alerts, the throwaway admin's activity entries, and the admin. Every
+    count matched the start, and Clerk answered 404 for all five.
+  - **Gates:** the dashboard's `typecheck`, `lint` (0 errors, its 4 warnings) and `build`;
+    both type generators match the committed files; `drama_comments` 569 of 569 live, before
+    and after.
+  - **The starter word list** for owner task 2 is a file outside both repositories, its path
+    given in the report and nowhere else. No real word went into the dashboard's list.
+  - **New words for the owner's review,** beyond the page's: "Viewers comment under each
+    episode. Their reports go to Moderation."; "Off, the app shows no comments and nobody
+    can post one. Nothing is deleted."; "For each account."; "For each account, in any 24
+    hours."; "One word or phrase per line"; "Keep the list to 2,000 lines"; "Keep each line
+    to 100 characters"; "Turn comments on", "Turn comments off"; "Couldn't check whether
+    comments are on."; "Reported by 1 viewer, 5 h ago", "Reported by 3 viewers, the first 5
+    h ago"; "Remove this comment?", "Viewers won't see it. It can be restored from Hidden
+    and removed."; "Remove this comment and suspend its author?", "Viewers won't see it, and
+    its author can't comment for the time you choose. A longer suspension they already have
+    stays. It can be restored from Hidden and removed."; "Suspend for"; "Remove and suspend
+    for 7 days"; "Couldn't reach the server. Check your connection and try again."; "This
+    decision couldn't be read. Reload the page and try again."; "This comment is already
+    visible."; "This comment no longer exists."; "Comment restored. Its author's suspension
+    stays."; "Suspension lifted. They can comment again."; "This viewer's suspension had
+    already ended."; "Removed {date}", "Hidden {date}"; "The newest 200 of each."; "Show
+    comments"; "No comment name"; "0 likes · 3 reports"; "What", "Waiting", "Action";
+    "Couldn't load the reports".
+  - **Found, not changed:**
+    - "Remove and suspend" says "can't comment for 7 days" even when a longer suspension
+      already runs (the page's words); its dialog says the longer one stays.
+    - Home counts the waiting comments through `admin_moderation_queue('open')`, which
+      returns each one with its text: light while the queue is small, and a count-only
+      function would be D08's to add if it grows.
+    - On the dev server, a click to any dashboard route shows Home's skeleton until the
+      route's own loads; production prefetches each route's loading state.
+  - **Not done yet:** the owner's own walkthrough and the word list (owner tasks 1 and 2),
+    and Part F: talebrim.com doesn't have Moderation until the owner says to move `main`.
+  - **Committed and pushed** on 2026-12-03 at the owner's approval: one commit on
+    `micro-drama` (this entry) and two on the dashboard's `dev` (the screen, the Comments
+    card and Home's row with their reads and actions; its AGENTS.md notes). Both `main`s are
+    untouched.
 
 ---
 
