@@ -56,6 +56,35 @@ owns the schema, and its rules apply to everything in that repository.
 >   message form; the hand-off adds `communityGuidelines` to the app's `legal.ts` for D23
 >   and D25.
 >
+> **Reviewed again 2026-12-03**, after D13's and D14's builds and the owner's Git rule,
+> with D09, D10 and D12 not built ("Review prompt D15 against the code and AGENTS.md, and
+> revise it"). Checked again: the public pages' module, the four routes, the footer,
+> `requireAdmin()`, `proxy.ts`, Next's guide and the app's `legal.ts` are as above;
+> https://talebrim.com/privacy still shows "Last updated 2 October 2026"; no doc has
+> changed since the first review. Findings that changed the page:
+> - **D13 and D14 are built,** so their records win where they differ: precondition 1 and
+>   the first call name D09, D10 and D12 only.
+> - **Support can see an account** (D13's Viewer support; architecture § 14.2): by its
+>   account ID, never its email, its coins, unlocks and plan, and it can correct the coins
+>   with a reason the viewer reads in Wallet's history. The Privacy Policy says so.
+> - **Moderators see a reported comment's author** (D14): the comment name and account ID,
+>   and every comment that account wrote. The Privacy Policy says so.
+> - **A viewer deletes their own comment only while it's visible, and a hidden or removed
+>   one stays until the account is deleted,** as the record of the decision (§ 12.6, the
+>   owner's call of 2026-12-02; D08's `delete_comment()`, D14's Restore). The Privacy
+>   Policy, the guidelines, Help and Delete your account say so.
+> - **Earned coins come from the daily reward and tasks** (D06; D13's Reward tasks): Help
+>   had left the tasks out, and the Terms name them too.
+> - **An older version can be asked to update** (`min_supported_app_version`, § 9.2, set in
+>   D13's App settings): the Terms say so.
+> - **Commenting has limits a minute and a day** (D14's Comments card): the guidelines say
+>   so, with no number.
+> - **The owner's Git rule** (AGENTS.md § Committing and pushing to GitHub): once the owner
+>   has said yes to the drafts, the report's one Git question is their approval.
+> - **The walkthrough's two lessons:** the dev server's log goes to a file, filtered for
+>   `__clerk_ticket` before reading (D11), and stopping the server leaves Next's own
+>   listener on port 3000, stopped by its command line (D13).
+>
 > Next: "Implement prompt D15."
 >
 > **Kind: content, adapted.** Drafts of five pages, one of them new, and an admin-only
@@ -70,10 +99,10 @@ owns the schema, and its rules apply to everything in that repository.
 > does today (its AGENTS.md, Public pages, "Keep them true").
 >
 > **The calls the owner may flip:**
-> - **D15 can go any time after D08,** before D09 to D14: it writes text, not code that
->   depends on theirs. The video service is named Cloudflare (D01's answer 2); if D10
->   chooses Mux, D34's check replaces the name. *(Flip: wait for D14, as the README's
->   order says.)*
+> - **D15 can go now, before D09, D10 and D12:** it writes text, not code that depends on
+>   theirs, and its README row needs only D14, which is built. The video service is named
+>   Cloudflare (D01's answer 2); if D10 chooses Mux, D34's check replaces the name.
+>   *(Flip: wait for D12.)*
 > - **The drafts sit beside the live pages, not over them:** in their own module, read at
 >   an admin-only preview (`/drafts/{page}`, *proposed*). `main` can then move for D11 to
 >   D14's screens without publishing them. *(Flip: write them into the live pages on
@@ -98,9 +127,9 @@ owns the schema, and its rules apply to everything in that repository.
 >   and update the pages with every change.)*
 
 **BEFORE THIS PROMPT — STOP until all of these are true:**
-1. **D08 is done,** and with it D03 to D07 (AGENTS.md, their "as built" entries). If D10
-   has chosen the video service, its "as built" entry names it; if D12 to D14 are built,
-   their entries win over this page where they differ.
+1. **D08 is done,** with D03 to D07, **and D13 and D14 are built** (AGENTS.md, their "as
+   built" entries): their records win over this page where they differ, as D12's will if
+   it is built first. If D10 has chosen the video service, its "as built" entry names it.
 2. **The live pages are as last recorded:** `src/data/public-pages.ts` has `UPDATED`
    "2 October 2026", `SUPPORT_EMAIL` `support@nouvrix.com` and `OPERATOR` "Nouvrix LLC",
    and https://talebrim.com/privacy shows the same date. If anything changed, read why in
@@ -172,11 +201,15 @@ on 2026-10-01, the agent changes only what the owner asks.
        (others see only the count, § 12.7), and the tags picked in Your tastes;
      - comments: the text, the comment name, comment likes, reports and their reasons, and
        blocks. Comments are public to anyone who can open that episode, shown with the
-       comment name and initials, never the email or photo (§ 12.6);
-     - coins: bought and earned coins, unlocks, expiries and refunds, which Wallet shows,
-       with the store's transaction id for each purchase; daily reward and task records,
-       with the phone's time zone, so the daily reward follows the viewer's own midnight;
-       the stores take the payment, as today;
+       comment name and initials, never the email or photo (§ 12.6). A viewer can delete
+       their own comment while it's visible, with its replies; one that was hidden or
+       removed stays, seen only by Talebrim's admins, until the account is deleted, as the
+       record of the decision (§ 12.6);
+     - coins: bought and earned coins, unlocks, expiries, refunds and any correction
+       Talebrim's support makes, with its reason, all of which Wallet's history shows, and
+       the store's transaction id for each purchase; daily reward and task records, with
+       the phone's time zone, so the daily reward follows the viewer's own midnight; the
+       stores take the payment, as today;
      - what a refund does (§ 11.4, D05): the coins left from that purchase are taken back,
        those already spent become a debt that comes off the balance until coins bought
        later repay it, and unlocked episodes stay unlocked;
@@ -190,8 +223,12 @@ on 2026-10-01, the agent changes only what the owner asks.
        against what D18 and D30 send, and whether the switch covers them;
      - messages, as today; on the phone: playback and caption settings, the catalogue
        cache, and a guest's progress until sign-in.
-   - **How we use it** adds unlocking episodes, coins and rewards, and keeping comments
-     safe (the filter, reports and suspensions).
+   - **How we use it** adds unlocking episodes, coins and rewards; keeping comments safe
+     (the filter, reports and suspensions), which shows Talebrim's admins a reported
+     comment with its author's comment name and account ID, and the comments that account
+     wrote (D14); and answering a support request, for which an admin looks up an account
+     by its ID, never its email, to see its coins, unlocks and plan, and can correct its
+     coins with a reason the viewer reads in Wallet (D13; § 14.2).
    - **Who processes it** adds the video service (Cloudflare, storing and streaming the
      episodes; the first call) and Apple (App Store payments, Sign in with Apple, and
      Apple's push service for iPhone alerts). Clerk, Supabase, PostHog, Expo with Firebase
@@ -204,13 +241,15 @@ on 2026-10-01, the agent changes only what the owner asks.
      likes, comments, coins, rewards and Talebrim Unlimited need one.
    - **What Talebrim offers:** series told in short episodes; the first episodes of each
      series are free; the rest open with coins, with Talebrim Unlimited, or as one free
-     episode of a series after a wait (§ 11.1).
+     episode of a series after a wait (§ 11.1). An older version of the app can be asked
+     to update before it carries on (§ 9.2's `min_supported_app_version`, set in D13's
+     App settings).
    - **Coins** (§ 11.3, § 11.4): no cash value; bought coins, bonus coins included, never
-     expire; earned coins expire on the date the app shows, and are spent first, the
-     soonest to expire first; coins work only in Talebrim, belong to the account, and are
-     lost when it is deleted; not refundable except as the stores or the law require; what
-     a refund does (step 5); auto-unlock is the viewer's choice, and every automatic
-     unlock shows its cost (§ 11.7).
+     expire; earned coins, from the daily reward and tasks, expire on the date the app
+     shows, and are spent first, the soonest to expire first; coins work only in
+     Talebrim, belong to the account, and are lost when it is deleted; not refundable
+     except as the stores or the law require; what a refund does (step 5); auto-unlock is
+     the viewer's choice, and every automatic unlock shows its cost (§ 11.7).
    - **Talebrim Unlimited** (§ 11.2): plans and prices shown in the app before buying;
      billed by Google Play or the App Store; any first-period price, then the full price;
      it renews until cancelled in the store, with access until the paid period ends;
@@ -227,10 +266,13 @@ on 2026-10-01, the agent changes only what the owner asks.
      its own comments, so nothing under episode 7 spoils episode 30;
    - what isn't allowed: harassment, hate, sexual content, spam, spoilers for later
      episodes, and links (comments are plain text);
-   - what happens: some comments are stopped before they post; a comment reported by
-     several viewers is hidden until it's reviewed; comments that break the guidelines are
-     removed, and an account can be stopped from commenting for a time; serious or
-     repeated breaches can close the account under the Terms;
+   - what happens: some comments are stopped before they post, and an account can post
+     only so many comments a minute and a day; a comment reported by several viewers is
+     hidden until it's reviewed; comments that break the guidelines are removed, and an
+     account can be stopped from commenting for a time; a comment removed by mistake is
+     restored; serious or repeated breaches can close the account under the Terms;
+   - deleting your own: its author can delete a comment while it's visible, with its
+     replies; a hidden or removed one stays until the account is deleted;
    - how to report: More on a comment, then Report comment and a reason. "We review every
      report within 24 hours";
    - how to block: More, then Block. Profile → Blocked accounts undoes it;
@@ -242,20 +284,20 @@ on 2026-10-01, the agent changes only what the owner asks.
    the next episode starting by itself and "Stay here", autoplay, captions and the data
    saver in Settings); My List and new-episode alerts (Profile → Notifications); coins
    (Get coins, bought and earned coins and the expiry date shown, auto-unlock, the rest of
-   a series); free after a wait; the daily reward and the streak saver; Talebrim Unlimited
-   (subscribing, Restore purchases, Manage subscription, cancelling in the store);
-   comments (the comment name, reporting, blocking, a link to the guidelines); your
-   account (signing out, deleting, Usage analytics); contact (Profile → Help sends a
-   message, or email).
+   a series); free after a wait; the daily reward, the streak saver and tasks; Talebrim
+   Unlimited (subscribing, Restore purchases, Manage subscription, cancelling in the
+   store); comments (the comment name, reporting, blocking, deleting your own, a link to
+   the guidelines); your account (signing out, deleting, Usage analytics); contact
+   (Profile → Help sends a message, or email).
 9. **Delete your account** (`/delete-account`; § 10.7, § 14.6; D08's record): in the app,
    Profile → Delete account, then confirm (the confirmation says how many unspent coins
    will be lost); without the app, as today.
    - **What's deleted,** in viewers' words: the account; watch progress, My List, likes
-     and tastes; your comments and the replies under them, the likes and reports on them,
-     your comment likes and reports, your comment name, and blocks you made or that name
-     you; unlocked episodes; coins and their history, so unspent coins are lost; reward
-     records; the subscription status and the record at RevenueCat; the alert token; the
-     analytics profile and its events.
+     and tastes; your comments, hidden and removed ones too, and the replies under them,
+     the likes and reports on them, your comment likes and reports, your comment name,
+     and blocks you made or that name you; unlocked episodes; coins and their history, so
+     unspent coins are lost; reward records; the subscription status and the record at
+     RevenueCat; the alert token; the analytics profile and its events.
    - **What's kept,** said plainly: the stores' own purchase records, as today, for both
      stores ("cancel it in Google Play or the App Store first"); a coin adjustment an admin
      made to the account, which the admins' activity log keeps under the account's id with
@@ -272,7 +314,10 @@ on 2026-10-01, the agent changes only what the owner asks.
       last, save it again. Identical.
     - **The preview is guarded,** with the throwaways made as D11's walkthrough made its
       admin (unguessable `example.com` addresses, signed in through a sign-in ticket whose
-      link is never printed, deleted at the end): signed out, `/drafts/privacy` answers
+      link is never printed, deleted at the end). The dev server's log goes to a file,
+      filtered for `__clerk_ticket` before reading; once the server is stopped, Next's own
+      listener on port 3000 is stopped by its command line (D13's lesson). Signed out,
+      `/drafts/privacy` answers
       307 to `/sign-in`; the throwaway viewer lands on `/not-authorised`; the admin gets
       200 for all five; an unknown page answers 404; the page carries `noindex`.
     - **It reads well:** each draft at 393 and 1280 wide in a headless browser, as the
@@ -320,8 +365,11 @@ on 2026-10-01, the agent changes only what the owner asks.
   publication; run the gates; then publish the established way, with the owner's yes
   (`dev` pushed, `main` fast-forwarded), and check live that the five pages answer 200 and
   `/drafts/privacy` answers 404.
-- **The report** ends with § Owner reminders' open items, one line each. Commit only if
-  the owner asks, with Conventional Commits subjects.
+- **The report:** the first, with the drafts, asks step 12's questions. Once the owner has
+  said yes and the record is written, the report asks one thing about Git, the owner's
+  approval (AGENTS.md § Committing and pushing to GitHub: `micro-drama` and the
+  dashboard's `dev`, never `main`), and ends with § Owner reminders' open items, one line
+  each.
 
 Do not:
 - change a live page, `PUBLIC_PAGES`, the footer or the four live routes.
@@ -338,12 +386,14 @@ Do not:
 - give a throwaway a `+clerk_test` address, print a sign-in ticket, or leave a throwaway
   behind.
 
-Sources: architecture § 0.1, § 3.2, § 6.4, § 10.7, § 11.1–§ 11.4, § 11.7, § 12.6, § 12.7,
-§ 13.1, § 13.5, § 14.6, § 15.3, § 17, § 19.5; design § 10.6, § 10.12, § 10.13, § 10.15,
-§ 11; AGENTS.md, Decisions, "D05 as built", "D06 as built", "D08 as built" and "D11 as
-built"; the dashboard's AGENTS.md (Public pages); its code: `src/data/public-pages.ts`,
-`src/app/(public)/`, `src/components/public/public-document.tsx`, `src/lib/auth.ts`,
-`src/proxy.ts`; the app's `src/constants/legal.ts`; `docs/AGENTS-READER-V1.md` (the four
-Decisions entries above); Apple App Review Guidelines 1.2 and 5.1.1,
+Sources: architecture § 0.1, § 3.2, § 6.4, § 9.2, § 10.7, § 11.1–§ 11.4, § 11.7, § 12.6,
+§ 12.7, § 13.1, § 13.5, § 14.2, § 14.6, § 15.3, § 17, § 19.5; design § 10.6, § 10.8,
+§ 10.12, § 10.13, § 10.15, § 11; AGENTS.md, § Committing and pushing to GitHub and
+Decisions, "D05 as built", "D06 as built", "D08 as built", "D11 as built", "D13 as built"
+and "D14 as built"; the dashboard's AGENTS.md (Public pages); its code:
+`src/data/public-pages.ts`, `src/app/(public)/`,
+`src/components/public/public-document.tsx`, `src/lib/auth.ts`, `src/proxy.ts`; the app's
+`src/constants/legal.ts`; `docs/AGENTS-READER-V1.md` (the four Decisions entries above);
+Apple App Review Guidelines 1.2 and 5.1.1,
 https://developer.apple.com/app-store/review/guidelines/ ; Google Play's user-generated
 content policy, https://support.google.com/googleplay/android-developer/answer/9876937 .
