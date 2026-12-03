@@ -2,6 +2,7 @@ import { useAuth } from "@clerk/expo";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { type ReactNode, useEffect, useMemo } from "react";
 
+import { useClerkLoaded } from "@/hooks/use-clerk-loaded";
 import { identifyReader } from "@/lib/analytics";
 import { entitlementOptions, watchEntitlementStarts } from "@/lib/queries/billing";
 import {
@@ -25,7 +26,11 @@ import { setClerkTokenGetter } from "@/lib/supabase";
  * Must render INSIDE ClerkProvider (it calls useAuth).
  */
 export function AuthedQueryProvider({ children }: { children: ReactNode }) {
-  const { getToken, userId, isLoaded } = useAuth();
+  const { getToken, userId } = useAuth();
+  const clerkLoaded = useClerkLoaded();
+  // Undefined for a moment while Clerk switches sessions: the same bucket as
+  // a guest's, so a sign-in or sign-out restores no extra one in between.
+  const cacheUserId = userId ?? null;
 
   // Set during render, not in an effect: child effects run before parent
   // effects, so a screen's first query could otherwise go out without a
@@ -67,9 +72,9 @@ export function AuthedQueryProvider({ children }: { children: ReactNode }) {
   // Re-created per user so one account never restores another's rows.
   const persistOptions = useMemo(
     () => ({
-      persister: createPersister(userId),
+      persister: createPersister(cacheUserId),
       maxAge: PERSIST_MAX_AGE_MS,
-      buster: userId ?? "anonymous",
+      buster: cacheUserId ?? "anonymous",
       dehydrateOptions: {
         // Never RevenueCat's answers: `shouldPersistQuery()`.
         shouldDehydrateQuery: shouldPersistQuery,
@@ -78,12 +83,14 @@ export function AuthedQueryProvider({ children }: { children: ReactNode }) {
         shouldDehydrateMutation: () => false,
       },
     }),
-    [userId],
+    [cacheUserId],
   );
 
-  // Waiting for Clerk avoids restoring the anonymous bucket and then
-  // immediately swapping it for the user's.
-  if (!isLoaded) return null;
+  // Waiting for Clerk's first load avoids restoring the anonymous bucket and
+  // then immediately swapping it for the user's. Its first load only: a gate
+  // on `useAuth().isLoaded` unmounted the whole app at every sign-in and
+  // sign-out (`useClerkLoaded()`).
+  if (!clerkLoaded) return null;
 
   return (
     <PersistQueryClientProvider
