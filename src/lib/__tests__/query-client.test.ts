@@ -5,9 +5,8 @@ import { QueryClient } from "@tanstack/react-query";
 import { retryDelayFor, shouldPersistQuery } from "@/lib/query-client";
 import { queryKeys } from "@/lib/query-keys";
 
-// What the persisted TanStack cache writes to disk (prompt 24 step 10):
-// chapter text never, now that downloads keep it in files; the rest of
-// `chapters` as before.
+// What the persisted TanStack cache writes to disk: never RevenueCat's
+// answers; the catalogue and settings, yes.
 
 jest.mock("@react-native-community/netinfo", () =>
   jest.requireActual("@react-native-community/netinfo/jest/netinfo-mock.js"),
@@ -29,26 +28,13 @@ function persisted(queryKey: readonly unknown[]): boolean {
 }
 
 describe("shouldPersistQuery", () => {
-  it("never persists chapter text, from the network or from a download's file", () => {
-    expect(persisted(queryKeys.chapters.text("chapter-1"))).toBe(false);
-    expect(persisted(queryKeys.downloads.text("user_a", "chapter-1"))).toBe(false);
-  });
-
-  it("still persists the rest of chapters", () => {
-    expect(persisted(queryKeys.chapters.detail("chapter-1"))).toBe(true);
-    expect(persisted(queryKeys.chapters.listByBook("book-1"))).toBe(true);
-    expect(persisted(queryKeys.chapters.preview("book-1"))).toBe(true);
-    expect(persisted(queryKeys.chapters.neighbours("book-1", 2))).toBe(true);
-  });
-
-  it("never persists a signed URL, RevenueCat's answers, or anything downloads read", () => {
-    expect(persisted(queryKeys.audio.source("user_a", "chapter-1"))).toBe(false);
+  it("never persists RevenueCat's answers", () => {
     expect(persisted(queryKeys.billing.entitlement("user_a"))).toBe(false);
-    expect(persisted(queryKeys.downloads.rowsByBook("book-1"))).toBe(false);
+    expect(persisted(queryKeys.billing.offering("user_a"))).toBe(false);
   });
 
   it("persists the catalog", () => {
-    expect(persisted(queryKeys.book.detail("book-1"))).toBe(true);
+    expect(persisted(queryKeys.catalog.byTab("discover", null))).toBe(true);
     expect(persisted(queryKeys.appSettings.all())).toBe(true);
   });
 });

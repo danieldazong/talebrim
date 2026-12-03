@@ -1,8 +1,6 @@
 /// <reference types="jest" />
 
 import { parsePeriod, plansFrom, renewalLine, storeTitle, type Entitlement, type PlanPackage } from "@/lib/billing";
-import { buildChapterRows, measured } from "@/lib/chapter-list";
-import type { QueueItem } from "@/lib/downloads/queue";
 import {
   formatBytes,
   formatBytesSpoken,
@@ -13,14 +11,12 @@ import {
   formatSpeed,
   titleCase,
 } from "@/lib/format";
-import { chapterProgress, gridItemLabel, progressLine, resumeLabel, secondsLeft } from "@/lib/library";
 import {
   storyChapterCount,
   updateAge,
   updateChapterLabel,
   updatesBellLabel,
 } from "@/lib/updates";
-import type { ChapterListItemRow } from "@/types/catalog";
 
 // What the app prints must never be the words of a bug: "null", "undefined",
 // "NaN", "Infinity", "[object Object]", or "0:00" over a length nobody measured
@@ -74,41 +70,6 @@ describe("lib/format.ts", () => {
   });
 });
 
-describe("lib/library.ts", () => {
-  const progress = chapterProgress(3, 13);
-
-  it("has no time left for a place or a length that isn't a number", () => {
-    expect(secondsLeft(null, 600)).toBeNull();
-    for (const bad of [null, ...BAD_NUMBERS, 0]) expect(secondsLeft(30_000, bad)).toBeNull();
-    for (const bad of NOT_FINITE) expect(secondsLeft(bad, 600)).toBeNull();
-    expect(secondsLeft(30_000, 600)).toBe(570);
-  });
-
-  it("leaves the time out of the progress line when it isn't a number", () => {
-    for (const bad of [null, ...NOT_FINITE]) {
-      const line = progressLine(progress, bad);
-      expect(line).toEqual({ shown: "Chapter 3 of 13", spoken: "Chapter 3 of 13" });
-    }
-    const line = progressLine(progress, 120);
-    expect(line.shown).toBe("Chapter 3 of 13 · 2:00 left");
-    expectClean(line.spoken);
-  });
-
-  it("drops the book's length from the progress label, and its bar, when it isn't a number", () => {
-    for (const bad of [null, NaN, Infinity, -Infinity, 0, -4]) {
-      expect(chapterProgress(3, bad)).toEqual({ label: "Chapter 3", fraction: null });
-    }
-    expect(chapterProgress(3, 13).fraction).toBeCloseTo(3 / 13);
-  });
-
-  it("names a book with no title, author or progress without the words of a bug", () => {
-    expectClean(gridItemLabel({ title: null, author: null, audio_count: null }, null));
-    expectClean(gridItemLabel({ title: null, author: null, audio_count: NaN }, progress));
-    expect(gridItemLabel({ title: null, author: null, audio_count: null }, null)).toBe("Untitled.");
-    expectClean(resumeLabel({ kind: "none" }, "Untitled", 1));
-  });
-});
-
 describe("lib/updates.ts", () => {
   it("has no chapter count for one that isn't a number or is below one", () => {
     for (const bad of [null, ...BAD_NUMBERS, 0]) expect(storyChapterCount(bad)).toBeNull();
@@ -131,50 +92,6 @@ describe("lib/updates.ts", () => {
     expect(updatesBellLabel({ chapters: 0, stories: 0 })).toBe("Updates");
     expect(updateChapterLabel(8, null)).toBe("Chapter 8");
     expect(updateChapterLabel(8, "   ")).toBe("Chapter 8");
-  });
-});
-
-describe("lib/chapter-list.ts", () => {
-  function chapter(overrides: Partial<ChapterListItemRow>): ChapterListItemRow {
-    return {
-      id: "chapter-1",
-      number: 1,
-      title: null,
-      access: "free",
-      has_text: true,
-      has_audio: true,
-      audio_duration_seconds: null,
-      ...overrides,
-    };
-  }
-
-  const inputs = { unlockedChapterIds: new Set<string>(), isSubscribed: false };
-
-  it("calls a chapter length that is missing, zero or not a number unknown, never 0:00", () => {
-    for (const bad of [null, 0, ...BAD_NUMBERS]) {
-      expect(measured(bad)).toBeNull();
-      const [row] = buildChapterRows([chapter({ audio_duration_seconds: bad })], inputs, null);
-      expect(row.detail).toBe("Audio · duration unknown");
-      expect(row.title).toBe("Chapter 1");
-      expectClean(row.accessibilityLabel);
-      expect(row.accessibilityLabel).not.toContain("0:00");
-    }
-    expect(measured(61)).toBe(61);
-  });
-
-  it("shows a download whose progress isn't a number as 0%, never NaN%", () => {
-    const queued = (progress: number): QueueItem =>
-      ({ chapterId: "chapter-1", kind: "download", status: "downloading", progress, failure: null }) as QueueItem;
-    for (const bad of [NaN, Infinity, -Infinity, -0.5, 7]) {
-      const [row] = buildChapterRows([chapter({})], inputs, null, { downloaded: new Set(), queue: [queued(bad)] });
-      expect(row.download.kind).toBe("downloading");
-      if (row.download.kind === "downloading") {
-        expect(Number.isInteger(row.download.percent)).toBe(true);
-        expect(row.download.percent).toBeGreaterThanOrEqual(0);
-        expect(row.download.percent).toBeLessThanOrEqual(100);
-      }
-      expectClean(row.accessibilityLabel);
-    }
   });
 });
 

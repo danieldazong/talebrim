@@ -6,7 +6,7 @@ import type { PurchasesPackage } from "react-native-purchases";
 
 import { PLAN_NAME } from "@/constants/plan";
 import { useAnnounce } from "@/hooks/use-announce";
-import { track, type StoryProps } from "@/lib/analytics";
+import { track } from "@/lib/analytics";
 import {
   failureMessage,
   nothingToRestore,
@@ -31,7 +31,7 @@ export type RestoreOutcome = PurchaseOutcome | { kind: "nothing" };
 
 /**
  * The app's one purchase path — prompt 22 step 7. M10 buys and restores
- * through it; M5a and M11 restore. There is no second one.
+ * through it; M11 restores. There is no second one.
  *
  * Each action ends in one outcome, classified from the SDK's error codes
  * (`lib/billing.ts`). A cancel is not an error and shows nothing; every other
@@ -48,15 +48,8 @@ export type RestoreOutcome = PurchaseOutcome | { kind: "nothing" };
  * line appears away from the button that caused it, and a purchase or a
  * restore that worked changes the screen, or opens the chapter, with nothing
  * saying why.
- *
- * `story` is the chapter that sent the reader to M10, when one did: the
- * purchase events carry it, so analytics shows which story sells.
  */
-export function usePurchase(
-  from: "paywall" | "subscription" | "profile",
-  story: { bookId: string; chapterId: string } | null = null,
-) {
-  const storyProps: StoryProps = story === null ? {} : { book_id: story.bookId, chapter_id: story.chapterId };
+export function usePurchase(from: "subscription" | "profile") {
   const { userId } = useAuth();
   const queryClient = useQueryClient();
   // The words follow the store this build pays through. Never null where a
@@ -97,7 +90,7 @@ export function usePurchase(
     const account = start("purchase");
     if (account === null) return null;
     const packageId = pkg.identifier;
-    track("purchase_started", { package_id: packageId, ...storyProps });
+    track("purchase_started", { package_id: packageId });
 
     let entitlement: Entitlement | null = null;
     let outcome: PurchaseOutcome;
@@ -110,11 +103,11 @@ export function usePurchase(
     await finish(account, entitlement);
 
     if (outcome.kind === "success") {
-      track("purchase_completed", { package_id: packageId, ...storyProps });
+      track("purchase_completed", { package_id: packageId });
       AccessibilityInfo.announceForAccessibility(`Your ${PLAN_NAME} plan is active.`);
-    } else if (outcome.kind === "cancelled") track("purchase_cancelled", { package_id: packageId, ...storyProps });
+    } else if (outcome.kind === "cancelled") track("purchase_cancelled", { package_id: packageId });
     else {
-      track("purchase_failed", { package_id: packageId, kind: outcome.failure, ...storyProps });
+      track("purchase_failed", { package_id: packageId, kind: outcome.failure });
       setMessage(failureMessage(outcome.failure, store));
     }
     return outcome;

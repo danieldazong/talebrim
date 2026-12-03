@@ -16,7 +16,8 @@ import { TRY_AGAIN_LABEL } from "@/constants/copy";
  * or stack: the console has them.
  *
  * "Try again" is the screen's one ember action. "Go to Discover" can navigate
- * only once the layout is back, so it asks for that first.
+ * only once the layout is back, so it asks for that first. Discover is
+ * `/discover`: `/` is Watch since D16.
  */
 export function ErrorFallback({ retry }: ErrorBoundaryProps) {
   return (
@@ -30,7 +31,7 @@ export function ErrorFallback({ retry }: ErrorBoundaryProps) {
           label="Go to Discover"
           variant="outlined"
           className="mt-3 self-stretch"
-          onPress={() => void retry().then(() => router.replace("/"))}
+          onPress={() => void retry().then(() => router.replace("/discover"))}
         />
       </View>
     </Screen>

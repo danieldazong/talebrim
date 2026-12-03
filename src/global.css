@@ -7,10 +7,9 @@
 @source "./app/**/*.{ts,tsx}";
 @source "./components/**/*.{ts,tsx}";
 
-/* Design tokens — AGENTS.md § Design System.
+/* Design tokens — design § 3 and § 4; AGENTS.md § UI rules.
    This @theme block is the single place raw hex appears.
 
-   NOTE: AGENTS.md § Styling Rules says tokens live in `tailwind.config.js`.
    Tailwind v4 + NativeWind v5 are CSS-first and read no JS config; this
    @theme block IS that config. Do not create a `tailwind.config.js`.
    `src/theme/` mirrors these values in TypeScript for § Style Exception
@@ -28,59 +27,118 @@
   --color-champagne: #f4e3ce;
   --color-body: #f7f4f0;
   --color-muted: #a79bb5;
-  --color-reader-light: #fbf7f1;
-  --color-reader-sepia: #f2e5d0;
   --color-ink: #1a1420;
   --color-destructive: #c9705f;
 
-  /* Typography — AGENTS.md § Design System.
+  /* Typography — Inter only, no serif anywhere (design § 4.1).
      One family name per weight. React Native cannot select a weight from a
      family: `font-semibold` emits a separate font-weight prop and will NOT
      pick a SemiBold file, so the weight is baked into the token name.
      Never combine these with font-weight utilities.
      Values MUST match the useFonts() keys in src/lib/fonts.ts exactly —
-     a typo fails silently to the system font. */
-  --font-display: Fraunces-SemiBold;
-  --font-body: Literata-Regular;
-  --font-body-italic: Literata-Italic;
-  --font-body-emphasis: Literata-SemiBold;
+     a typo fails silently to the system font.
+     `ui` faces are Inter's 18pt cut, drawn for text; ExtraBold and the
+     `title` faces are its 24pt cut, for titles of 22 and above, whose
+     spacing it tightens. */
   --font-ui: Inter-Regular;
   --font-ui-medium: Inter-Medium;
   --font-ui-semibold: Inter-SemiBold;
+  --font-ui-bold: Inter-Bold;
+  --font-ui-extrabold: Inter-ExtraBold;
+  --font-title-semibold: Inter-Title-SemiBold;
+  --font-title-bold: Inter-Title-Bold;
 
-  /* Reader accessibility option — AGENTS.md § Design System / M11. Body
-     text only, chosen by the reader's Atkinson Hyperlegible switch; the
-     faces are picked in components/reader/reader-theme.ts. */
-  --font-reader-accessible: AtkinsonHyperlegible-Regular;
-  --font-reader-accessible-italic: AtkinsonHyperlegible-Italic;
-  --font-reader-accessible-bold: AtkinsonHyperlegible-Bold;
-  --font-reader-accessible-bold-italic: AtkinsonHyperlegible-BoldItalic;
-
-  /* Radius — AGENTS.md § Layout */
+  /* Radius — design § 5.2 */
   --radius-card: 16px;
   --radius-cover: 12px;
   --radius-field: 12px;
   --radius-pill: 999px;
-
-  /* Reader body — AGENTS.md § Design System: Literata 18sp, line-height 1.7.
-     Named `reader`, not `body`: Tailwind v4's --text-* namespace also feeds
-     --text-color, so `--text-body` would be ambiguous against --color-body. */
-  --text-reader: 18px;
-  --text-reader--line-height: 1.7;
 }
+
+/* The type ramp is the type system, so it is compiled whole, before every
+   style has a screen: each class exists, and can be checked in the compiled
+   stylesheet, from the start (D16). `tabular-nums` goes with it (design § 4.3). */
+@source inline("type-display type-large-title type-title-1 type-title-2 type-title-3 type-headline type-body type-subheadline type-footnote type-caption tabular-nums");
 
 /* No --spacing override on purpose. Tailwind v4 ships --spacing: 0.25rem and
    every numeric spacing utility is calc(var(--spacing) * N), so `p-4` is
-   16dp and the 4/8/12/16 scale IS the 8pt grid AGENTS.md § Layout asks for.
-   Overriding it would silently rescale every existing utility. The 56dp mini
-   player is `h-14` (14 * 4 = 56).
+   16dp and the 4/8/12/16 scale IS the 4-point grid design § 5.1 asks for.
+   Overriding it would silently rescale every existing utility. The 56dp tab
+   bar is `h-14` (14 * 4 = 56).
    That holds on native only because metro.config.js sets `inlineRem: 16`:
    react-native-css's own default is 14, which shrank every rem-based class
    to 87.5% on the phone until 2026-10-01. */
 
 /* ---------------------------------------------------------------------
+   The type ramp — design § 4.2, after Apple's text styles. Size, line
+   height and tracking only: the face comes from a `font-*` class beside
+   it, so two classes never set the same property ("Title 1" is
+   `type-title-1 font-title-bold`). Titles of 22 and above take the 24pt
+   `font-title-*` faces; the Display style and the first-launch headline
+   take `font-ui-extrabold`. Numbers add `tabular-nums` (design § 4.3).
+   The subtitles' four sizes are D29's.
+   --------------------------------------------------------------------- */
+@utility type-display {
+  font-size: 40px;
+  line-height: 46px;
+  letter-spacing: -0.6px;
+}
+@utility type-large-title {
+  font-size: 34px;
+  line-height: 41px;
+  letter-spacing: -0.4px;
+}
+@utility type-title-1 {
+  font-size: 26px;
+  line-height: 32px;
+  letter-spacing: -0.3px;
+}
+@utility type-title-2 {
+  font-size: 22px;
+  line-height: 28px;
+  letter-spacing: -0.2px;
+}
+@utility type-title-3 {
+  font-size: 20px;
+  line-height: 25px;
+  letter-spacing: 0px;
+}
+@utility type-headline {
+  font-size: 17px;
+  line-height: 22px;
+  letter-spacing: 0px;
+}
+@utility type-body {
+  font-size: 17px;
+  line-height: 24px;
+  letter-spacing: 0px;
+}
+@utility type-subheadline {
+  font-size: 15px;
+  line-height: 20px;
+  letter-spacing: 0px;
+}
+@utility type-footnote {
+  font-size: 13px;
+  line-height: 18px;
+  letter-spacing: 0px;
+}
+@utility type-caption {
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0px;
+}
+/* Tabular figures for numbers (design § 4.3). Tailwind's own `tabular-nums`
+   sets `font-variant-numeric`, which react-native-css 3.1.0-rc.0 drops, so
+   it did nothing on the phone. `font-variant` compiles to React Native's
+   `fontVariant` (checked in the compiled stylesheet, D16). */
+@utility tabular-nums {
+  font-variant: tabular-nums;
+}
+
+/* ---------------------------------------------------------------------
    Component utilities — AGENTS.md § Styling Rules (BEM).
-   Built from material/design-system.png. Tokens only, no raw hex.
+   Built to design § 9. Tokens only, no raw hex.
 
    Pressed / disabled / selected states are props on Pressable, not CSS
    pseudo-classes (§ Style Exception Rules) — these utilities cover the
@@ -91,14 +149,12 @@
    for lack of a usage site.
    --------------------------------------------------------------------- */
 
-/* Buttons — the four variants in the design image.
-   min-h-11 = 44dp minimum touch target, AGENTS.md § UI Quality Bar.
-   Ember labels are ink (#1A1420), never white — § Design System. */
+/* Buttons — design § 9. Every variant is a 50dp capsule, so buttons stacked
+   together match; the label is Headline 17/600 (`Button`). Ember labels are
+   ink, never white. */
 @utility btn {
   @apply flex-row items-center justify-center gap-2;
-  @apply min-h-11 rounded-pill px-6;
-  font-family: var(--font-ui-semibold);
-  font-size: 16px;
+  @apply min-h-[50px] rounded-pill px-6;
 }
 @utility btn--primary {
   @apply bg-ember;
@@ -108,18 +164,13 @@
   @apply bg-raised;
   color: var(--color-body);
 }
-@utility btn--inverted {
-  @apply bg-blush/20;
-  color: var(--color-champagne);
-}
 @utility btn--outlined {
-  @apply border border-muted/40 bg-transparent;
+  @apply border-[1.5px] border-muted/40 bg-transparent;
   color: var(--color-body);
 }
-/* Audio action — M4's Listen (material/6.png): teal-outlined pill with a
-   teal label. Teal marks audio affordances (§ Design System). The border
-   is measured at 1.5dp in the frame. */
-@utility btn--audio {
+/* A secondary action beside a primary: a teal-outlined capsule with a teal
+   label (design § 9, "Accent button"). */
+@utility btn--accent {
   @apply border-[1.5px] border-teal bg-transparent;
   color: var(--color-teal);
 }
@@ -150,19 +201,14 @@
   @apply gap-2.5 rounded-pill border border-raised bg-surface;
 }
 
-/* Progress — track only. The fill WIDTH is dynamic and must be an inline
-   style (§ Style Exception Rules: "Progress-bar width %"). */
+/* Progress — design § 9's progress line: 2dp of `ember` on a `body` 20%
+   track. The fill WIDTH is dynamic and must be an inline style (§ Style
+   Exception Rules: "Progress-bar width %"). Scrubbing is D19's. */
 @utility progress {
-  @apply h-1.5 w-full overflow-hidden rounded-pill bg-raised;
+  @apply h-0.5 w-full overflow-hidden rounded-pill bg-body/20;
 }
 @utility progress__fill {
   @apply h-full rounded-pill bg-ember;
-}
-@utility progress__fill--teal {
-  @apply bg-teal;
-}
-@utility progress__fill--blush {
-  @apply bg-blush;
 }
 
 /* Card — AGENTS.md § Layout: 16dp radius, flat, no shadow. */
@@ -170,18 +216,19 @@
   @apply rounded-card bg-surface p-4;
 }
 
-/* Chip — M2 genre picker, M8 filters. Selected is blush-filled. */
+/* Chip — design § 9: a 32dp capsule in both variants, 44 to touch (`Chip`'s
+   hit slop). Outlined `muted` 40% on `bg`; selected is blush-filled. */
 @utility chip {
-  @apply h-9 flex-row items-center rounded-pill border border-muted/40 px-4;
+  @apply h-8 flex-row items-center rounded-pill border border-muted/40 px-4;
   color: var(--color-body);
   font-family: var(--font-ui-medium);
   font-size: 14px;
 }
-/* M8 filter row (material/4.png): 32dp, `surface` fill, `raised` border.
+/* M8 filter row (material/4.png): `surface` fill, `raised` border.
    Emitted after `chip` and before `chip--selected`, so selection still
    wins for fill and border. */
 @utility chip--filled {
-  @apply h-8 border-raised bg-surface;
+  @apply border-raised bg-surface;
 }
 @utility chip--selected {
   @apply border-transparent bg-blush;
@@ -218,10 +265,12 @@
   @apply absolute inset-x-4 bottom-[7px] h-px bg-surface;
 }
 
-/* Bottom nav — three-item, AGENTS.md § Layout. Each tab fills an equal
+/* Bottom nav — four tabs, design § 9 ("Tab bar"). Each tab fills an equal
    slot. The selected one is its dark glyph alone on an ember circle, which
-   slides from tab to tab; the others are an outline icon over a `nav__label`.
-   No background: components/nav/tab-bar.tsx draws the glass and the circle. */
+   slides from tab to tab; the others are an outline icon over a `nav__label`
+   (Caption 12/16, Inter Medium), coloured beside it: `text-muted`, or
+   `text-body/80` with Increase Contrast on (design § 3.3). No background:
+   components/nav/tab-bar.tsx draws the glass and the circle. */
 @utility nav {
   @apply h-14 flex-row rounded-pill px-2;
 }
@@ -229,15 +278,14 @@
   @apply flex-1 items-center justify-center;
 }
 @utility nav__label {
+  @apply type-caption;
   font-family: var(--font-ui-medium);
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--color-muted);
 }
 
-/* Typography helpers. */
+/* Typography helpers. `text-heading` is Inter's 24pt Bold in champagne, for
+   the screens later prompts rebuild with the ramp. */
 @utility text-heading {
-  font-family: var(--font-display);
+  font-family: var(--font-title-bold);
   color: var(--color-champagne);
 }
 

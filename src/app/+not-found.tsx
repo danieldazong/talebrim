@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { View } from "react-native";
 
 import { Body, Button, Heading, Screen } from "@/components/ui";
+import { useOnboardingComplete } from "@/hooks/use-onboarding";
 import { routeAfterAuth } from "@/lib/auth-routing";
 import { useSplashStore } from "@/store/splash-store";
 
@@ -13,17 +14,19 @@ import { useSplashStore } from "@/store/splash-store";
 // This route sits outside every gate, so it can be seen signed in or out. Where
 // "Go to Discover" goes depends on who is looking: `router.replace` to a route
 // a gate blocks is dropped without a word (seen in the web preview on
-// 2026-10-07: "/" for a signed-out reader did nothing). Signed in, it is where
-// `routeAfterAuth()` goes (Discover, or M2 before onboarding is done). Signed
-// out, it is the front door the gate allows: the welcome screen, or sign-in once
-// that has been seen.
+// 2026-10-07: "/" for a signed-out reader did nothing). Signed in, it is
+// Discover (`/discover`; `/` is Watch since D16), or M2 before onboarding is
+// done (`routeAfterAuth()`). Signed out, it is the front door the gate allows:
+// the welcome screen, or sign-in once that has been seen. D17 rebuilds the gate.
 export default function NotFound() {
   const { isSignedIn } = useAuth();
+  const hasCompletedOnboarding = useOnboardingComplete();
   const hasSeenSplash = useSplashStore((state) => state.hasSeenSplash);
 
   function goHome() {
-    if (isSignedIn) routeAfterAuth();
-    else router.replace(hasSeenSplash ? "/(auth)/sign-in" : "/(auth)/onboarding");
+    if (!isSignedIn) router.replace(hasSeenSplash ? "/(auth)/sign-in" : "/(auth)/onboarding");
+    else if (hasCompletedOnboarding) router.replace("/discover");
+    else routeAfterAuth();
   }
 
   return (

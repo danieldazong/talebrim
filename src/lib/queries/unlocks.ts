@@ -2,7 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 
 import { queryKeys } from "@/lib/query-keys";
 import { supabase } from "@/lib/supabase";
-import type { UnlockRow } from "@/types/reader";
+import type { UnlockRow } from "@/types/catalog";
 
 export type Unlock = Pick<UnlockRow, "id" | "chapter_id" | "source" | "created_at">;
 

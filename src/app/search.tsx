@@ -113,9 +113,10 @@ export default function Search() {
     addRecentSearch(term);
   }
 
-  function openBook(id: string) {
+  // TODO(search): D24 opens the series a result names. The story page it
+  // opened was retired by D16, so until then a tap opens nothing.
+  function openBook(_id: string) {
     addRecentSearch(searchedTerm);
-    router.push({ pathname: "/book/[id]", params: { id } });
   }
 
   return (

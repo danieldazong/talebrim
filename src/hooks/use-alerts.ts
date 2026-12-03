@@ -253,10 +253,9 @@ export function useQuietAlertBanners(): void {
 }
 
 /**
- * A tap on an alert opens M4 for its book, once per alert, from a cold start
- * too. Only signed in and past onboarding: a signed-out phone opens nothing,
- * and the tap is not kept for later. Pushed over whatever is on screen, so
- * back returns there; Read and Listen resume from M4.
+ * A tap on an alert, once per alert, from a cold start too. Only signed in and
+ * past onboarding: a signed-out phone opens nothing, and the tap is not kept
+ * for later. It opens the app and nothing more until D22.
  */
 export function useAlertTaps(canOpen: boolean): void {
   const canOpenRef = useRef(canOpen);
@@ -269,7 +268,8 @@ export function useAlertTaps(canOpen: boolean): void {
       onAlertOpened((bookId) => {
         if (!canOpenRef.current) return;
         track("notification_opened", { book_id: bookId });
-        router.push({ pathname: "/book/[id]", params: { id: bookId } });
+        // TODO(alerts): D22 opens the episode an alert names. The story page
+        // it opened was retired by D16.
       }),
     [],
   );

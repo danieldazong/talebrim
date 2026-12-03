@@ -5,7 +5,7 @@ import * as Device from "expo-device";
 import { useRef, useState } from "react";
 import { Platform } from "react-native";
 
-import { useIsOnline } from "@/hooks/use-downloads";
+import { useIsOnline } from "@/hooks/use-is-online";
 import { track } from "@/lib/analytics";
 import {
   SUPPORT_PROBLEMS,

@@ -4,8 +4,7 @@ import type * as Analytics from "@/lib/analytics";
 
 // The one client (prompt 21a step 11): disabled without a key or in a server
 // render, kept across a Fast Refresh, every event tagged with its environment
-// and no location, identify and reset, and the handoff that waits for its
-// destination.
+// and no location, identify and reset.
 
 type Options = {
   disabled?: boolean;
@@ -39,7 +38,6 @@ jest.mock("posthog-react-native", () => ({
 }));
 
 const CHAPTER = "0b5f3a52-7c1e-4d7a-9a57-3f1c2b8d9e10";
-const OTHER_CHAPTER = "6a0e2f4c-1b3d-4e5f-8a9b-0c1d2e3f4a5b";
 const originalKey = process.env.EXPO_PUBLIC_POSTHOG_KEY;
 
 /** Where the module keeps its one client across a Fast Refresh. */
@@ -111,8 +109,8 @@ describe("the client", () => {
     const again = rerun();
     expect(mockCreated).toHaveLength(1);
 
-    analytics.track("hero_swiped", {});
-    again.track("hero_swiped", {});
+    analytics.track("signed_out", {});
+    again.track("signed_out", {});
     expect(mockClient.capture).toHaveBeenCalledTimes(2);
   });
 
@@ -122,9 +120,9 @@ describe("the client", () => {
     if (beforeSend === undefined) throw new Error("no before_send");
 
     // Jest runs as a development build.
-    expect(beforeSend({ event: "chapter_opened", properties: { chapter_id: CHAPTER } })).toEqual({
-      event: "chapter_opened",
-      properties: { chapter_id: CHAPTER, environment: "development", $geoip_disable: true },
+    expect(beforeSend({ event: "my_list_added", properties: { book_id: CHAPTER } })).toEqual({
+      event: "my_list_added",
+      properties: { book_id: CHAPTER, environment: "development", $geoip_disable: true },
     });
     expect(
       beforeSend({ event: "Application Opened", properties: { url: "talebrimapp://sso-callback?nonce=x" } }),
@@ -159,51 +157,6 @@ describe("identity", () => {
       "device_id",
       "opted_out",
     ]);
-  });
-});
-
-describe("the handoff", () => {
-  it("is sent when the destination opens, with how it mapped the place", () => {
-    const { analytics } = load("phc_test");
-    analytics.trackHandoffStart("read_to_listen", CHAPTER);
-    analytics.trackHandoffLanded(CHAPTER, "audio", "estimate");
-    expect(mockClient.capture).toHaveBeenCalledWith("handoff", { direction: "read_to_listen", mapped: "estimate" });
-
-    analytics.trackHandoffStart("listen_to_read", CHAPTER);
-    analytics.trackHandoffLanded(CHAPTER, "text", null);
-    expect(mockClient.capture).toHaveBeenLastCalledWith("handoff", { direction: "listen_to_read", mapped: "none" });
-    expect(mockClient.capture).toHaveBeenCalledTimes(2);
-  });
-
-  it("is dropped by any other open, and never counted by a later one", () => {
-    const { analytics } = load("phc_test");
-    analytics.trackHandoffStart("read_to_listen", CHAPTER);
-    analytics.trackHandoffLanded(OTHER_CHAPTER, "audio", null);
-    analytics.trackHandoffLanded(CHAPTER, "audio", null);
-
-    analytics.trackHandoffStart("read_to_listen", CHAPTER);
-    // The reader again, not the player it was headed for.
-    analytics.trackHandoffLanded(CHAPTER, "text", null);
-    analytics.trackHandoffLanded(CHAPTER, "audio", null);
-    expect(mockClient.capture).not.toHaveBeenCalled();
-  });
-
-  it("is dropped at sign-out", () => {
-    const { analytics } = load("phc_test");
-    analytics.trackHandoffStart("listen_to_read", CHAPTER);
-    analytics.resetAnalytics();
-    analytics.trackHandoffLanded(CHAPTER, "text", "estimate");
-    expect(mockClient.capture).not.toHaveBeenCalled();
-  });
-
-  it("no longer counts after a minute", () => {
-    const { analytics } = load("phc_test");
-    const now = jest.spyOn(Date, "now").mockReturnValue(1_000_000);
-    analytics.trackHandoffStart("read_to_listen", CHAPTER);
-    now.mockReturnValue(1_000_000 + 60_001);
-    analytics.trackHandoffLanded(CHAPTER, "audio", "estimate");
-    now.mockRestore();
-    expect(mockClient.capture).not.toHaveBeenCalled();
   });
 });
 

@@ -8,14 +8,11 @@ import { AccessibilityInfo, Linking, Platform, ScrollView, StyleSheet, Text, Vie
 import { AccountCard, AccountCardSkeleton } from "@/components/profile/account-card";
 import { SettingsGroup, SettingsHeading, SettingsRow } from "@/components/profile/settings-row";
 import { UpsellCard } from "@/components/profile/upsell-card";
-import { ReaderSettingsSheet } from "@/components/reader/reader-settings-sheet";
-import { THEME_LABEL } from "@/components/reader/reader-theme";
 import { Screen, TextLink } from "@/components/ui";
 import { LEGAL_URLS } from "@/constants/legal";
 import { useAlertsStatus } from "@/hooks/use-alerts";
 import { useAnnounce } from "@/hooks/use-announce";
 import { useDeleteAccount } from "@/hooks/use-delete-account";
-import { useDownloadEntries } from "@/hooks/use-downloads";
 import { useEntitlement, useFreeReaderPreview } from "@/hooks/use-entitlement";
 import { useIsDeveloper } from "@/hooks/use-is-developer";
 import { usePurchase } from "@/hooks/use-purchase";
@@ -25,28 +22,28 @@ import { isAnalyticsOptedOut, optInToAnalytics, optOutOfAnalytics, track } from 
 import { storeWords } from "@/lib/billing";
 import { confirmDestructive } from "@/lib/confirm";
 import { setFreeReaderPreview } from "@/lib/dev-preview";
-import { openPlans } from "@/lib/paywall";
+import { openPlans } from "@/lib/plans";
 import {
   RESTORE_SUCCEEDED,
+  SIGN_OUT_MESSAGE,
   accountIdentity,
   genresLine,
   planState,
-  signOutMessage,
   versionLine,
 } from "@/lib/profile";
 import { alertsSystem } from "@/lib/push";
 import { billingAvailable, billingStore, billingUnavailableLine } from "@/lib/revenuecat";
 import { useOnboardingStore } from "@/store/onboarding-store";
-import { useReaderStore } from "@/store/reader-store";
 import { layout } from "@/theme";
 
-// M11 Profile & Settings — AGENTS.md M11, prompt 25, material/10.png (down
-// to "Restore purchase"; the rest follows AGENTS.md § M11 and the prompt).
+// M11 Profile & Settings — prompt 25, material/10.png, trimmed by D16 to what
+// stands without the reader: no reading rows and no downloads. D17 and D25
+// rebuild it (design § 10.12).
 //
-// A tab route: the tab shell draws the mini player and the tab bar below it.
-// Nothing here waits on the network to render: the account card comes from
-// Clerk, the rows from local slices. Pushed screens (M10, Downloads, the
-// alerts sheet) come back here; the reading sheet is M5's own `Modal`.
+// A tab route: the tab shell draws the tab bar below it. Nothing here waits
+// on the network to render: the account card comes from Clerk, the rows from
+// local slices. Pushed screens (M10, Your genres, the alerts sheet) come back
+// here.
 
 const CHEVRON = { kind: "chevron" } as const;
 
@@ -71,7 +68,7 @@ export default function Profile() {
       <ScrollView
         ref={scrollRef}
         className="no-scrollbar"
-        // The last line clears the mini player and the tab bar, as on M7.
+        // The last line clears the tab bar.
         contentContainerStyle={[styles.content, { paddingBottom: tabBarHeight + 16 }]}
         showsVerticalScrollIndicator={false}
       >
@@ -104,7 +101,6 @@ export default function Profile() {
           </View>
         ) : null}
 
-        <ReadingSection />
         <AccountSection />
         <SupportSection />
         {isDeveloper ? <DevelopmentSection /> : null}
@@ -115,98 +111,16 @@ export default function Profile() {
 }
 
 /**
- * Reading preferences, Font and Theme all open M5's own sheet, on the same
- * `reader` slice: a change shows in the reader at once, and the reader's
- * changes show here. The theme is the reader page's; the app stays dark.
- */
-function ReadingSection() {
-  const theme = useReaderStore((state) => state.theme);
-  const fontSize = useReaderStore((state) => state.fontSize);
-  const lineSpacing = useReaderStore((state) => state.lineSpacing);
-  const atkinsonEnabled = useReaderStore((state) => state.atkinsonEnabled);
-  const setTheme = useReaderStore((state) => state.setTheme);
-  const setFontSize = useReaderStore((state) => state.setFontSize);
-  const setLineSpacing = useReaderStore((state) => state.setLineSpacing);
-  const setAtkinsonEnabled = useReaderStore((state) => state.setAtkinsonEnabled);
-  const genres = genresLine(useOnboardingStore((state) => state.selectedGenres));
-  const [sheetOpen, setSheetOpen] = useState(false);
-
-  const fontName = atkinsonEnabled ? "Atkinson Hyperlegible" : "Literata";
-  const themeName = THEME_LABEL[theme];
-  const openSheet = () => setSheetOpen(true);
-
-  return (
-    <>
-      <SettingsHeading label="Reading" />
-      <SettingsGroup>
-        <SettingsRow
-          icon="book-outline"
-          label="Reading preferences"
-          trailing={CHEVRON}
-          onPress={openSheet}
-          accessibilityLabel="Reading preferences. Opens reading settings."
-        />
-        {/* `Aa`, as M5's own way into this sheet: the frame's three lines read as a menu. */}
-        <SettingsRow
-          icon="text-outline"
-          label={`Font: ${fontName}`}
-          trailing={CHEVRON}
-          onPress={openSheet}
-          accessibilityLabel={`Font, ${fontName}. Opens reading settings.`}
-        />
-        <SettingsRow
-          icon="moon-outline"
-          label={`Theme: ${themeName}`}
-          trailing={CHEVRON}
-          onPress={openSheet}
-          accessibilityLabel={`Theme, ${themeName}. Opens reading settings.`}
-        />
-        {/* The genres behind "Picked for You". M2 never shows again, so this is
-            where they change (the owner's recommendation, 2026-10-08). */}
-        <SettingsRow
-          icon="pricetags-outline"
-          label="Your genres"
-          detail={genres}
-          trailing={CHEVRON}
-          onPress={() => router.push({ pathname: "/your-genres", params: { from: "profile" } })}
-          accessibilityLabel={`Your genres, ${genres}. Opens your genres.`}
-        />
-        {/* Every platform: on the web preview, Downloads says they need the mobile app. */}
-        <SettingsRow
-          icon="download-outline"
-          label="Downloads & offline storage"
-          trailing={CHEVRON}
-          onPress={() => router.push("/downloads")}
-          accessibilityLabel="Downloads and offline storage. Opens Downloads."
-        />
-      </SettingsGroup>
-
-      <ReaderSettingsSheet
-        visible={sheetOpen}
-        onClose={() => setSheetOpen(false)}
-        theme={theme}
-        fontSize={fontSize}
-        lineSpacing={lineSpacing}
-        atkinsonEnabled={atkinsonEnabled}
-        onChangeTheme={setTheme}
-        onChangeFontSize={setFontSize}
-        onChangeLineSpacing={setLineSpacing}
-        onChangeAtkinson={setAtkinsonEnabled}
-      />
-    </>
-  );
-}
-
-/**
  * Manage subscription (M10), Restore purchase (the app's one restore path,
- * `usePurchase`), new-chapter alerts (the alerts sheet) and the analytics
- * opt-out. Restore's result is one line under the card.
+ * `usePurchase`), new-chapter alerts (the alerts sheet), Your genres and the
+ * analytics opt-out. Restore's result is one line under the card.
  */
 function AccountSection() {
   const { running, message, restore } = usePurchase("profile");
   const [restoreNote, setRestoreNote] = useState<string | null>(null);
   const alerts = useAlertsStatus();
   const alertsWords = alertsStatusWords(alerts.status, alertsSystem());
+  const genres = genresLine(useOnboardingStore((state) => state.selectedGenres));
   // PostHog keeps the opt-out on the device, so sign-out keeps it too.
   const [analyticsOn, setAnalyticsOn] = useState(() => !isAnalyticsOptedOut());
 
@@ -257,6 +171,16 @@ function AccountSection() {
           trailing={CHEVRON}
           onPress={() => router.push({ pathname: "/alerts", params: { from: "profile" } })}
           accessibilityLabel={`New chapter alerts${alertsWords ? `, ${alertsWords}` : ""}. Opens the alert settings.`}
+        />
+        {/* The genres behind "Picked for You". M2 never shows again, so this is
+            where they change (the owner's recommendation, 2026-10-08). */}
+        <SettingsRow
+          icon="pricetags-outline"
+          label="Your genres"
+          detail={genres}
+          trailing={CHEVRON}
+          onPress={() => router.push({ pathname: "/your-genres", params: { from: "profile" } })}
+          accessibilityLabel={`Your genres, ${genres}. Opens your genres.`}
         />
         <SettingsRow
           icon="analytics-outline"
@@ -342,20 +266,19 @@ function SupportSection() {
  */
 function Footer({ showHealthProbe }: { showHealthProbe: boolean }) {
   const signOut = useSignOut();
-  const downloads = useDownloadEntries();
   const deletion = useDeleteAccount();
   const [signingOut, setSigningOut] = useState(false);
   const busy = signingOut || deletion.deleting;
   // Deleting is refused or fails with focus on the link that asked: say why.
   useAnnounce(deletion.message);
 
-  // The app's only sign-out path. It records and flushes first, signs out
-  // of Clerk, then clears the phone: downloads included, so it says so.
+  // The app's only sign-out path. It releases alerts first, signs out of
+  // Clerk, then clears the phone's per-account state.
   function confirmSignOut() {
     if (busy) return;
     confirmDestructive({
       title: "Sign out?",
-      message: signOutMessage(downloads.length),
+      message: SIGN_OUT_MESSAGE,
       action: "Sign out",
       onConfirm: () => {
         setSigningOut(true);

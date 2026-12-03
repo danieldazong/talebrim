@@ -1,15 +1,10 @@
 import { useClerk } from "@clerk/expo";
 import { useCallback } from "react";
 
-import { stopForSignOut } from "@/lib/audio/player";
-import { flushWithin } from "@/lib/parity/writer";
 import { releaseAlertsWithin } from "@/lib/push";
 import { clearUserScopedState } from "@/lib/session";
 
-/**
- * How long sign-out waits for a queued reading position, and for the phone's
- * alerts to be released, to reach the server.
- */
+/** How long sign-out waits for the phone's alerts to be released on the server. */
 const SIGN_OUT_FLUSH_MS = 2_000;
 
 /**
@@ -17,20 +12,17 @@ const SIGN_OUT_FLUSH_MS = 2_000;
  *
  * Clearing local state is not optional: a sign-out that leaves the persisted
  * TanStack cache behind shows the previous account's rows to the next user on
- * this device.
+ * this device. The player pool and the progress writer's flush join this
+ * order with D18 and D21 (architecture § 8.8).
  */
 export function useSignOut() {
   const { signOut } = useClerk();
 
   return useCallback(async () => {
-    // Pause, and record where the listener was, so the flush below sends it.
-    stopForSignOut();
-    // Send the reader's place, and stop this phone's new-chapter alerts, while
-    // this account's token still works. Side by side, each bounded, so
-    // sign-out never hangs on the network. A place still queued is dropped by
-    // `clearUserScopedState()`, never sent under the next account; alerts not
+    // Stop this phone's new-chapter alerts while this account's token still
+    // works, bounded so sign-out never hangs on the network. Alerts not
     // released offline are released or claimed by the next sign-in here.
-    await Promise.all([flushWithin(SIGN_OUT_FLUSH_MS), releaseAlertsWithin(SIGN_OUT_FLUSH_MS)]);
+    await releaseAlertsWithin(SIGN_OUT_FLUSH_MS);
     try {
       await signOut();
     } finally {

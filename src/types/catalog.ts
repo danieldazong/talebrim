@@ -88,26 +88,16 @@ export type BookDetailRow = Pick<
  */
 export type ChapterCatalogRow = Tables<"chapters_catalog">;
 
-/** The column subset M4's chapter preview rows render — `chapterPreviewOptions()` selects exactly these. */
-export type ChapterPreviewRow = Pick<
-  ChapterCatalogRow,
-  "id" | "number" | "title" | "access" | "has_audio" | "audio_duration_seconds"
->;
-
-/** The column subset M9's rows render — `chapterListByBookOptions()` selects exactly these. */
-export type ChapterListItemRow = Pick<
-  ChapterCatalogRow,
-  "id" | "number" | "title" | "access" | "has_text" | "has_audio" | "audio_duration_seconds"
->;
+// Two of the reader's own tables, moved here from `types/reader.ts` when D16
+// retired it. Scoped by RLS to the signed-in reader (`user_id` = their Clerk
+// `sub`), and derived from the generated types, never redeclared.
 
 /**
- * Enough of a chapter to run the lock check and navigate — M4's Listen
- * target and M5's previous and next chapters.
+ * A permanent per-chapter grant (rewarded ad or one-off purchase). Readers
+ * can read their own and never write: rows come from a server function after
+ * the ad or purchase is verified. Subscriptions never write here.
  */
-export type ChapterTargetRow = Pick<ChapterCatalogRow, "id" | "number" | "access">;
+export type UnlockRow = Tables<"unlocks">;
 
-/** The column subset M5 reads for the open chapter — `chapterDetailOptions()` selects exactly these. */
-export type ChapterDetailRow = Pick<
-  ChapterCatalogRow,
-  "id" | "book_id" | "number" | "title" | "access" | "has_text" | "has_audio" | "audio_duration_seconds"
->;
+/** A book on the reader's My List (M7), newest first by `created_at`. */
+export type LibraryItemRow = Tables<"library_items">;

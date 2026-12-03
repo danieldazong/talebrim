@@ -1,27 +1,29 @@
 import { Text, type TextProps } from "react-native";
 
+import { CONTENT_MAX_FONT_SCALE } from "@/constants/accessibility";
+
 type Props = {
   className?: string;
 } & Omit<TextProps, "className">;
 
-/** Fraunces heading in champagne — AGENTS.md § Design System. A heading to screen readers. */
+/** Large title (design § 4.2): Inter 24pt Bold, 34/41, in champagne. A heading to screen readers. */
 export function Heading({ className = "", ...rest }: Props) {
   return (
     <Text
       accessibilityRole="header"
-      className={`text-heading text-3xl leading-9 ${className}`}
-      maxFontSizeMultiplier={1.3}
+      className={`type-large-title font-title-bold text-champagne ${className}`}
+      maxFontSizeMultiplier={CONTENT_MAX_FONT_SCALE}
       {...rest}
     />
   );
 }
 
-/** Inter UI copy. `muted` by default; pass `text-body` for higher contrast. */
+/** Body (design § 4.2): Inter Regular, 17/24, in `muted`. */
 export function Body({ className = "", ...rest }: Props) {
   return (
     <Text
-      className={`font-ui text-muted text-base leading-6 ${className}`}
-      maxFontSizeMultiplier={1.5}
+      className={`type-body font-ui text-muted ${className}`}
+      maxFontSizeMultiplier={CONTENT_MAX_FONT_SCALE}
       {...rest}
     />
   );

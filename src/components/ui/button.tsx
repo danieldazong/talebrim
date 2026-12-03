@@ -6,37 +6,31 @@ import {
   type PressableProps,
 } from "react-native";
 
+import { CONTENT_MAX_FONT_SCALE } from "@/constants/accessibility";
 import { colors } from "@/theme";
 
-type Variant = "primary" | "secondary" | "inverted" | "outlined" | "audio" | "accent";
+type Variant = "primary" | "secondary" | "outlined" | "accent";
 
 const VARIANT_CLASS: Record<Variant, string> = {
   primary: "btn--primary",
   secondary: "btn--secondary",
-  inverted: "btn--inverted",
   outlined: "btn--outlined",
-  audio: "btn--audio",
-  // Teal outlined, the same pill as `audio`: a secondary accent that isn't
-  // audio (AGENTS.md § Colors). M5a's Go Ad-Free, M10's Restore and Manage.
-  accent: "btn--audio",
+  // Teal outlined: a secondary action beside a primary (design § 9).
+  accent: "btn--accent",
 };
 
-// Ember labels are ink, never white — AGENTS.md § Design System.
+// Ember labels are ink, never white — AGENTS.md § Colors.
 const LABEL_CLASS: Record<Variant, string> = {
   primary: "text-ink",
   secondary: "text-body",
-  inverted: "text-champagne",
   outlined: "text-body",
-  audio: "text-teal",
   accent: "text-teal",
 };
 
 const SPINNER_COLOR: Record<Variant, string> = {
   primary: colors.ink,
   secondary: colors.body,
-  inverted: colors.champagne,
   outlined: colors.body,
-  audio: colors.teal,
   accent: colors.teal,
 };
 
@@ -46,17 +40,20 @@ type ButtonProps = {
   /** Leading element — an icon or brand glyph. */
   icon?: React.ReactNode;
   loading?: boolean;
-  /** Extra layout classes only (height, margin, width). Never restyle. */
+  /** Extra layout classes only (margin, width). Never restyle. */
   className?: string;
 } & Omit<PressableProps, "children" | "style" | "className">;
 
 /**
  * The app's only button implementation — AGENTS.md § Component Creation Rule.
  * Composes the `.btn` utilities in global.css; callers pass layout classes,
- * never colors.
+ * never colors. Design § 9: a 50dp capsule in every variant, so buttons
+ * stacked together match, with a Headline 17/600 label.
  *
- * While `loading`, the spinner takes the leading icon slot and the label stays
- * visible, so the pill keeps a stable width instead of resizing mid-submit.
+ * While `loading`, the spinner takes the leading icon slot and the label stays,
+ * visible and read by screen readers, so the capsule keeps a stable width
+ * instead of resizing mid-submit. Disabled is 40%. A pressed primary fills
+ * with `ember-pressed`; the other variants dim a little.
  *
  * Pressed is tracked in state and `style` is a plain object: beside a
  * className, this NativeWind drops a `style` function, so the pressed and
@@ -75,6 +72,8 @@ export function Button({
 }: ButtonProps) {
   const isDisabled = disabled || loading;
   const [pressed, setPressed] = useState(false);
+  const pressedLook =
+    !pressed || isDisabled ? null : variant === "primary" ? { backgroundColor: colors.emberPressed } : { opacity: 0.85 };
 
   return (
     <Pressable
@@ -83,7 +82,7 @@ export function Button({
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       disabled={isDisabled}
       className={`btn ${VARIANT_CLASS[variant]} ${className}`}
-      style={{ opacity: isDisabled ? 0.6 : pressed ? 0.85 : 1 }}
+      style={{ opacity: isDisabled ? 0.4 : 1, ...pressedLook }}
       onPressIn={(event) => {
         setPressed(true);
         onPressIn?.(event);
@@ -100,8 +99,8 @@ export function Button({
         icon
       )}
       <Text
-        className={`font-ui-semibold text-base ${LABEL_CLASS[variant]}`}
-        maxFontSizeMultiplier={1.3}
+        className={`type-headline font-ui-semibold text-center ${LABEL_CLASS[variant]}`}
+        maxFontSizeMultiplier={CONTENT_MAX_FONT_SCALE}
       >
         {label}
       </Text>

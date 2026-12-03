@@ -19,8 +19,11 @@ import { colors, type ColorName } from "@/theme";
 //   owner decides whether to raise them (needs M2's and M8's frames to change).
 // - `destructive` on `raised` (4.35): it is never drawn there, only on `bg` and
 //   `surface`. Keep it off sheets.
-// - The tab bar's glass over a bright cover, the reader's progress bar on sepia
-//   (ember on #F2E5D0, 2.64), the switch's off track: reported as gaps.
+// - The switch's off track: reported as a gap.
+//
+// Over video (design § 3.2) the worst frame is white, so each backing is
+// blended over white. The measured gaps there are pinned as failures below,
+// so they are never forgotten.
 
 type Rgb = readonly [number, number, number];
 
@@ -54,6 +57,14 @@ function ratio(a: Rgb, b: Rgb): number {
 const C = Object.fromEntries(Object.entries(colors).map(([name, hex]) => [name, rgb(hex)])) as Record<ColorName, Rgb>;
 const WHITE: Rgb = [255, 255, 255];
 
+// The backings over video, on the brightest frame (design § 3.2, § 5.3).
+/** The bottom scrim at 85%. */
+const SCRIM_85 = over(C.bg, 0.85, WHITE);
+/** `bg` at 70%: the captions box, the rail's label tags, the scrim's weakest point. */
+const BACKING_70 = over(C.bg, 0.7, WHITE);
+/** Glass controls over video: `raised` at 70%. */
+const GLASS_70 = over(C.raised, 0.7, WHITE);
+
 type Pair = { name: string; fg: Rgb; bg: Rgb; min: number };
 
 const TEXT = 4.5;
@@ -69,40 +80,38 @@ for (const surface of ["bg", "surface", "raised"] as const) {
   text(`champagne on ${surface}`, C.champagne, C[surface]);
   text(`muted on ${surface}`, C.muted, C[surface]);
   text(`teal on ${surface}`, C.teal, C[surface]);
-  text(`ember on ${surface} (the welcome headline, M9's Reading pill)`, C.ember, C[surface]);
+  text(`ember on ${surface} (the welcome headline)`, C.ember, C[surface]);
 }
 for (const surface of ["bg", "surface"] as const) {
   text(`destructive on ${surface} (sign out, delete, inline errors)`, C.destructive, C[surface]);
 }
-text("body/70 on bg (M4's synopsis)", over(C.body, 0.7, C.bg), C.bg);
+// Increase Contrast (design § 3.3): `muted` text becomes `body` at 80%.
+text("body/80 on bg (a state screen's line, with Increase Contrast)", over(C.body, 0.8, C.bg), C.bg);
+text(
+  "body/80 on raised/90 over bg (the tab bar's labels, with Increase Contrast)",
+  over(C.body, 0.8, over(C.raised, 0.9, C.bg)),
+  over(C.raised, 0.9, C.bg),
+);
 
 // Text on tinted fills, over what is beneath them.
-text("blush on blush/20 over bg (M4's genre pills)", C.blush, over(C.blush, 0.2, C.bg));
-text("blush on blush/20 over surface (the hero's genre pills)", C.blush, over(C.blush, 0.2, C.surface));
 text("blush on blush/15 over surface (M10's badges)", C.blush, over(C.blush, 0.15, C.surface));
 text("blush on blush/10 over surface (M11's plan pill)", C.blush, over(C.blush, 0.1, C.surface));
-text("ember on ember/10 over surface/40 over bg (M9's Reading pill)", C.ember, over(C.ember, 0.1, over(C.surface, 0.4, C.bg)));
 text("teal on teal/10 over raised (M10's Active pill)", C.teal, over(C.teal, 0.1, C.raised));
 text("teal on teal/15 over bg (Updates' New pill)", C.teal, over(C.teal, 0.15, C.bg));
 text("body on muted/25 over bg (a selected segment)", C.body, over(C.muted, 0.25, C.bg));
-text("body on muted/25 over surface (a selected segment on M7 and M9)", C.body, over(C.muted, 0.25, C.surface));
+text("body on muted/25 over surface (a selected segment on a surface track)", C.body, over(C.muted, 0.25, C.surface));
 
 // Labels on filled controls.
 text("ink on ember (every ember button)", C.ink, C.ember);
 text("ink on ember, pressed", C.ink, C.emberPressed);
 text("ink on blush (a selected chip)", C.ink, C.blush);
+text("ink on teal (text on a teal fill: the First top-up pill)", C.ink, C.teal);
+text("ink on champagne (text on champagne)", C.ink, C.champagne);
 
-// Over cover art, which is anyone's: the worst case is white art.
-text("teal on bg/80 over white art (M3's hero badge)", C.teal, over(C.bg, 0.8, WHITE));
-
-// M5's three reader pages.
-text("ink on reader-light", C.ink, C.readerLight);
-text("ink on reader-sepia", C.ink, C.readerSepia);
-text("ink/65 on reader-light (its secondary text)", over(C.ink, 0.65, C.readerLight), C.readerLight);
-text("ink/65 on reader-sepia (its secondary text)", over(C.ink, 0.65, C.readerSepia), C.readerSepia);
-text("body on bg (the dark page)", C.body, C.bg);
-text("champagne on bg (the dark page's headings)", C.champagne, C.bg);
-text("muted on bg (the dark page's secondary text)", C.muted, C.bg);
+// Over video (design § 3.2), on the brightest frame.
+text("body on bg/85 over a white frame (the scrim under the story block)", C.body, SCRIM_85);
+text("body on bg/70 over a white frame (the captions box, the rail's tags)", C.body, BACKING_70);
+text("body on raised/70 over a white frame (text on glass)", C.body, GLASS_70);
 
 // Placeholders in M1's field (raised), M8's field and Support's message (surface).
 text("muted on raised (M1's placeholder)", C.muted, C.raised);
@@ -113,24 +122,22 @@ text("muted on surface (M8's and Support's placeholder)", C.muted, C.surface);
 text("muted on raised/90 over bg (the tab bar's labels)", C.muted, over(C.raised, 0.9, C.bg));
 
 // Icons, progress and state marks: 3:1.
-mark("ink on teal (the Downloaded disc's arrow)", C.ink, C.teal);
-mark("ink on ember (the tab bar's selected icon, the play glyph)", C.ink, C.ember);
-mark("muted on raised (the reader toolbar's sun and M6's transport)", C.muted, C.raised);
+mark("ink on ember (the tab bar's selected icon)", C.ink, C.ember);
+mark("muted on bg (a state screen's symbol)", C.muted, C.bg);
 mark("teal on teal/20 over raised (M10's check disc)", C.teal, over(C.teal, 0.2, C.raised));
-mark("teal icon on bg/80 over white art (M7's headphone disc)", C.teal, over(C.bg, 0.8, WHITE));
-mark("ember on raised (the progress fill on its track)", C.ember, C.raised);
-mark("ember on surface (the progress fill on a card)", C.ember, C.surface);
-mark("ember on bg (M3's tab underline, M6's thumb and the play button)", C.ember, C.bg);
-mark("ember on reader-light (the reader's progress bar)", C.ember, C.readerLight);
-mark("ember on bg (the reader's progress bar on the dark page)", C.ember, C.bg);
+mark("ember on body/20 over bg (the progress line on its track)", C.ember, over(C.body, 0.2, C.bg));
+mark("ember on bg (the genre strip's underline)", C.ember, C.bg);
 mark("teal on raised (M1's active code box)", C.teal, C.raised);
 mark("ember on surface (M10's selected plan border)", C.ember, C.surface);
 mark("muted on surface (M10's unselected radio)", C.muted, C.surface);
 mark("teal on bg (the bell's dot)", C.teal, C.bg);
-mark("body on bg (the hero's current dot)", C.body, C.bg);
-mark("muted/60 on bg (the hero's other dots)", over(C.muted, 0.6, C.bg), C.bg);
 mark("muted on raised (a switch's off thumb)", C.muted, C.raised);
 mark("teal on surface (a switch's on track)", C.teal, C.surface);
+// The rail over video (design § 3.2, § 9): a toggle that is on fills its disc.
+mark("ink on blush (the Like disc, liked)", C.ink, C.blush);
+mark("ink on teal (the My List disc, saved)", C.ink, C.teal);
+mark("teal on raised/70 over a white frame (captions on, on glass)", C.teal, GLASS_70);
+mark("blush on raised (a liked comment's heart)", C.blush, C.raised);
 
 describe("colour contrast", () => {
   it("measures a ratio the way WCAG does", () => {
@@ -149,7 +156,23 @@ describe("colour contrast", () => {
     expect(ratio(C.destructive, C.raised)).toBeLessThan(TEXT);
     expect(ratio(over(C.muted, 0.4, C.bg), C.bg)).toBeLessThan(NON_TEXT);
     expect(ratio(C.raised, C.bg)).toBeLessThan(NON_TEXT);
-    expect(ratio(C.ember, C.readerSepia)).toBeLessThan(NON_TEXT);
+  });
+
+  it("pins the gaps over video (design § 3.2), so they are never forgotten", () => {
+    // A blush heart drawn on glass over a white frame: why a toggle that is on fills its disc.
+    expect(ratio(C.blush, GLASS_70)).toBeCloseTo(2.97, 2);
+    expect(ratio(C.blush, GLASS_70)).toBeLessThan(NON_TEXT);
+    // Glass at 55%, the value first drawn: why it is 70%.
+    const glass55 = over(C.raised, 0.55, WHITE);
+    expect(ratio(C.body, glass55)).toBeCloseTo(3.3, 1);
+    expect(ratio(C.body, glass55)).toBeLessThan(TEXT);
+    expect(ratio(C.teal, glass55)).toBeCloseTo(2.28, 2);
+    expect(ratio(C.teal, glass55)).toBeLessThan(NON_TEXT);
+    // The tab bar's `muted` labels on its 90% fill over a white frame: the
+    // labels over video, which D19 meets first and decides.
+    const bar90 = over(C.raised, 0.9, WHITE);
+    expect(ratio(C.muted, bar90)).toBeCloseTo(4.31, 2);
+    expect(ratio(C.muted, bar90)).toBeLessThan(TEXT);
   });
 
   it.each(pairs.map((pair) => [pair.name, pair] as const))("%s", (_name, { fg, bg, min }) => {

@@ -11,8 +11,6 @@ export const radius = {
 export const layout = {
   /** 16dp side padding — AGENTS.md § Layout. */
   screenPadding: 16,
-  /** 56dp mini player. In classNames this is `h-14`. */
-  miniPlayerHeight: 56,
   /** AGENTS.md § UI Quality Bar: large touch targets (≥ 44dp). */
   minTouchTarget: 44,
   /** 2:3 covers — AGENTS.md § Layout / § Image Rule. */

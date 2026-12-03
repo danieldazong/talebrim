@@ -1,4 +1,3 @@
-import { Ionicons } from "@expo/vector-icons";
 import type { BlurView as BlurViewComponent } from "expo-blur";
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import { LinearGradient } from "expo-linear-gradient";
@@ -18,15 +17,18 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 
-import { TAB_ROLE } from "@/constants/accessibility";
+import { Icon } from "@/components/ui/icon";
+import { OVER_VIDEO_MAX_FONT_SCALE, TAB_ROLE } from "@/constants/accessibility";
+import type { IconName } from "@/constants/icons";
+import { useIncreaseContrast } from "@/hooks/use-increase-contrast";
 import { colors, tabGlass } from "@/theme";
 
-type IconName = keyof typeof Ionicons.glyphMap;
-
-const TAB_ICON: Record<string, { active: IconName; inactive: IconName }> = {
-  index: { active: "compass", inactive: "compass-outline" },
-  library: { active: "book", inactive: "book-outline" },
-  profile: { active: "person", inactive: "person-outline" },
+/** Each tab's symbol (design § 7): the outline one idle, the filled one on the circle. */
+const TAB_ICON: Record<string, { idle: IconName; selected: IconName }> = {
+  index: { idle: "watch", selected: "watchSelected" },
+  discover: { idle: "discover", selected: "discoverSelected" },
+  "my-list": { idle: "myList", selected: "myListSelected" },
+  profile: { idle: "profile", selected: "profileSelected" },
 };
 
 const ICON_SIZE = 22;
@@ -44,13 +46,17 @@ const PRESS_IN = { duration: 160, dampingRatio: 1 };
 const PRESS_OUT = { duration: 420, dampingRatio: 0.5 };
 /**
  * How far the circle is from a tab, in tabs, while each of the tab's two looks
- * fades. On a phone a tab is about 115dp wide. The filled icon is gone by 0.16
- * (18dp), while the stretched circle still covers it, and starts fading only
- * past 0.06, so the spring's overshoot doesn't flicker it; the outline icon and
- * the label come back as the circle clears them, by 0.5.
+ * fades. With four tabs a slot is about 86dp on a 393dp phone, 91.5 on the
+ * owner's 414dp iPhone (it was 115dp with three). The filled icon is gone by
+ * 0.18, while the stretched circle still covers it, and starts fading only
+ * past 0.08, so the spring's overshoot doesn't flicker it. The outline icon
+ * and the label stay hidden until the stretched circle (57dp) has cleared the
+ * widest label, "Discover" at the 1.5× text cap (76dp), at 0.72, and are back
+ * by 0.92, before a neighbour the landing overshoots towards could dim.
+ * Traced frame by frame on the iPhone (D16).
  */
-const SELECTED_FADE = [0.06, 0.16];
-const IDLE_FADE = [0.2, 0.5];
+const SELECTED_FADE = [0.08, 0.18];
+const IDLE_FADE = [0.72, 0.92];
 /** iOS 26 and later draw Liquid Glass themselves; elsewhere `GlassSurface` draws it. */
 const LIQUID_GLASS = isLiquidGlassAvailable();
 /** How strongly iOS before 26 blurs what scrolls beneath the glass (0–100). */
@@ -70,12 +76,14 @@ function loadBlurView(): typeof BlurViewComponent | null {
 type TabRoute = BottomTabBarProps["state"]["routes"][number];
 
 /**
- * Custom tab bar — AGENTS.md prompt 08 steps 2–4, Decisions — 2026-10-03,
- * "The tab bar's sliding circle", and 2026-10-07, "Liquid Glass tab bar". A
- * glass capsule; the selected tab is its icon alone on an ember glass circle,
- * the others an outline icon over their label. The circle springs to the tab
- * just selected, stretching as it travels and wobbling back to round as it
- * lands.
+ * Custom tab bar — design § 9 ("Tab bar"), and docs/AGENTS-READER-V1.md,
+ * Decisions — 2026-10-03, "The tab bar's sliding circle", and 2026-10-07,
+ * "Liquid Glass tab bar". A glass capsule with four tabs; the selected tab is
+ * its filled symbol alone on an ember glass circle, the others an outline
+ * symbol over their label. The circle springs to the tab just selected,
+ * stretching as it travels and wobbling back to round as it lands. The labels
+ * follow the system text size to 1.5×, and turn `body` at 80% with Increase
+ * Contrast on.
  *
  * One shared value, `position`, says where the circle is, and the circle and
  * every tab's look follow it on the UI thread: a tab turns as the circle
@@ -89,6 +97,7 @@ type TabRoute = BottomTabBarProps["state"]["routes"][number];
  */
 export function TabBar({ state, descriptors, navigation, insets }: BottomTabBarProps) {
   const reduceMotion = useReducedMotion();
+  const contrast = useIncreaseContrast();
   // In tabs: 0 is under the first tab, 1 under the second.
   const position = useSharedValue(state.index);
   // 0 at rest, 1 at the height of a move, briefly below 0 in the landing wobble.
@@ -152,6 +161,7 @@ export function TabBar({ state, descriptors, navigation, insets }: BottomTabBarP
               index={index}
               label={label}
               isFocused={state.index === index}
+              contrast={contrast}
               position={position}
               navigation={navigation}
             />
@@ -219,6 +229,8 @@ type TabItemProps = {
   index: number;
   label: string;
   isFocused: boolean;
+  /** Increase Contrast is on: the label is `body` at 80% rather than `muted`. */
+  contrast: boolean;
   position: SharedValue<number>;
   navigation: BottomTabBarProps["navigation"];
 };
@@ -234,6 +246,7 @@ const TabItem = memo(function TabItem({
   index,
   label,
   isFocused,
+  contrast,
   position,
   navigation,
 }: TabItemProps) {
@@ -278,13 +291,17 @@ const TabItem = memo(function TabItem({
       className="nav__item"
     >
       <Animated.View style={[styles.idle, idleStyle]}>
-        <Ionicons name={icons?.inactive ?? "ellipse-outline"} size={ICON_SIZE} color={colors.muted} />
-        <Text className="nav__label" numberOfLines={1} maxFontSizeMultiplier={1.3}>
+        {icons ? <Icon name={icons.idle} size={ICON_SIZE} color={colors.muted} /> : null}
+        <Text
+          className={`nav__label ${contrast ? "text-body/80" : "text-muted"}`}
+          numberOfLines={1}
+          maxFontSizeMultiplier={OVER_VIDEO_MAX_FONT_SCALE}
+        >
           {label}
         </Text>
       </Animated.View>
       <Animated.View style={[styles.selected, selectedStyle]}>
-        <Ionicons name={icons?.active ?? "ellipse"} size={ICON_SIZE} color={colors.ink} />
+        {icons ? <Icon name={icons.selected} size={ICON_SIZE} color={colors.ink} /> : null}
       </Animated.View>
     </Pressable>
   );

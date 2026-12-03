@@ -19,7 +19,7 @@ const LOGO_SIZE = { width: 22, height: 20 };
  * M3 header — AGENTS.md prompt 09 step 2. The brand left, search and
  * notification icons right.
  *
- * The brand is the logo beside the name in Fraunces, at half the size of the
+ * The brand is the logo beside the name in `text-heading`, at half the size of the
  * frame's text wordmark (Decisions — 2026-10-03, "M3's header brand"). The logo
  * is decorative: the name beside it says the same to a screen reader.
  *

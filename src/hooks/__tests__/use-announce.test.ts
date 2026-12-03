@@ -3,19 +3,15 @@
 import { act, createElement, type ReactElement } from "react";
 import { AccessibilityInfo } from "react-native";
 
-import { useAnnounce, useAnnounceDownloadsDone } from "@/hooks/use-announce";
+import { useAnnounce } from "@/hooks/use-announce";
 
 // What a screen reader is told when a line appears on its own (prompt 27 step
 // 8). Rendered with `react-test-renderer`, which ships with jest-expo: it has
-// no types here, and these two hooks are the only thing that uses it.
+// no types here, and this hook is the only thing that uses it.
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- untyped, and loaded once, for this test only
 const { create } = require("react-test-renderer") as {
   create: (element: ReactElement) => { update: (element: ReactElement) => void; unmount: () => void };
 };
-
-// Which screen is in front, as `useIsFocused()` reports it.
-let mockFocused = true;
-jest.mock("expo-router", () => ({ useIsFocused: () => mockFocused }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -23,11 +19,6 @@ const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockI
 
 function Message({ message }: { message: string | null }) {
   useAnnounce(message);
-  return null;
-}
-
-function Run({ kind }: { kind: string }) {
-  useAnnounceDownloadsDone(kind);
   return null;
 }
 
@@ -46,7 +37,6 @@ function render(...elements: ReactElement[]) {
 
 beforeEach(() => {
   announce.mockClear();
-  mockFocused = true;
 });
 
 afterEach(() => {
@@ -78,43 +68,5 @@ describe("useAnnounce", () => {
   it("says a line that is there when the screen opens", () => {
     render(createElement(Message, { message: "You're offline. Your message stays here until you send it." }));
     expect(announce).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("useAnnounceDownloadsDone", () => {
-  it("says it once when a run turns done", () => {
-    render(
-      createElement(Run, { kind: "ready" }),
-      createElement(Run, { kind: "running" }),
-      createElement(Run, { kind: "running" }),
-      createElement(Run, { kind: "done" }),
-      createElement(Run, { kind: "done" }),
-    );
-    expect(announce.mock.calls).toEqual([["All chapters downloaded."]]);
-  });
-
-  it("is silent for progress, and for a book that was already downloaded when the screen opened", () => {
-    render(createElement(Run, { kind: "done" }));
-    render(createElement(Run, { kind: "ready" }), createElement(Run, { kind: "running" }), createElement(Run, { kind: "ready" }));
-    expect(announce).not.toHaveBeenCalled();
-  });
-
-  it("is silent while another screen is in front, and does not say it later on coming back", () => {
-    const renderer = render(createElement(Run, { kind: "running" }));
-    mockFocused = false;
-    act(() => renderer.update(createElement(Run, { kind: "done" })));
-    mockFocused = true;
-    act(() => renderer.update(createElement(Run, { kind: "done" })));
-    expect(announce).not.toHaveBeenCalled();
-  });
-
-  it("is said by the screen in front only, when two are mounted", () => {
-    // M4 stays mounted beneath M9: its own button must not say it as well.
-    const beneath = render(createElement(Run, { kind: "running" }));
-    mockFocused = false;
-    act(() => beneath.update(createElement(Run, { kind: "done" })));
-    mockFocused = true;
-    render(createElement(Run, { kind: "running" }), createElement(Run, { kind: "done" }));
-    expect(announce.mock.calls).toEqual([["All chapters downloaded."]]);
   });
 });

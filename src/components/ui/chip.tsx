@@ -10,17 +10,14 @@ const VARIANT_CLASS: Record<Variant, string> = {
 };
 
 /**
- * The chip is 36dp (`outlined`, `h-9`) or 32dp (`filled`, `h-8`): the slop above
- * and below brings each to AGENTS.md's 44dp touch target, with the picture
+ * The chip is 32dp in both variants (`h-8`, design § 9): 6dp of slop above and
+ * below brings it to AGENTS.md's 44dp touch target, with the picture
  * unchanged. It only counts inside the chip's parents: a `ScrollView` (or an
  * `overflow: hidden` view) drops a touch outside itself, so a caller gives the
  * chip that room: M2's and Support's chips sit in 44dp wrappers, and M8's
  * horizontal scroll view is padded to hold them.
  */
-const TOUCH_SLOP: Record<Variant, { top: number; bottom: number }> = {
-  outlined: { top: 4, bottom: 4 },
-  filled: { top: 6, bottom: 6 },
-};
+const TOUCH_SLOP = { top: 6, bottom: 6 } as const;
 
 type ChipProps = {
   label: string;
@@ -50,7 +47,7 @@ export function Chip({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected }}
-      hitSlop={TOUCH_SLOP[variant]}
+      hitSlop={TOUCH_SLOP}
       className={`chip ${VARIANT_CLASS[variant]} ${selected ? "chip--selected" : ""} ${className}`}
       // A plain object: beside a className, a style function never renders (usePressed).
       style={{ opacity: pressed ? 0.85 : 1 }}

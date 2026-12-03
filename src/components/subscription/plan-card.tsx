@@ -12,7 +12,7 @@ type PlanCardProps = {
 
 /**
  * One M10 plan card, from material/11.png: the name with its blush badge,
- * the price in Fraunces, the subline, and a radio on the right. On `surface`
+ * the price in `text-heading`, the subline, and a radio on the right. On `surface`
  * with a `raised` hairline; selected, an ember border and a filled ember
  * radio, a selection mark as M6's cover rim is a decorative edge. The
  * screen's one ember action stays its button.

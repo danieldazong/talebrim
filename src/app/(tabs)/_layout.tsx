@@ -2,29 +2,22 @@ import { BottomTabBarHeightCallbackContext, Tabs, type BottomTabBarProps } from 
 import { use, useEffect, useState } from "react";
 import { View } from "react-native";
 
-import { MiniPlayer } from "@/components/player/MiniPlayer";
 import { TabBar } from "@/components/nav/tab-bar";
-import { MINI_PLAYER_VISIBLE_ROUTES } from "@/lib/mini-player-visibility";
 
 /**
- * M3/M7/M11's shared tab shell — AGENTS.md prompt 08.
+ * The tab shell (architecture § 3.1, § 8.2): Watch, Discover, My List and
+ * Profile, in that order. Watch is `index`, so the app opens on it.
  *
  * Nested under the `isSignedIn && hasCompletedOnboarding` branch of
  * `app/_layout.tsx`'s `Stack.Protected` gate, so this never mounts for a
- * signed-out or not-yet-onboarded user.
- *
- * The mini player renders here, once, ABOVE the custom tab bar — not inside
- * each screen — so switching tabs never unmounts/remounts it (step 5).
- * Visibility is data-driven from `MINI_PLAYER_VISIBLE_ROUTES` (step 6); all
- * three tab routes are `true` today, but the check stays explicit rather
- * than assuming every tab route wants it.
+ * signed-out or not-yet-onboarded user (D17 rebuilds the gate).
  *
  * The tabs not on screen are built in the background (`TabPreloader`), so a
  * tap switches to a screen that already exists.
  *
  * Every platform, iOS included, draws this bar: the system's native one
  * (`_layout.ios.tsx`, until 2026-10-07) couldn't draw the sliding circle
- * (AGENTS.md, Decisions — 2026-10-07, "The circle bar on iOS").
+ * (docs/AGENTS-READER-V1.md, Decisions — 2026-10-07, "The circle bar on iOS").
  */
 export default function TabsLayout() {
   return (
@@ -32,25 +25,22 @@ export default function TabsLayout() {
       screenOptions={{ headerShown: false }}
       tabBar={(props) => <TabBarArea {...props} />}
     >
-      <Tabs.Screen name="index" options={{ title: "Discover" }} />
-      <Tabs.Screen name="library" options={{ title: "Library" }} />
+      <Tabs.Screen name="index" options={{ title: "Watch" }} />
+      <Tabs.Screen name="discover" options={{ title: "Discover" }} />
+      <Tabs.Screen name="my-list" options={{ title: "My List" }} />
       <Tabs.Screen name="profile" options={{ title: "Profile" }} />
     </Tabs>
   );
 }
 
 /**
- * The mini player and the tab bar, floating over the screens so the bar's
- * glass has the content beneath it (Decisions — 2026-10-07, "Liquid Glass tab
- * bar"). Reports its height, so `useBottomTabBarHeight()` is the room a tab
- * screen leaves at its end for them.
+ * The tab bar, floating over the screens so its glass has the content beneath
+ * it (Decisions — 2026-10-07, "Liquid Glass tab bar"). Reports its height, so
+ * `useBottomTabBarHeight()` is the room a tab screen leaves at its end for the
+ * bar.
  */
 function TabBarArea(props: BottomTabBarProps) {
   const setTabBarHeight = use(BottomTabBarHeightCallbackContext);
-  const routeName = props.state.routes[props.state.index]?.name;
-  const showMiniPlayer =
-    routeName !== undefined &&
-    MINI_PLAYER_VISIBLE_ROUTES[routeName as keyof typeof MINI_PLAYER_VISIBLE_ROUTES];
 
   return (
     <View
@@ -58,11 +48,6 @@ function TabBarArea(props: BottomTabBarProps) {
       onLayout={(event) => setTabBarHeight?.(event.nativeEvent.layout.height)}
     >
       <TabPreloader state={props.state} navigation={props.navigation} />
-      {showMiniPlayer ? (
-        <View className="mb-2">
-          <MiniPlayer />
-        </View>
-      ) : null}
       <TabBar {...props} />
     </View>
   );
@@ -72,11 +57,11 @@ function TabBarArea(props: BottomTabBarProps) {
 const PRELOAD_GAP_MS = 1_500;
 
 /**
- * Builds the tabs that weren't on screen when the shell mounted (Library and
- * Profile, on a start at Discover) in the background: one at a time, each
- * once the JS thread is idle. The first tap on one then shows a screen that
- * already exists. Built on the tap instead, Profile took most of a second,
- * and nearly two in a development build.
+ * Builds the tabs that weren't on screen when the shell mounted (Discover, My
+ * List and Profile, on a start at Watch) in the background: one at a time,
+ * each once the JS thread is idle. The first tap on one then shows a screen
+ * that already exists. Built on the tap instead, Profile took most of a
+ * second, and nearly two in a development build.
  *
  * Sent to the tab navigator itself. `router.prefetch()` aims at the root stack
  * whenever another screen covers the tabs, and there it would build a second,

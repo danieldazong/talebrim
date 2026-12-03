@@ -3,24 +3,20 @@ import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client
 import { type ReactNode, useEffect, useMemo } from "react";
 
 import { identifyReader } from "@/lib/analytics";
-import { recheckLoaded } from "@/lib/audio/player";
-import { entitlementOptions, watchEntitlementLapses, watchEntitlementStarts } from "@/lib/queries/billing";
+import { entitlementOptions, watchEntitlementStarts } from "@/lib/queries/billing";
 import {
   PERSIST_MAX_AGE_MS,
   createPersister,
   queryClient,
   shouldPersistQuery,
 } from "@/lib/query-client";
-import { setParityUser } from "@/lib/parity/writer";
 import { identifyBillingReader, onEntitlementChange } from "@/lib/revenuecat";
 import { syncServerPlan } from "@/lib/server-plan";
 import { setClerkTokenGetter } from "@/lib/supabase";
 
 /**
- * Bridges Clerk into the five things that need it:
+ * Bridges Clerk into the four things that need it:
  *  - the Supabase singleton's `accessToken` callback
- *  - the parity writer's account, so a queued reading position is only ever
- *    sent under the account that recorded it
  *  - the analytics identity, the Clerk user id and nothing else about them
  *  - RevenueCat's App User ID, the same Clerk user id, so a subscription,
  *    every `unlocks` row and every reader table key off one id
@@ -36,11 +32,9 @@ export function AuthedQueryProvider({ children }: { children: ReactNode }) {
   // token — and RLS answers that with an empty list, not an error, which
   // then gets cached as "no books".
   setClerkTokenGetter(getToken);
-  setParityUser(userId ?? null);
   useEffect(
     () => () => {
       setClerkTokenGetter(null);
-      setParityUser(null);
     },
     [],
   );
@@ -54,13 +48,9 @@ export function AuthedQueryProvider({ children }: { children: ReactNode }) {
     const stopListening = onEntitlementChange(userId, (entitlement) =>
       queryClient.setQueryData(entitlementOptions(userId).queryKey, entitlement),
     );
-    // A plan that ends stops a locked chapter that is playing, as a lock set
-    // in the dashboard does (prompt 22 step 19). Offline, or after a failed
-    // check, it plays on.
-    const stopWatching = watchEntitlementLapses(queryClient, userId, () => {
-      if (__DEV__) console.log("[billing] plan ended: checking the loaded chapter");
-      void recheckLoaded(null);
-    });
+    // TODO(unlimited): D27 makes a plan that ends stop a locked episode that
+    // is playing (architecture § 4.5), through `watchEntitlementLapses()`.
+    // The audio player it stopped is retired (D16).
     // The server keeps its own copy of the plan, for the locked narration and
     // text it serves (prompt 22a). Once a session, and whenever the plan
     // turns active, it is asked to check its copy with RevenueCat: that
@@ -70,7 +60,6 @@ export function AuthedQueryProvider({ children }: { children: ReactNode }) {
     });
     return () => {
       stopListening();
-      stopWatching();
       stopStarts();
     };
   }, [userId]);
@@ -82,7 +71,7 @@ export function AuthedQueryProvider({ children }: { children: ReactNode }) {
       maxAge: PERSIST_MAX_AGE_MS,
       buster: userId ?? "anonymous",
       dehydrateOptions: {
-        // Never a signed narration URL: it is a bearer credential.
+        // Never RevenueCat's answers: `shouldPersistQuery()`.
         shouldDehydrateQuery: shouldPersistQuery,
         // Never a paused mutation. Restored, it has no `mutationFn` to run, so
         // a My List change made offline ends with the app (prompt 21 step 8).

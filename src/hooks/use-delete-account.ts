@@ -3,21 +3,16 @@ import { FunctionsHttpError } from "@supabase/supabase-js";
 import { onlineManager } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
-import { useIsOnline } from "@/hooks/use-downloads";
 import { useEntitlement } from "@/hooks/use-entitlement";
+import { useIsOnline } from "@/hooks/use-is-online";
 import { flushAnalyticsWithin, resetAnalytics, track } from "@/lib/analytics";
-import { releaseAudio, stopForSignOut } from "@/lib/audio/player";
 import { storeOfEntitlement } from "@/lib/billing";
 import { confirmDestructive } from "@/lib/confirm";
-import { clearParityQueue, flushWithin } from "@/lib/parity/writer";
 import { DELETE_PROBLEMS, deleteAccountMessage, deleteOutcome, type DeleteOutcome } from "@/lib/profile";
 import { clearUserScopedState } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
 
-/**
- * How long deletion waits for a queued reading position, and queued
- * analytics, to reach their servers first, as sign-out does.
- */
+/** How long deletion waits for queued analytics to reach PostHog first. */
 const DELETE_FLUSH_MS = 2_000;
 
 type DeleteProblem = keyof typeof DELETE_PROBLEMS;
@@ -47,11 +42,10 @@ async function requestDeletion(): Promise<DeleteOutcome> {
 /**
  * M11's Delete account — prompt 25 step 9. The app's one deletion path.
  *
- * Asks first. Before the call, the player pauses and the reading place is
- * sent, so nothing is lost if the deletion then fails, and queued analytics
- * go too, so none of them reaches PostHog after the server has deleted the
- * reader's person there. Then the parity queue and the player go, so nothing
- * writes a row after the server has deleted them. Deleted: analytics starts
+ * Asks first. Before the call, queued analytics go, so none of them reaches
+ * PostHog after the server has deleted the reader's person there. (The
+ * player pool and the progress writer join this order with D18 and D21,
+ * architecture § 8.8.) Deleted: analytics starts
  * over under a new anonymous id before `account_deleted` is sent, then the
  * app signs out and clears the phone as sign-out does, and the auth gate
  * shows M1. Refused or failed: the reader stays signed in, a line says why,
@@ -76,10 +70,7 @@ export function useDeleteAccount() {
     setDeleting(true);
     setProblem(null);
 
-    stopForSignOut();
-    await Promise.all([flushWithin(DELETE_FLUSH_MS), flushAnalyticsWithin(DELETE_FLUSH_MS)]);
-    clearParityQueue();
-    releaseAudio();
+    await flushAnalyticsWithin(DELETE_FLUSH_MS);
 
     const outcome = await requestDeletion();
     if (outcome !== "deleted") {

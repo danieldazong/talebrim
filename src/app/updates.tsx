@@ -10,7 +10,6 @@ import { useAlertsStatus } from "@/hooks/use-alerts";
 import { useUpdatesScreen } from "@/hooks/use-updates";
 import { alertsStatusWords } from "@/lib/alerts";
 import { resolveCoverUrl } from "@/lib/covers";
-import { openPaywall } from "@/lib/paywall";
 import { alertsSystem } from "@/lib/push";
 import type { InboxItem, StoryUpdate, UpdateItem } from "@/lib/updates";
 import { colors, layout, radius } from "@/theme";
@@ -22,7 +21,8 @@ import { chapterStateFor, type ChapterLockInputs } from "@/types/states";
 // 2026-10-06, "The bell announces new stories"), newest first, from the last
 // 30 days, with new-chapter alerts' on/off row at the top. No frame:
 // Downloads' header and M9's rows, for design review. A pushed route over the
-// tab shell (no tab bar, no mini player).
+// tab shell (no tab bar). Reached from no screen since D16 retired the old
+// Discover: D22 adapts it and D24 puts its bell in Discover's header.
 
 function goBack() {
   if (router.canGoBack()) router.back();
@@ -42,25 +42,12 @@ export default function UpdatesRoute() {
   const [now, setNow] = useState(() => Date.now());
   useFocusEffect(useCallback(() => setNow(Date.now()), []));
 
-  // A locked chapter opens M5a, never the chapter; while the lock can't be
-  // told yet, the chapter opens and checks it itself. Pushed, so back returns
-  // here.
-  function open(item: UpdateItem) {
-    const mode = item.hasText ? "text" : "audio";
-    if (isLocked(item, lockInputs) === true) {
-      openPaywall(item.chapterId, mode, "updates");
-      return;
-    }
-    router.push({
-      pathname: mode === "text" ? "/reader/[chapterId]" : "/player/[chapterId]",
-      params: { chapterId: item.chapterId },
-    });
-  }
+  // TODO(updates): D22 opens what a row names. The reader, the player, the
+  // story page and the paywall a row opened were retired by D16, so until
+  // then a tap on a row opens nothing.
+  function open(_item: UpdateItem) {}
 
-  /** A new story opens its page, where Read, Listen and + My List are. */
-  function openStory(story: StoryUpdate) {
-    router.push({ pathname: "/book/[id]", params: { id: story.bookId } });
-  }
+  function openStory(_story: StoryUpdate) {}
 
   function coverFor(item: InboxItem): string | null {
     return publicCdnDomain === null ? null : resolveCoverUrl(publicCdnDomain, item.coverPath);

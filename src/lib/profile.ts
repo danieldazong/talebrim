@@ -91,14 +91,8 @@ export function accountSpokenLabel(identity: AccountIdentity, plan: string | nul
   return [identity.title, identity.email, plan].filter(Boolean).join(", ");
 }
 
-/** Sign out's confirmation: what it removes from this phone. */
-export function signOutMessage(downloadedChapters: number): string {
-  if (downloadedChapters <= 0) return "You can sign back in at any time.";
-  if (downloadedChapters === 1) {
-    return "The 1 downloaded chapter on this phone will be removed. You can download it again after you sign in.";
-  }
-  return `The ${downloadedChapters} downloaded chapters on this phone will be removed. You can download them again after you sign in.`;
-}
+/** Sign out's confirmation. There are no downloads to mention since D16 retired them. */
+export const SIGN_OUT_MESSAGE = "You can sign back in at any time.";
 
 /**
  * Delete account's confirmation. A subscription that renews isn't cancelled by

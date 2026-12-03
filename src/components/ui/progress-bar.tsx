@@ -3,18 +3,18 @@ import { View } from "react-native";
 type ProgressBarProps = {
   /** 0 to 1. Clamped. */
   value: number;
-  /** In dp. The `progress` utility's 6dp when omitted. */
+  /** In dp. The `progress` utility's 2dp when omitted. */
   height?: number;
-  /** The `raised` track behind the fill. Off over cover art, as M7's grid lines draw it. */
+  /** The `body` 20% track behind the fill. Off over poster art. */
   track?: boolean;
   /** Layout classes only (margin, position). Never restyle. */
   className?: string;
 };
 
 /**
- * Ember progress — AGENTS.md § Component Creation Rule. M7's Continue card
- * and grid lines first. Built on the `progress` utilities in global.css; the
- * fill width is dynamic, so it is an inline style (§ Style Exception Rules).
+ * The progress line (design § 9): 2dp of `ember` on a `body` 20% track, built
+ * on the `progress` utilities in global.css; the fill width is dynamic, so it
+ * is an inline style (§ Style Exception Rules). The scrubbing state is D19's.
  *
  * Screen readers skip it: every use says the progress in words beside it.
  */

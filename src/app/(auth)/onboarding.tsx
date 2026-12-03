@@ -52,13 +52,13 @@ export default function Onboarding() {
         {/* Two lines in two colours, one heading to a screen reader. */}
         <View accessible accessibilityRole="header" accessibilityLabel="Read it. Or hear it.">
           <Text
-            className="font-display text-4xl leading-[40px] text-champagne"
+            className="type-large-title font-ui-extrabold text-champagne"
             maxFontSizeMultiplier={1.3}
           >
             Read it.
           </Text>
           <Text
-            className="font-display text-4xl leading-[40px] text-ember"
+            className="type-large-title font-ui-extrabold text-ember"
             maxFontSizeMultiplier={1.3}
           >
             Or hear it.

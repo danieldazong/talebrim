@@ -2,8 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 
 import { queryKeys } from "@/lib/query-keys";
 import { supabase } from "@/lib/supabase";
-import type { BookCatalogRow } from "@/types/catalog";
-import type { LibraryItemRow } from "@/types/reader";
+import type { BookCatalogRow, LibraryItemRow } from "@/types/catalog";
 
 /** The book columns My List's grid renders, from `books_catalog`. */
 export type LibraryBook = Pick<

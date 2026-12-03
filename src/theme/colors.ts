@@ -20,8 +20,6 @@ export const colors = {
   champagne: "#F4E3CE",
   body: "#F7F4F0",
   muted: "#A79BB5",
-  readerLight: "#FBF7F1",
-  readerSepia: "#F2E5D0",
   ink: "#1A1420",
   destructive: "#C9705F",
 } as const;
@@ -29,43 +27,14 @@ export const colors = {
 export type ColorName = keyof typeof colors;
 
 /**
- * M5 Reader pages, keyed by `ReaderTheme` (store/reader-store.ts), for props
- * that take no className: the safe areas, icons and the StatusBar. The
- * matching classNames live in `components/reader/reader-theme.ts`.
- * `secondary` on light pages is ink at 65% (`A6`), the `text-ink/65` class.
+ * The first-launch collage fade, one of design § 5.3's few gradients (the
+ * owner approved it on 2026-09-23: a stacked-opacity-band approximation
+ * banded visibly over photographic cover art; a real gradient does not).
  */
-export const readerColors = {
-  light: { page: colors.readerLight, text: colors.ink, secondary: `${colors.ink}A6` },
-  sepia: { page: colors.readerSepia, text: colors.ink, secondary: `${colors.ink}A6` },
-  dark: { page: colors.bg, text: colors.body, secondary: colors.muted },
-} as const;
-
-/**
- * M6 Now Playing's gradient. AGENTS.md § Design System says gradients are
- * reserved for M6 — the onboarding collage fade below is a deliberate,
- * user-approved deviation from that rule (a stacked-opacity-band
- * approximation was tried first and produces visible banding over
- * photographic cover art; a real gradient does not).
- */
-export const nowPlayingGradient = [colors.bg, colors.raised] as const;
-
-/** Onboarding collage fade — see the deviation note on `nowPlayingGradient`. */
 export const collageFadeGradient = [
   "transparent",
   `${colors.bg}CC`,
   colors.bg,
-] as const;
-
-/**
- * M3 hero card's bottom fade, blending its cover art into the card's own
- * `surface` background below it. Same deviation as `collageFadeGradient` —
- * a flat scrim leaves a hard visible seam where the design shows a smooth
- * blend; approved on 2026-09-23 to match the reference exactly.
- */
-export const heroCardFadeGradient = [
-  "transparent",
-  `${colors.surface}CC`,
-  colors.surface,
 ] as const;
 
 /**

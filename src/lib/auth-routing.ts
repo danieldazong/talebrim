@@ -2,8 +2,9 @@ import { router } from "expo-router";
 
 import { useOnboardingStore } from "@/store/onboarding-store";
 
-// The tab group's root — M3 Discover. A first-time user lands here, not on
-// the health probe, right after completing M2 (prompt 08 step 1).
+// The tab group's root — Watch since D16, so after sign-in the app opens on
+// Watch. A first-time user lands here, not on the health probe, right after
+// completing M2 (prompt 08 step 1). D17 rebuilds the gate.
 //
 // `app/index.tsx` was deleted (it collided with `(tabs)/index.tsx` for the
 // bare `/` URL — see `app/_layout.tsx`), so the tab group's index route IS

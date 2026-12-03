@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, View } from "re
 import { colors } from "@/theme";
 
 // M11's grouped rows — prompt 25 step 4, material/10.png: 56dp rows in
-// `surface` cards with `raised` hairlines, under small Fraunces capitals.
+// `surface` cards with `raised` hairlines, under small `text-heading` capitals.
 
 type Trailing =
   /** Opens a screen or a sheet. */
@@ -107,7 +107,7 @@ export function SettingsGroup({ children }: { children: ReactNode }) {
   );
 }
 
-/** "READING", "ACCOUNT": small Fraunces capitals, letter-spaced. Read as written ("Reading"). */
+/** "READING", "ACCOUNT": small `text-heading` capitals, letter-spaced. Read as written ("Reading"). */
 export function SettingsHeading({ label }: { label: string }) {
   return (
     <Text

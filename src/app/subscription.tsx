@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { PlanCard, PlanCardsSkeleton } from "@/components/subscription/plan-card";
@@ -27,19 +27,16 @@ import {
   type Entitlement,
   type Plan,
 } from "@/lib/billing";
-import { isUuid } from "@/lib/ids";
-import { isParityMode, isPaywallFrom, isSubscriptionFrom, openUnlockedChapter, type SubscriptionFrom } from "@/lib/paywall";
+import { isSubscriptionFrom, type SubscriptionFrom } from "@/lib/plans";
 import { billingStore, billingUnavailableLine, inStoreApp } from "@/lib/revenuecat";
 import { colors, layout } from "@/theme";
 
 // M10 Subscription & Manage Plan — AGENTS.md M10, prompt 22 step 10,
 // material/11.png ("Your plan", as a subscriber sees it).
 //
-// A pushed stack route outside (tabs): no tab bar, no mini player. From M9's
-// bar and M11 it receives only where it was opened from (`source`); from M5a
-// it receives the chapter tapped, its book and its mode, so a purchase or
-// restore opens that chapter in its place, and back from it returns where the
-// paywall was opened.
+// A pushed stack route outside (tabs): no tab bar. It receives only where it
+// was opened from (`source`): Profile's upsell card or Manage subscription.
+// D27 turns it into Talebrim Unlimited.
 //
 // A reader who doesn't subscribe gets a layout no frame draws (Decisions —
 // 2026-10-01, "The paywall for a first visit"): "Choose a plan", a line
@@ -62,37 +59,12 @@ function goBack() {
 }
 
 export default function SubscriptionRoute() {
-  const params = useLocalSearchParams<{
-    chapterId?: string;
-    bookId?: string;
-    mode?: string;
-    from?: string;
-    source?: string;
-  }>();
-  const returnTo =
-    isUuid(params.chapterId) && isParityMode(params.mode)
-      ? {
-          chapterId: params.chapterId,
-          bookId: isUuid(params.bookId) ? params.bookId : null,
-          mode: params.mode,
-          from: isPaywallFrom(params.from) ? params.from : null,
-        }
-      : null;
+  const params = useLocalSearchParams<{ source?: string }>();
   // Null for a hand-typed link: shown, but not counted.
-  const openedFrom: SubscriptionFrom | null = returnTo
-    ? "paywall"
-    : isSubscriptionFrom(params.source)
-      ? params.source
-      : null;
-  const storyBookId = returnTo?.bookId ?? null;
-  const storyChapterId = returnTo?.chapterId ?? null;
-  const story = useMemo(
-    () => (storyBookId && storyChapterId ? { bookId: storyBookId, chapterId: storyChapterId } : null),
-    [storyBookId, storyChapterId],
-  );
+  const openedFrom: SubscriptionFrom | null = isSubscriptionFrom(params.source) ? params.source : null;
 
   const { available, entitlement, plansStatus, plans, current, packageFor, retry } = usePlans();
-  const { running, message, purchase, restore } = usePurchase("subscription", story);
+  const { running, message, purchase, restore } = usePurchase("subscription");
   // The reader's pick; null follows `defaultPlan()`.
   const [pickedId, setPickedId] = useState<string | null>(null);
 
@@ -116,12 +88,8 @@ export default function SubscriptionRoute() {
   useEffect(() => {
     if (!known || openedFrom === null || viewed.current) return;
     viewed.current = true;
-    track("subscription_viewed", {
-      from: openedFrom,
-      subscribed,
-      ...(story ? { book_id: story.bookId, chapter_id: story.chapterId } : {}),
-    });
-  }, [known, openedFrom, subscribed, story]);
+    track("subscription_viewed", { from: openedFrom, subscribed });
+  }, [known, openedFrom, subscribed]);
 
   function pick(plan: Plan) {
     if (plan.id === selected?.id) return;
@@ -129,11 +97,9 @@ export default function SubscriptionRoute() {
     track("plan_selected", { package_id: plan.id });
   }
 
-  // Opened from M5a: the chapter replaces this screen. Otherwise the screen
-  // stays and shows the subscriber layout, the new plan selected.
+  // The screen stays and shows the subscriber layout, the new plan selected.
   function afterSuccess() {
-    if (returnTo) openUnlockedChapter(returnTo.chapterId, returnTo.mode, returnTo.from);
-    else setPickedId(null);
+    setPickedId(null);
   }
 
   async function confirm() {

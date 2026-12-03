@@ -47,30 +47,15 @@ export function mergeCatalogChanges(a: CatalogChange, b: CatalogChange): Catalog
   };
 }
 
-/**
- * Whether a change may concern one chapter: it names the chapter, or it names
- * its book with no chapters listed. That is a change to the book itself
- * (published → draft included, which the triggers send that way) or too many
- * chapters to list. The downloads check and the player's loaded chapter use
- * it.
- */
-export function changeTouchesChapter(change: CatalogChange, chapterId: string, bookId: string): boolean {
-  if (change.chapterIds?.includes(chapterId)) return true;
-  return change.bookIds.includes(bookId) && (change.chapterIds === null || change.chapterIds.length === 0);
-}
-
 const [LIBRARY_ITEMS_ROOT] = queryKeys.libraryItems.byUser("");
 const [UPDATES_ROOT] = queryKeys.updates.all("");
-const [POSITION_ROOT, , RECENT_POSITIONS] = queryKeys.readingPosition.recent("");
 
 /**
- * Library's two lists, for every account: My List and the newest positions.
- * Both are per user and catalog sync knows no user, so they are matched by
- * shape rather than listed.
+ * My List, for every account. It is per user and catalog sync knows no user,
+ * so it is matched by its root rather than listed.
  */
 export function isLibraryQuery(query: Pick<Query, "queryKey">): boolean {
-  const [root, , kind] = query.queryKey;
-  return root === LIBRARY_ITEMS_ROOT || (root === POSITION_ROOT && kind === RECENT_POSITIONS);
+  return query.queryKey[0] === LIBRARY_ITEMS_ROOT;
 }
 
 /**
@@ -83,10 +68,11 @@ export function isUpdatesQuery(query: Pick<Query, "queryKey">): boolean {
 
 /**
  * Marks everything a change could affect as stale: queries on screen refetch
- * now, the rest when their screen next mounts. Lists, search, Library and
+ * now, the rest when their screen next mounts. Lists, search, My List and
  * Updates always go — a title, cover or chapter count can appear in any of
- * them, an unpublished book must leave Library, and a new chapter must reach
- * the bell's dot at once.
+ * them, an unpublished book must leave My List, and a new chapter must reach
+ * the bell's dot at once. (The story page, chapter and reading-position keys
+ * retired with their screens in D16; D17 moves the sync to the new topic.)
  *
  * `null` means the scope is unknown (events may have been missed while
  * unsubscribed), so everything catalog-derived is refreshed, settings too.
@@ -96,21 +82,7 @@ export async function invalidateCatalog(
   change: CatalogChange | null,
 ): Promise<void> {
   const keys: QueryKey[] = [queryKeys.catalog.all(), queryKeys.search.all()];
-
-  if (change === null) {
-    keys.push(queryKeys.book.all(), queryKeys.chapters.all(), queryKeys.appSettings.all());
-  } else {
-    for (const bookId of change.bookIds) {
-      keys.push(queryKeys.book.detail(bookId), queryKeys.chapters.listByBook(bookId));
-    }
-    if (change.chapterIds === null) {
-      keys.push(queryKeys.chapters.textAll(), queryKeys.chapters.detailAll());
-    } else {
-      for (const chapterId of change.chapterIds) {
-        keys.push(queryKeys.chapters.text(chapterId), queryKeys.chapters.detail(chapterId));
-      }
-    }
-  }
+  if (change === null) keys.push(queryKeys.appSettings.all());
 
   await Promise.all([
     ...keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })),

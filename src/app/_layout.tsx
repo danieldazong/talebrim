@@ -15,9 +15,7 @@ import { AuthedQueryProvider } from "@/components/providers";
 import { useAlertTaps, useAlertsSync } from "@/hooks/use-alerts";
 import { useAppFonts } from "@/hooks/use-app-fonts";
 import { useCatalogSync } from "@/hooks/use-catalog-sync";
-import { useDownloadsSync } from "@/hooks/use-downloads";
 import { useOnboardingComplete, useOnboardingSync } from "@/hooks/use-onboarding";
-import { useParitySync } from "@/hooks/use-parity-sync";
 import { useReduceMotionEnabled } from "@/hooks/use-reduce-motion-enabled";
 import { useScreenTracking } from "@/hooks/use-screen-tracking";
 import { colors, fonts } from "@/theme";
@@ -45,8 +43,9 @@ const screenOptions = {
   contentStyle: { backgroundColor: colors.bg },
   headerStyle: { backgroundColor: colors.raised },
   headerTintColor: colors.body,
+  // Headline, in Inter: no serif anywhere (design § 4).
   headerTitleStyle: {
-    fontFamily: fonts.display,
+    fontFamily: fonts.uiSemibold,
     color: colors.champagne,
   },
 } as const;
@@ -85,7 +84,7 @@ function RootNavigator() {
   const { isSignedIn } = useAuth();
   const hasCompletedOnboarding = useOnboardingComplete();
   // `react-native-screens` has no Reduce Motion handling of its own. With it
-  // on, every screen change is a cross-fade and the player stops sliding up.
+  // on, every screen change is a cross-fade.
   const reduceMotion = useReduceMotionEnabled();
   // M2's answer, kept with the account as well as on the phone.
   useOnboardingSync();
@@ -93,16 +92,11 @@ function RootNavigator() {
   // Dashboard edits reach every screen live. Signed-in only: the Realtime
   // topic is private.
   useCatalogSync(Boolean(isSignedIn));
-  // Reading positions reach the server when the app leaves the foreground,
-  // and a newer one from another device is picked up when it returns.
-  useParitySync();
   // New-chapter alerts (prompt 23a): the server learns at each sign-in
-  // whether this phone alerts this account, and a tap on an alert opens M4.
+  // whether this phone alerts this account. A tap on an alert opens nothing
+  // until D22 (`useAlertTaps`).
   useAlertsSync();
   useAlertTaps(Boolean(isSignedIn) && hasCompletedOnboarding);
-  // Offline downloads (prompt 24): the index and the folder made to agree on
-  // start, and every download checked online at start and once a day.
-  useDownloadsSync();
 
   return (
     <>
@@ -113,35 +107,14 @@ function RootNavigator() {
         </Stack.Protected>
 
         <Stack.Protected guard={Boolean(isSignedIn) && hasCompletedOnboarding}>
-          {/* The tab shell — Discover/Library/Profile plus the mini player.
+          {/* The tab shell — Watch, Discover, My List and Profile (D16).
               Never mounts for a signed-out or not-yet-onboarded user. */}
           <Stack.Screen name="(tabs)" />
 
           {/* Non-tab routes: pushed on top of the tab shell and therefore
-              cover the bar and mini player, per prompt 08 step 10. M5/M6
-              present with neither by never mounting inside (tabs). */}
-          <Stack.Screen name="book/[id]" />
-          <Stack.Screen name="reader/[chapterId]" options={{ animation: "fade" }} />
-          {/* From the bottom, to match M6's down-chevron dismiss. */}
-          <Stack.Screen
-            name="player/[chapterId]"
-            options={{ animation: reduceMotion ? "fade" : "slide_from_bottom" }}
-          />
-          <Stack.Screen name="chapters/[bookId]" />
+              cover the bar, per prompt 08 step 10. */}
           <Stack.Screen name="search" />
-          {/* M5a: a sheet over whatever opened it, which stays drawn beneath
-              its scrim. Faded, not slid: the scrim moves with the screen. */}
-          <Stack.Screen
-            name="paywall/[chapterId]"
-            options={{
-              presentation: "transparentModal",
-              animation: "fade",
-              contentStyle: { backgroundColor: "transparent" },
-            }}
-          />
           <Stack.Screen name="subscription" />
-          {/* Offline downloads (prompt 24): M11's "Downloads & offline storage". */}
-          <Stack.Screen name="downloads" />
           {/* Discover's bell: new chapters of the stories on My List. */}
           <Stack.Screen name="updates" />
           {/* M11's Help: a message to support@nouvrix.com. */}
@@ -167,7 +140,7 @@ function RootNavigator() {
             9) that stays reachable by direct navigation without being any
             gate's landing screen (prompt 08 step 11). `app/index.tsx`, the
             former dev scaffolding root, was deleted: it collided with
-            `(tabs)/index.tsx` for the bare `/` URL, and Discover owns `/`.
+            `(tabs)/index.tsx` for the bare `/` URL, and Watch owns `/`.
             Being outside every gate, `health` decides for itself who sees it:
             the owner's account in a development build, nobody else
             (`app/health.tsx`, `lib/developer.ts`). */}

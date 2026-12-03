@@ -8,7 +8,7 @@ import {
   genresLine,
   planLabel,
   planState,
-  signOutMessage,
+  SIGN_OUT_MESSAGE,
   versionLine,
 } from "@/lib/profile";
 
@@ -172,21 +172,10 @@ describe("accountSpokenLabel", () => {
   });
 });
 
-describe("signOutMessage", () => {
-  it("says nothing is removed with no downloads", () => {
-    expect(signOutMessage(0)).toBe("You can sign back in at any time.");
-  });
-
-  it("counts one chapter", () => {
-    expect(signOutMessage(1)).toBe(
-      "The 1 downloaded chapter on this phone will be removed. You can download it again after you sign in.",
-    );
-  });
-
-  it("counts several chapters", () => {
-    expect(signOutMessage(12)).toBe(
-      "The 12 downloaded chapters on this phone will be removed. You can download them again after you sign in.",
-    );
+describe("SIGN_OUT_MESSAGE", () => {
+  it("says nothing about downloads, which D16 retired", () => {
+    expect(SIGN_OUT_MESSAGE).toBe("You can sign back in at any time.");
+    expect(SIGN_OUT_MESSAGE).not.toMatch(/download/i);
   });
 });
 
