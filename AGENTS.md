@@ -1866,8 +1866,9 @@ New entries go under a dated heading after the last one. A Decisions entry dated
     rows, then this entry) and two on the dashboard's `dev` (the screens with their reads,
     actions and rules; its AGENTS.md notes). The two on `micro-drama` were pushed the same
     day, with D12's revised page, at the owner's "push it to GitHub"; the dashboard's two
-    are not pushed, and both `main`s are untouched. D09's revised page and D10's page stay
-    uncommitted: D09 waits for Cloudflare, and D10's is another session's.
+    went with D13's, at the owner's "push both repositories to GitHub". Both `main`s are
+    untouched. D09's revised page and D10's page stay uncommitted: D09 waits for
+    Cloudflare, and D10's is another session's.
 - **D13 as built.** Run on 2026-12-03 at the owner's "Yes, implement prompt D13", as
   reviewed the same day (`prompts/drama/D13 — Money, app settings and viewer support.md`),
   with "yes, run the test" for the walkthrough's throwaways and test series. Dashboard code
@@ -1962,7 +1963,8 @@ New entries go under a dated heading after the last one. A Decisions entry dated
   - **Committed** on 2026-12-03 at the owner's "commit D13", before their walkthrough: two
     commits on `micro-drama` (the series README's D13 row, then this entry) and two on the
     dashboard's `dev` (the screens with their reads, actions and schemas; its AGENTS.md
-    notes). Nothing is pushed, and both `main`s are untouched.
+    notes). Pushed the same day, both branches, at the owner's "push both repositories to
+    GitHub", with D11's two dashboard commits; both `main`s are untouched.
 
 ---
 
