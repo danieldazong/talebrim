@@ -5,20 +5,10 @@ import { onboardingFromAccount, sameGenres } from "@/lib/onboarding";
 import { useOnboardingStore } from "@/store/onboarding-store";
 
 /**
- * Whether the signed-in reader is past M2: on this phone, or on their
- * account (`lib/onboarding.ts`). The routing gate reads this, so an account
- * that finished M2 anywhere never sees it again, not even for a frame before
- * `useOnboardingSync()` copies the answer onto the phone.
- */
-export function useOnboardingComplete(): boolean {
-  const onPhone = useOnboardingStore((state) => state.hasCompletedOnboarding);
-  const { user } = useUser();
-  return onPhone || onboardingFromAccount(user?.unsafeMetadata) !== null;
-}
-
-/**
- * Keeps the phone's answer and the account's in step. Mounted once, in the
- * root navigator.
+ * Keeps the phone's genres (Profile's "Your genres") and the account's in
+ * step, until D25's tastes replace them. Mounted once, in the root navigator.
+ * Since D17 no screen asks for genres at launch and the gate reads none of
+ * this.
  * - Signed in, not done on this phone, done on the account: the account's
  *   genres come onto the phone (a sign-in after sign-out, a reinstall, a new
  *   phone).

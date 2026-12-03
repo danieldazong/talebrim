@@ -21,7 +21,9 @@ import { colors } from "@/theme";
  *
  * In the normal case `useSSO()` has already activated the session by the time
  * this mounts, so this screen just forwards. The explicit `setActive` below is
- * the fallback for when the browser hands off before that resolves.
+ * the fallback for when the browser hands off before that resolves. The
+ * sign-in screen finishes the same sign-in on its own, so `routeAfterAuth()`
+ * acts once for the session, whichever comes first.
  */
 export default function SSOCallback() {
   const { setActive } = useClerk();
@@ -46,7 +48,7 @@ export default function SSOCallback() {
         // _layout.tsx decides where this user belongs — never strand them
         // on a spinner.
       } finally {
-        routeAfterAuth();
+        routeAfterAuth(createdSessionId ?? null);
       }
     }
 

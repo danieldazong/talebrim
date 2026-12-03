@@ -71,7 +71,7 @@ export default function Verify() {
         });
         if (result.status === "complete" && result.createdSessionId) {
           await setSignUpActive({ session: result.createdSessionId });
-          routeAfterAuth();
+          routeAfterAuth(result.createdSessionId);
           return;
         }
         setError("We couldn't finish creating your account.");
@@ -84,7 +84,7 @@ export default function Verify() {
       });
       if (result.status === "complete" && result.createdSessionId) {
         await setSignInActive({ session: result.createdSessionId });
-        routeAfterAuth();
+        routeAfterAuth(result.createdSessionId);
         return;
       }
       setError("We couldn't finish signing you in.");
@@ -92,7 +92,7 @@ export default function Verify() {
       // Already authenticated — forward instead of erroring.
       if (isSessionExists(e)) {
         setSubmitting(false);
-        routeAfterAuth();
+        routeAfterAuth(null);
         return;
       }
       setError(toInlineMessage(e));

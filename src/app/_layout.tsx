@@ -2,6 +2,8 @@ import "../global.css";
 
 import { ClerkProvider, useAuth } from "@clerk/expo";
 import { tokenCache } from "@clerk/expo/token-cache";
+import { useQuery } from "@tanstack/react-query";
+import * as Application from "expo-application";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
@@ -12,19 +14,20 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { AuthGate } from "@/components/auth-gate";
 import { AuthedQueryProvider } from "@/components/providers";
+import { UpdateRequired } from "@/components/update-required";
 import { useAlertTaps, useAlertsSync } from "@/hooks/use-alerts";
 import { useAppFonts } from "@/hooks/use-app-fonts";
 import { useCatalogSync } from "@/hooks/use-catalog-sync";
-import { useOnboardingComplete, useOnboardingSync } from "@/hooks/use-onboarding";
+import { useOnboardingSync } from "@/hooks/use-onboarding";
 import { useReduceMotionEnabled } from "@/hooks/use-reduce-motion-enabled";
 import { useScreenTracking } from "@/hooks/use-screen-tracking";
+import { isBelowMinimum } from "@/lib/app-version";
+import { readerConfigOptions } from "@/lib/queries/config";
+// Imported here, at the root, so its hydration registration runs before
+// `AuthGate` first checks: the gate below reads `ageCheckPassed` only once the
+// phone's answer is known, and a returning viewer never sees the check flash.
+import { useDeviceStore } from "@/store/device-store";
 import { colors, fonts } from "@/theme";
-// Imported here (root layout), not just from `(auth)/_layout.tsx`, so its
-// `registerHydratingStore("splash")` call runs before `AuthGate` ever checks
-// `isHydrationComplete()`. `(auth)/_layout.tsx` is a separate route module
-// Expo Router only loads once navigated to — importing it there alone would
-// race the hydration gate and could let `AuthGate` render one frame early.
-import "@/store/splash-store";
 
 // The fallback for a screen that throws while it renders (prompt 26 step 6):
 // Expo Router looks for an `ErrorBoundary` export on the root layout.
@@ -51,85 +54,95 @@ const screenOptions = {
 } as const;
 
 /**
- * The three-way routing gate (prompt 07 step 5), composed with — not
- * replacing — the Clerk auth gate from prompt 06:
+ * The routing gate (D17; architecture § 4.1, § 15.3), declared with
+ * `Stack.Protected`, never an imperative `router.replace` in an effect: when a
+ * guard flips, Expo Router itself drops the screens it closes and lands on
+ * the first screen still open.
  *
- *   not signed in                   → M1 (sign-in / verify / sso-callback)
- *   signed in, onboarding not done  → M2 (genre picker)
- *   signed in, onboarding done      → past onboarding
+ *   age check not passed  → the age check, and nothing else
+ *   passed                → the tabs (Watch first), Search, Your genres and
+ *                           sign-in, signed in or not
+ *     and signed in       → also M10, Updates, Help and the alerts sheet; a
+ *                           guest's link to one of them goes nowhere
  *
- * "Done" is on this phone or on the account (`useOnboardingComplete()`,
- * 2026-09-30), so signing back in, reinstalling or a new phone never shows
- * M2 again to an account that finished it.
+ * Sign-in and verify sit behind no `!isSignedIn` guard: a guard that flips at
+ * sign-in sends the app to its first screen, which would close a series
+ * player (D20) open under the sign-in. They close themselves instead
+ * (`routeAfterAuth()`, `lib/auth-routing.ts`).
  *
- * Declared with `Stack.Protected` rather than an imperative `router.replace`
- * inside a `useEffect`: when `hasCompletedOnboarding` flips true, Expo Router
- * itself removes the M2/sign-in screens from the navigator and redirects —
- * there is no window where a completed user can navigate back into M2, no
- * matter how they got here (force-quit, reinstall-then-sign-in, deep link).
+ * This runs INSIDE `AuthGate`, so Clerk has loaded and every persisted store
+ * has rehydrated here: `ageCheckPassed` is never read before it settles.
  *
- * This runs INSIDE `AuthGate`, so `isLoaded` and store hydration are already
- * both true here — `hasCompletedOnboarding` is never read before it settles.
- *
- * `(auth)` is gated here as ONE opaque group, never by reaching into its
- * individual screens (`(auth)/sign-in` etc.) — Expo Router only exposes a
- * nested group with its own `_layout.tsx` as a single route node to an
- * ancestor's `<Stack.Screen name>` matcher, so naming its children from out
- * here silently fails every match (`[Layout children]: No route named
- * "(auth)/sign-in" exists`) and falls through to "Unmatched Route". The
- * sign-in-vs-splash-vs-genres decision lives inside `(auth)/_layout.tsx`,
- * which actually owns those files as its `node.children`.
+ * Below the minimum supported version, the update screen stands in place of
+ * every screen (`isBelowMinimum()`, which fails open).
  */
 function RootNavigator() {
   const { isSignedIn } = useAuth();
-  const hasCompletedOnboarding = useOnboardingComplete();
+  const ageCheckPassed = useDeviceStore((state) => state.ageCheckPassed);
   // `react-native-screens` has no Reduce Motion handling of its own. With it
   // on, every screen change is a cross-fade.
   const reduceMotion = useReduceMotionEnabled();
-  // M2's answer, kept with the account as well as on the phone.
+  // Your genres, kept with the account as well as on the phone (until D25).
   useOnboardingSync();
 
-  // Dashboard edits reach every screen live. Signed-in only: the Realtime
-  // topic is private.
+  // Dashboard edits reach every screen live: a private channel while signed
+  // in, a catch-up at each return to the app for a guest.
   useCatalogSync(Boolean(isSignedIn));
-  // New-chapter alerts (prompt 23a): the server learns at each sign-in
-  // whether this phone alerts this account. A tap on an alert opens nothing
-  // until D22 (`useAlertTaps`).
+  // New-episode alerts: the server learns at each sign-in whether this phone
+  // alerts this account. A tap on an alert opens nothing until D22
+  // (`useAlertTaps`).
   useAlertsSync();
-  useAlertTaps(Boolean(isSignedIn) && hasCompletedOnboarding);
+  useAlertTaps(Boolean(isSignedIn));
+
+  // The installed binary's version, as Profile's version line shows it. The
+  // web preview reports none, and nothing blocks. Selected, so the navigator
+  // renders again only when the minimum itself changes.
+  const minimum = useQuery({
+    ...readerConfigOptions(),
+    select: (config) => config?.min_supported_app_version ?? null,
+  }).data;
+  if (isBelowMinimum(Application.nativeApplicationVersion, minimum)) return <UpdateRequired />;
 
   return (
     <>
       <ScreenTracker />
       <Stack screenOptions={reduceMotion ? { ...screenOptions, animation: "fade" } : screenOptions}>
-        <Stack.Protected guard={!isSignedIn || !hasCompletedOnboarding}>
-          <Stack.Screen name="(auth)" />
+        {/* First, so a phone that hasn't passed opens on it. Passing it closes
+            it, and the first screen left open is the tabs. */}
+        <Stack.Protected guard={!ageCheckPassed}>
+          <Stack.Screen name="age-check" />
         </Stack.Protected>
 
-        <Stack.Protected guard={Boolean(isSignedIn) && hasCompletedOnboarding}>
-          {/* The tab shell — Watch, Discover, My List and Profile (D16).
-              Never mounts for a signed-out or not-yet-onboarded user. */}
+        <Stack.Protected guard={ageCheckPassed}>
+          {/* The tab shell — Watch, Discover, My List and Profile (D16). */}
           <Stack.Screen name="(tabs)" />
 
           {/* Non-tab routes: pushed on top of the tab shell and therefore
               cover the bar, per prompt 08 step 10. */}
           <Stack.Screen name="search" />
-          <Stack.Screen name="subscription" />
-          {/* Discover's bell: new chapters of the stories on My List. */}
-          <Stack.Screen name="updates" />
-          {/* M11's Help: a message to support@nouvrix.com. */}
-          <Stack.Screen name="support" />
-          {/* The genres behind "Picked for You", changed after M2: Profile's "Your genres". */}
+          {/* The genres behind "Picked for You": Profile's "Your genres". Per
+              phone for a guest (architecture § 8.4). */}
           <Stack.Screen name="your-genres" />
-          {/* New-chapter alerts: a sheet like M5a's. */}
-          <Stack.Screen
-            name="alerts"
-            options={{
-              presentation: "transparentModal",
-              animation: "fade",
-              contentStyle: { backgroundColor: "transparent" },
-            }}
-          />
+          {/* Sign-in, a modal over whatever opened it (`requireAccount()`). */}
+          <Stack.Screen name="sign-in" options={{ presentation: "modal" }} />
+          <Stack.Screen name="verify" options={{ presentation: "modal" }} />
+
+          <Stack.Protected guard={Boolean(isSignedIn)}>
+            <Stack.Screen name="subscription" />
+            {/* Discover's bell: new chapters of the stories on My List. */}
+            <Stack.Screen name="updates" />
+            {/* M11's Help: a message to support@nouvrix.com. */}
+            <Stack.Screen name="support" />
+            {/* New-chapter alerts: a sheet like M5a's. */}
+            <Stack.Screen
+              name="alerts"
+              options={{
+                presentation: "transparentModal",
+                animation: "fade",
+                contentStyle: { backgroundColor: "transparent" },
+              }}
+            />
+          </Stack.Protected>
         </Stack.Protected>
 
         {/* Reachable regardless of gate state: the OAuth callback (mid-flight

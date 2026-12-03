@@ -28,8 +28,8 @@ import { UPDATES_STORAGE_KEY, useUpdatesStore } from "@/store/updates-store";
  *  - the persisted TanStack Query cache, every user's bucket
  *    (`QUERY_CACHE_PREFIX.*` in AsyncStorage, plus the in-memory client)
  *  - the persisted `onboarding` Zustand slice — `hasCompletedOnboarding` and
- *    `selectedGenres` are per-account choices; the next person to sign in on
- *    this device must see M2 again, not the previous account's genres
+ *    `selectedGenres` are per-account choices; the next person on this
+ *    device must not inherit the previous account's genres
  *  - the persisted `search` Zustand slice — M8's recent searches are what
  *    one account typed, not something the next account should see
  *  - the analytics identity (`resetAnalytics()`): the next account starts
@@ -51,6 +51,8 @@ import { UPDATES_STORAGE_KEY, useUpdatesStore } from "@/store/updates-store";
  *
  * Kept (device-scoped, not user data):
  *  - the analytics opt-out: signing out must never switch analytics back on
+ *  - the `device` store's age check (architecture § 8.8): asked once per
+ *    phone, never again at a sign-out
  */
 export async function clearUserScopedState(): Promise<void> {
   // In-memory first, and unconditionally: a storage failure below must

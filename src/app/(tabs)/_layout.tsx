@@ -8,9 +8,9 @@ import { TabBar } from "@/components/nav/tab-bar";
  * The tab shell (architecture § 3.1, § 8.2): Watch, Discover, My List and
  * Profile, in that order. Watch is `index`, so the app opens on it.
  *
- * Nested under the `isSignedIn && hasCompletedOnboarding` branch of
- * `app/_layout.tsx`'s `Stack.Protected` gate, so this never mounts for a
- * signed-out or not-yet-onboarded user (D17 rebuilds the gate).
+ * Behind the age check in `app/_layout.tsx`'s `Stack.Protected` gate (D17),
+ * so it never mounts before a phone has passed it; guests and accounts alike
+ * see it after.
  *
  * The tabs not on screen are built in the background (`TabPreloader`), so a
  * tap switches to a screen that already exists.

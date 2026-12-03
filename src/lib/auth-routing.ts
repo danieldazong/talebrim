@@ -1,30 +1,66 @@
-import { router } from "expo-router";
+// Sign-in for a guest (D17; architecture § 4.1, § 15.2): why it was asked
+// for, the screen that asked, and the way back once it is done. No React, no
+// hooks (AGENTS.md § Where code goes); `hooks/use-require-account.ts` asks.
+import { router, type Href } from "expo-router";
 
-import { useOnboardingStore } from "@/store/onboarding-store";
+import { track } from "@/lib/analytics";
 
-// The tab group's root — Watch since D16, so after sign-in the app opens on
-// Watch. A first-time user lands here, not on the health probe, right after
-// completing M2 (prompt 08 step 1). D17 rebuilds the gate.
-//
-// `app/index.tsx` was deleted (it collided with `(tabs)/index.tsx` for the
-// bare `/` URL — see `app/_layout.tsx`), so the tab group's index route IS
-// `/` per the generated types in `.expo/types/router.d.ts`.
-const POST_ONBOARDING_ROUTE = "/" as const;
+/** Why a guest was asked to sign in (architecture § 13.2): the `reason` of both sign-in events. */
+export const SIGN_IN_REASONS = ["follow", "like", "comment", "unlock", "reward", "profile"] as const;
+export type SignInReason = (typeof SIGN_IN_REASONS)[number];
+
+export function isSignInReason(value: unknown): value is SignInReason {
+  return SIGN_IN_REASONS.some((reason) => reason === value);
+}
 
 /**
- * Where a user lands after authenticating.
- *
- * A first-time user goes to the genre picker (M2); a returning user goes
- * straight past it. This is the imperative "move forward now" call made from
- * inside a sign-in/verify/SSO success handler — the durable, force-quit-proof
- * version of this same gate lives in `app/_layout.tsx` as a `Stack.Protected`
- * guard over `hasCompletedOnboarding`, which is what actually stops a
- * completed user from ever seeing M2 again. This function only decides where
- * to point the very first navigation after auth completes.
+ * The prompt waiting for its sign-in, in memory only: its reason, and the
+ * path of the screen it was asked from. Read from here, so nothing has to be
+ * threaded through `/verify`.
  */
-export function routeAfterAuth() {
-  const { hasCompletedOnboarding } = useOnboardingStore.getState();
-  router.replace(
-    hasCompletedOnboarding ? POST_ONBOARDING_ROUTE : "/(auth)/genres",
-  );
+let pending: { reason: SignInReason; openerPath: string } | null = null;
+
+/** `requireAccount()` asked a guest to sign in, from the screen at `openerPath`. */
+export function rememberSignInPrompt(reason: SignInReason, openerPath: string): void {
+  pending = { reason, openerPath };
+}
+
+/**
+ * Closes the sign-in screens: back to the screen that asked when one did;
+ * otherwise everything above the app's first screen, or Watch when sign-in
+ * was the app's first screen (opened by a link). `dismissAll()` rather than
+ * one `dismiss()` at a time: Verify sits above Sign in, and the router runs a
+ * dismissal only after the next render, so a loop on `canDismiss()` would
+ * never end.
+ */
+export function closeSignIn(openerPath: string | null): void {
+  // A path `usePathname()` gave: a route this app has.
+  if (openerPath !== null) router.dismissTo(openerPath as Href);
+  else if (router.canDismiss()) router.dismissAll();
+  else router.replace("/");
+}
+
+/**
+ * The session the last call finished for. On Android, a Google or Apple
+ * sign-in ends twice: the sign-in screen's own call and `sso-callback`, which
+ * the browser's redirect opens. Both name the same new session, and only the
+ * first moves anything.
+ */
+let finishedSessionId: string | null = null;
+
+/**
+ * After a sign-in by email code, Google or Apple: sends `signin_completed`
+ * with the prompt's reason when a prompt asked, forgets the prompt, and closes
+ * the sign-in screens back to the screen that opened them. `sessionId` is the
+ * new session's, or null when Clerk said one was already active.
+ */
+export function routeAfterAuth(sessionId: string | null): void {
+  if (sessionId !== null) {
+    if (sessionId === finishedSessionId) return;
+    finishedSessionId = sessionId;
+  }
+  const prompt = pending;
+  pending = null;
+  if (prompt !== null) track("signin_completed", { reason: prompt.reason });
+  closeSignIn(prompt?.openerPath ?? null);
 }

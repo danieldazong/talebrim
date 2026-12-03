@@ -8,7 +8,8 @@ import { AccessibilityInfo, Linking, Platform, ScrollView, StyleSheet, Text, Vie
 import { AccountCard, AccountCardSkeleton } from "@/components/profile/account-card";
 import { SettingsGroup, SettingsHeading, SettingsRow } from "@/components/profile/settings-row";
 import { UpsellCard } from "@/components/profile/upsell-card";
-import { Screen, TextLink } from "@/components/ui";
+import { Button, Screen, TextLink } from "@/components/ui";
+import { CONTENT_MAX_FONT_SCALE } from "@/constants/accessibility";
 import { LEGAL_URLS } from "@/constants/legal";
 import { useAlertsStatus } from "@/hooks/use-alerts";
 import { useAnnounce } from "@/hooks/use-announce";
@@ -16,6 +17,7 @@ import { useDeleteAccount } from "@/hooks/use-delete-account";
 import { useEntitlement, useFreeReaderPreview } from "@/hooks/use-entitlement";
 import { useIsDeveloper } from "@/hooks/use-is-developer";
 import { usePurchase } from "@/hooks/use-purchase";
+import { useRequireAccount } from "@/hooks/use-require-account";
 import { useSignOut } from "@/hooks/use-sign-out";
 import { alertsStatusWords } from "@/lib/alerts";
 import { isAnalyticsOptedOut, optInToAnalytics, optOutOfAnalytics, track } from "@/lib/analytics";
@@ -37,8 +39,14 @@ import { useOnboardingStore } from "@/store/onboarding-store";
 import { layout } from "@/theme";
 
 // M11 Profile & Settings — prompt 25, material/10.png, trimmed by D16 to what
-// stands without the reader: no reading rows and no downloads. D17 and D25
-// rebuild it (design § 10.12).
+// stands without the reader: no reading rows and no downloads. D25 rebuilds
+// it (design § 10.12).
+//
+// A guest (D17) sees a line and "Sign in" in place of the account card, and
+// only what works without an account: Your genres (on this phone), Usage
+// analytics, the legal links and the version. The upsell, Manage
+// subscription, Restore, the alerts row, Help, the Development group, Sign out
+// and Delete account are an account's.
 //
 // A tab route: the tab shell draws the tab bar below it. Nothing here waits
 // on the network to render: the account card comes from Clerk, the rows from
@@ -56,7 +64,9 @@ export default function Profile() {
   // A tap on Profile's tab while Profile is on screen scrolls back to the top.
   const scrollRef = useRef<ScrollView>(null);
   useScrollToTop(scrollRef);
-  const { isLoaded, user } = useUser();
+  const { isLoaded, isSignedIn, user } = useUser();
+  const signedIn = Boolean(isSignedIn);
+  const requireAccount = useRequireAccount();
   const isDeveloper = useIsDeveloper();
   const entitlement = useEntitlement();
   // As M10: a refetch after a failure shows the skeleton, not "failed".
@@ -77,7 +87,9 @@ export default function Profile() {
         </Text>
 
         <View className="mt-2">
-          {isLoaded && user ? (
+          {isLoaded && !signedIn ? (
+            <GuestCard onSignIn={() => requireAccount("profile")} />
+          ) : isLoaded && user ? (
             <AccountCard
               identity={accountIdentity({
                 firstName: user.firstName,
@@ -94,28 +106,46 @@ export default function Profile() {
         </View>
 
         {/* The screen's one ember action, once the reader is known not to
-            subscribe: a subscriber's screen has none. */}
-        {plan === "free" ? (
+            subscribe: a subscriber's screen has none, and a guest's is Sign
+            in (a guest can't buy). */}
+        {signedIn && plan === "free" ? (
           <View className="mt-4">
             <UpsellCard onSeePlans={() => openPlans("profile_upsell")} />
           </View>
         ) : null}
 
-        <AccountSection />
-        <SupportSection />
-        {isDeveloper ? <DevelopmentSection /> : null}
-        <Footer showHealthProbe={isDeveloper} />
+        <AccountSection signedIn={signedIn} />
+        {signedIn ? <SupportSection /> : null}
+        {signedIn && isDeveloper ? <DevelopmentSection /> : null}
+        <Footer signedIn={signedIn} showHealthProbe={isDeveloper} />
       </ScrollView>
     </Screen>
   );
 }
 
 /**
+ * A guest's card, in place of the account card (design § 10.12): what an
+ * account keeps, and Sign in, the screen's one ember action. It opens sign-in
+ * through `requireAccount("profile")`, which comes back here once signed in.
+ */
+function GuestCard({ onSignIn }: { onSignIn: () => void }) {
+  return (
+    <View className="rounded-card border border-raised bg-surface p-4">
+      <Text className="type-body font-ui text-body" maxFontSizeMultiplier={CONTENT_MAX_FONT_SCALE}>
+        Sign in to save series, unlock episodes and keep your coins.
+      </Text>
+      <Button label="Sign in" onPress={onSignIn} className="mt-4 w-full" />
+    </View>
+  );
+}
+
+/**
  * Manage subscription (M10), Restore purchase (the app's one restore path,
  * `usePurchase`), new-chapter alerts (the alerts sheet), Your genres and the
- * analytics opt-out. Restore's result is one line under the card.
+ * analytics opt-out. Restore's result is one line under the card. A guest
+ * gets Your genres and the opt-out only.
  */
-function AccountSection() {
+function AccountSection({ signedIn }: { signedIn: boolean }) {
   const { running, message, restore } = usePurchase("profile");
   const [restoreNote, setRestoreNote] = useState<string | null>(null);
   const alerts = useAlertsStatus();
@@ -148,32 +178,38 @@ function AccountSection() {
     <>
       <SettingsHeading label="Account" />
       <SettingsGroup>
-        <SettingsRow
-          icon="card-outline"
-          label="Manage subscription"
-          trailing={CHEVRON}
-          onPress={() => openPlans("profile_manage")}
-          accessibilityLabel="Manage subscription. Opens your plan."
-        />
-        <SettingsRow
-          icon="sync-outline"
-          label="Restore purchase"
-          trailing={running === "restore" ? { kind: "spinner" } : CHEVRON}
-          disabled={running !== null}
-          onPress={() => void restorePurchase()}
-          // The account of the store this phone pays through, as M10's Restore says it.
-          accessibilityLabel={`Restore purchase from your ${storeWords(billingStore() ?? "play").account}`}
-        />
-        <SettingsRow
-          icon="notifications-outline"
-          label="New chapter alerts"
-          detail={alertsWords || undefined}
-          trailing={CHEVRON}
-          onPress={() => router.push({ pathname: "/alerts", params: { from: "profile" } })}
-          accessibilityLabel={`New chapter alerts${alertsWords ? `, ${alertsWords}` : ""}. Opens the alert settings.`}
-        />
-        {/* The genres behind "Picked for You". M2 never shows again, so this is
-            where they change (the owner's recommendation, 2026-10-08). */}
+        {signedIn ? (
+          <SettingsRow
+            icon="card-outline"
+            label="Manage subscription"
+            trailing={CHEVRON}
+            onPress={() => openPlans("profile_manage")}
+            accessibilityLabel="Manage subscription. Opens your plan."
+          />
+        ) : null}
+        {signedIn ? (
+          <SettingsRow
+            icon="sync-outline"
+            label="Restore purchase"
+            trailing={running === "restore" ? { kind: "spinner" } : CHEVRON}
+            disabled={running !== null}
+            onPress={() => void restorePurchase()}
+            // The account of the store this phone pays through, as M10's Restore says it.
+            accessibilityLabel={`Restore purchase from your ${storeWords(billingStore() ?? "play").account}`}
+          />
+        ) : null}
+        {signedIn ? (
+          <SettingsRow
+            icon="notifications-outline"
+            label="New chapter alerts"
+            detail={alertsWords || undefined}
+            trailing={CHEVRON}
+            onPress={() => router.push({ pathname: "/alerts", params: { from: "profile" } })}
+            accessibilityLabel={`New chapter alerts${alertsWords ? `, ${alertsWords}` : ""}. Opens the alert settings.`}
+          />
+        ) : null}
+        {/* The genres behind "Picked for You", changed here since no screen
+            asks at launch. Per phone for a guest (architecture § 8.4). */}
         <SettingsRow
           icon="pricetags-outline"
           label="Your genres"
@@ -194,8 +230,9 @@ function AccountSection() {
       </SettingsGroup>
 
       {/* Said to a screen reader where it is set: `usePurchase` for a restore's
-          result, above for "not available". So it has no live region. */}
-      {restoreLine ? (
+          result, above for "not available". So it has no live region. An
+          account's only: a sign-out keeps this screen mounted. */}
+      {signedIn && restoreLine ? (
         <Text
           className="font-ui text-body mt-3 px-1 text-sm leading-5"
           maxFontSizeMultiplier={1.5}
@@ -259,12 +296,13 @@ function SupportSection() {
 }
 
 /**
- * Sign out and Delete account, the legal links once they exist, the
- * installed version, and for the owner's account in a development build the
- * health probe, which holds the clear-storage button (`showHealthProbe`, from
- * `useIsDeveloper()`). Nobody else sees it, and never in a release build.
+ * Sign out and Delete account (an account's only), the legal links once they
+ * exist, the installed version, and for the owner's account in a development
+ * build the health probe, which holds the clear-storage button
+ * (`showHealthProbe`, from `useIsDeveloper()`). Nobody else sees it, and never
+ * in a release build.
  */
-function Footer({ showHealthProbe }: { showHealthProbe: boolean }) {
+function Footer({ signedIn, showHealthProbe }: { signedIn: boolean; showHealthProbe: boolean }) {
   const signOut = useSignOut();
   const deletion = useDeleteAccount();
   const [signingOut, setSigningOut] = useState(false);
@@ -296,22 +334,26 @@ function Footer({ showHealthProbe }: { showHealthProbe: boolean }) {
 
   return (
     <View className="mt-8 items-center">
-      <TextLink
-        tone="destructive"
-        label={signingOut ? "Signing out…" : "Sign out"}
-        accessibilityHint="Signs you out of Talebrim on this phone. Asks first."
-        accessibilityState={{ disabled: busy, busy: signingOut }}
-        disabled={busy}
-        onPress={confirmSignOut}
-      />
-      <TextLink
-        tone="destructive"
-        label={deletion.deleting ? "Deleting…" : "Delete account"}
-        accessibilityHint="Deletes your Talebrim account and everything saved to it. Asks first."
-        accessibilityState={{ disabled: busy, busy: deletion.deleting }}
-        disabled={busy}
-        onPress={deletion.confirmDelete}
-      />
+      {signedIn ? (
+        <>
+          <TextLink
+            tone="destructive"
+            label={signingOut ? "Signing out…" : "Sign out"}
+            accessibilityHint="Signs you out of Talebrim on this phone. Asks first."
+            accessibilityState={{ disabled: busy, busy: signingOut }}
+            disabled={busy}
+            onPress={confirmSignOut}
+          />
+          <TextLink
+            tone="destructive"
+            label={deletion.deleting ? "Deleting…" : "Delete account"}
+            accessibilityHint="Deletes your Talebrim account and everything saved to it. Asks first."
+            accessibilityState={{ disabled: busy, busy: deletion.deleting }}
+            disabled={busy}
+            onPress={deletion.confirmDelete}
+          />
+        </>
+      ) : null}
       {deletion.message ? (
         <Text
           className="font-ui text-body px-4 text-center text-sm leading-5"

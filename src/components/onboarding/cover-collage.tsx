@@ -22,27 +22,30 @@ const BANNER_HEIGHT_RATIO = 0.3;
 const BANNER_HEIGHT_MIN = 225;
 const BANNER_HEIGHT_MAX = 300;
 
+type CoverCollageProps = {
+  /** A fixed height: the age check's 400 (design § 10.1). Left out, it follows the screen's height. */
+  height?: number;
+  /** The small mark in the top corner. The age check draws its own below the collage, so the mark shows once. */
+  logo?: boolean;
+};
+
 /**
- * Top-of-screen banner shared by the welcome screen, M1 (sign in) and M2
- * (genre picker), so the three open on the same collage. AGENTS.md is silent
- * on the welcome screen's exact look, spec comes from
- * prompts/Onboarding-screen.md.
+ * Top-of-screen banner shared by the age check and sign-in, so both open on
+ * the same collage.
  *
  * Full-bleed from y=0 (no SafeAreaView here), fills from the top down into
- * the headline, fading into `bg` at the bottom via LinearGradient. AGENTS.md
- * reserves gradients for M6 Now Playing — this is a deliberate, user-approved
- * exception: a stacked-opacity-band approximation was tried first and shows
+ * the headline, fading into `bg` at the bottom via LinearGradient: the
+ * first-launch collage fade, one of the app's approved gradients (design
+ * § 5.3). A stacked-opacity-band approximation was tried first and shows
  * visible seams over photographic cover art (Mach banding), which a real
  * gradient does not. See the note on `collageFadeGradient`.
  */
-export function CoverCollage() {
+export function CoverCollage({ height, logo = true }: CoverCollageProps) {
   const insets = useSafeAreaInsets();
   const { height: screenHeight } = useWindowDimensions();
 
-  const bannerHeight = Math.min(
-    BANNER_HEIGHT_MAX,
-    Math.max(BANNER_HEIGHT_MIN, screenHeight * BANNER_HEIGHT_RATIO),
-  );
+  const bannerHeight =
+    height ?? Math.min(BANNER_HEIGHT_MAX, Math.max(BANNER_HEIGHT_MIN, screenHeight * BANNER_HEIGHT_RATIO));
 
   return (
     <View
@@ -70,17 +73,19 @@ export function CoverCollage() {
         style={{ height: bannerHeight * 0.62, pointerEvents: "none" }}
       />
 
-      <View
-        className="absolute h-10 w-10 items-center justify-center rounded-pill bg-raised"
-        style={{ top: insets.top + 8, left: 16, zIndex: 10 }}
-        importantForAccessibility="no"
-      >
-        <Image
-          source={images.logo}
-          contentFit="contain"
-          style={{ width: 16, height: 28 }}
-        />
-      </View>
+      {logo ? (
+        <View
+          className="absolute h-10 w-10 items-center justify-center rounded-pill bg-raised"
+          style={{ top: insets.top + 8, left: 16, zIndex: 10 }}
+          importantForAccessibility="no"
+        >
+          <Image
+            source={images.logo}
+            contentFit="contain"
+            style={{ width: 16, height: 28 }}
+          />
+        </View>
+      ) : null}
     </View>
   );
 }

@@ -253,8 +253,8 @@ export function useQuietAlertBanners(): void {
 }
 
 /**
- * A tap on an alert, once per alert, from a cold start too. Only signed in and
- * past onboarding: a signed-out phone opens nothing, and the tap is not kept
+ * A tap on an alert, once per alert, from a cold start too. Only signed in:
+ * a signed-out phone opens nothing, and the tap is not kept
  * for later. It opens the app and nothing more until D22.
  */
 export function useAlertTaps(canOpen: boolean): void {

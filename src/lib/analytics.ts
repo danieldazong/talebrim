@@ -14,6 +14,7 @@ import PostHog, { PostHogPersistedProperty, type PostHogOptions } from "posthog-
 
 import type { Genre } from "@/data/genres";
 import type { AlertsFrom } from "@/lib/alerts";
+import type { SignInReason } from "@/lib/auth-routing";
 import type { PurchaseFailure } from "@/lib/billing";
 import { isUuid } from "@/lib/ids";
 import type { SubscriptionFrom } from "@/lib/plans";
@@ -25,6 +26,14 @@ import type { SupportTopic } from "@/lib/support";
  * D30 completes the micro-drama map (architecture § 13.2).
  */
 type AnalyticsEvents = {
+  // The age check (D17). No properties: no age, no date of birth, ever.
+  age_check_passed: Record<string, never>;
+  age_check_failed: Record<string, never>;
+  // Guests and accounts (D17; architecture § 13.2): why a sign-in was asked for.
+  /** `requireAccount()` opened sign-in for a guest. */
+  signin_prompt_shown: { reason: SignInReason };
+  /** The sign-in a prompt asked for finished. */
+  signin_completed: { reason: SignInReason };
   /** Once the server confirms, never at the optimistic change. */
   my_list_added: { book_id: string };
   my_list_removed: { book_id: string };
@@ -56,8 +65,8 @@ type AnalyticsEvents = {
   updates_opened: { new_chapters: number; new_stories: number };
   // Picked for You (2026-10-08). The genre slugs of the app's own list: a fixed
   // vocabulary, so it shows which genres readers want that nothing carries yet.
-  /** The reader saved their genres: M2 (empty after Skip), Profile's "Your genres" or Discover's invitation. */
-  genres_saved: { genres: Genre[]; from: "onboarding" | "profile" | "discover" };
+  /** The reader saved their genres: Profile's "Your genres" or Discover's invitation (M2 retired with D17). */
+  genres_saved: { genres: Genre[]; from: "profile" | "discover" };
   // M11 Profile (prompt 25). No properties: never a name or an email.
   /** The reader confirmed Sign out, just before it runs. */
   signed_out: Record<string, never>;

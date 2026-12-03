@@ -4,6 +4,7 @@ import { View } from "react-native";
 
 import { Body, Button, Heading, Screen } from "@/components/ui";
 import { TRY_AGAIN_LABEL } from "@/constants/copy";
+import { useDeviceStore } from "@/store/device-store";
 
 /**
  * What a reader sees when a screen throws while it renders (prompt 26 step 6),
@@ -17,7 +18,9 @@ import { TRY_AGAIN_LABEL } from "@/constants/copy";
  *
  * "Try again" is the screen's one ember action. "Go to Discover" can navigate
  * only once the layout is back, so it asks for that first. Discover is
- * `/discover`: `/` is Watch since D16.
+ * `/discover`: `/` is Watch since D16. Before the age check is passed, the
+ * gate allows only the age check, so it goes there (the `device` store needs
+ * no provider).
  */
 export function ErrorFallback({ retry }: ErrorBoundaryProps) {
   return (
@@ -31,7 +34,11 @@ export function ErrorFallback({ retry }: ErrorBoundaryProps) {
           label="Go to Discover"
           variant="outlined"
           className="mt-3 self-stretch"
-          onPress={() => void retry().then(() => router.replace("/discover"))}
+          onPress={() =>
+            void retry().then(() =>
+              router.replace(useDeviceStore.getState().ageCheckPassed ? "/discover" : "/age-check"),
+            )
+          }
         />
       </View>
     </Screen>

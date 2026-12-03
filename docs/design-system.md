@@ -136,7 +136,7 @@ composer (D23), and the pill and the list row with their first screens.
 
 | Component | What it is |
 |---|---|
-| `Button` | A 50dp capsule in every variant, Headline label. `primary` (ember, ink label; pressed `ember-pressed`), `secondary` (raised), `outlined` (1.5 `muted/40`), `accent` (1.5 teal, teal label). Disabled 40%; loading keeps the label for screen readers |
+| `Button` | A 50dp capsule in every variant, Headline label. `primary` (ember, ink label; pressed `ember-pressed`), `secondary` (raised), `outlined` (1.5 `muted/40`), `accent` (1.5 teal, teal label), and `text` (no fill, body label, 44 tall: the age check's "I'm under 18"). Disabled 40%; loading keeps the label for screen readers |
 | `Chip` | 32 visible in both variants, 44 to touch; outlined `muted/40`, `filled` on `surface`; selected is a blush fill with ink text |
 | `ProgressBar` | 2dp of ember on a `body/20` track (the `progress` utility). Scrubbing is D19's |
 | `StateScreen` | Empty, error and offline: a 34 `Icon` in muted, a Headline title, one Subheadline line, at most one action; a polite live region; text to 200% |
@@ -153,6 +153,7 @@ btn              50dp capsule, flex row, gap 8, px 24
   btn--secondary   raised fill, body label
   btn--outlined    1.5 muted/40 border, body label
   btn--accent      1.5 teal border, teal label
+  btn--text        no fill, body label, 44 tall in place of 50
 chip             32dp outlined capsule, Inter Medium 14
   chip--filled     surface fill, raised border
   chip--selected   blush fill, ink label

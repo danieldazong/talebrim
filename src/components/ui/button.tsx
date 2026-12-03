@@ -9,7 +9,7 @@ import {
 import { CONTENT_MAX_FONT_SCALE } from "@/constants/accessibility";
 import { colors } from "@/theme";
 
-type Variant = "primary" | "secondary" | "outlined" | "accent";
+type Variant = "primary" | "secondary" | "outlined" | "accent" | "text";
 
 const VARIANT_CLASS: Record<Variant, string> = {
   primary: "btn--primary",
@@ -17,6 +17,8 @@ const VARIANT_CLASS: Record<Variant, string> = {
   outlined: "btn--outlined",
   // Teal outlined: a secondary action beside a primary (design § 9).
   accent: "btn--accent",
+  // No fill, 44 tall: the age check's "I'm under 18" (design § 9, "Text button").
+  text: "btn--text",
 };
 
 // Ember labels are ink, never white — AGENTS.md § Colors.
@@ -25,6 +27,7 @@ const LABEL_CLASS: Record<Variant, string> = {
   secondary: "text-body",
   outlined: "text-body",
   accent: "text-teal",
+  text: "text-body",
 };
 
 const SPINNER_COLOR: Record<Variant, string> = {
@@ -32,6 +35,7 @@ const SPINNER_COLOR: Record<Variant, string> = {
   secondary: colors.body,
   outlined: colors.body,
   accent: colors.teal,
+  text: colors.body,
 };
 
 type ButtonProps = {
@@ -48,7 +52,8 @@ type ButtonProps = {
  * The app's only button implementation — AGENTS.md § Component Creation Rule.
  * Composes the `.btn` utilities in global.css; callers pass layout classes,
  * never colors. Design § 9: a 50dp capsule in every variant, so buttons
- * stacked together match, with a Headline 17/600 label.
+ * stacked together match, with a Headline 17/600 label. The text button is
+ * the one exception: no fill, 44 tall.
  *
  * While `loading`, the spinner takes the leading icon slot and the label stays,
  * visible and read by screen readers, so the capsule keeps a stable width

@@ -1,11 +1,11 @@
-import { useSSO } from "@clerk/expo";
+import { useAuth, useSSO } from "@clerk/expo";
 // The top-level useSignIn/useSignUp in @clerk/expo v4 are the Core 3 "signal"
 // API (SignInSignalValue), which has no isLoaded/setActive/attemptFirstFactor.
 // The custom email-code flow needs the classic resource API, which lives here.
 import { useSignIn, useSignUp } from "@clerk/expo/legacy";
 import { AntDesign } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
   Linking,
@@ -27,8 +27,18 @@ import {
   isSessionExists,
   toInlineMessage,
 } from "@/lib/auth-errors";
-import { routeAfterAuth } from "@/lib/auth-routing";
+import { closeSignIn, routeAfterAuth } from "@/lib/auth-routing";
 import { colors } from "@/theme";
+
+// Sign-in as a modal (D17): any guest opens it, through `requireAccount()`
+// (`hooks/use-require-account.ts`), over the screen that asked, and it closes
+// back to that screen once signed in (`routeAfterAuth()`). Its words stay
+// today's until D25 turns it into the designed sheet, with the reason line
+// (`reason`, a route parameter, unread here until then).
+//
+// Not behind a `!isSignedIn` guard: a guard that flips at sign-in sends the
+// app to its first screen, which would close whatever is under this modal (a
+// series player, D20). It closes itself instead.
 
 // Format check only — deliberately does NOT tell the user whether an account
 // exists, which would leak account enumeration.
@@ -72,6 +82,19 @@ function LegalLink({ label, url }: { label: string; url: string | null }) {
 }
 
 export default function SignIn() {
+  const { isSignedIn } = useAuth();
+  // Signed in already when it opened (a link): sent back at once. Read once,
+  // so the sign-in that happens here never closes it twice.
+  const [signedInOnOpen] = useState(() => Boolean(isSignedIn));
+  useEffect(() => {
+    if (signedInOnOpen) closeSignIn(null);
+  }, [signedInOnOpen]);
+
+  if (signedInOnOpen) return null;
+  return <SignInForm />;
+}
+
+function SignInForm() {
   const insets = useSafeAreaInsets();
   const { isLoaded: signInLoaded, signIn } = useSignIn();
   const { isLoaded: signUpLoaded, signUp } = useSignUp();
@@ -108,14 +131,14 @@ export default function SignIn() {
       await signIn.create({ strategy: "email_code", identifier });
 
       router.push({
-        pathname: "/(auth)/verify",
+        pathname: "/verify",
         params: { email: identifier, flow: "sign-in" },
       });
     } catch (error) {
       // Already authenticated: forward rather than showing an error.
       if (isSessionExists(error)) {
         setSubmitting(false);
-        routeAfterAuth();
+        routeAfterAuth(null);
         return;
       }
 
@@ -130,7 +153,7 @@ export default function SignIn() {
           strategy: "email_code",
         });
         router.push({
-          pathname: "/(auth)/verify",
+          pathname: "/verify",
           params: { email: identifier, flow: "sign-up" },
         });
       } catch (signUpError) {
@@ -172,7 +195,7 @@ export default function SignIn() {
 
         if (createdSessionId && setActive) {
           await setActive({ session: createdSessionId });
-          routeAfterAuth();
+          routeAfterAuth(createdSessionId);
           return;
         }
         // No session and no throw means the user dismissed the sheet.
@@ -195,7 +218,7 @@ export default function SignIn() {
         // success from the user's point of view, so forward instead of
         // showing an error they cannot act on.
         if (isSessionExists(error)) {
-          routeAfterAuth();
+          routeAfterAuth(null);
           return;
         }
         setSubmitError(toInlineMessage(error));

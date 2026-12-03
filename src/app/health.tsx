@@ -1,13 +1,20 @@
 import { useAuth } from "@clerk/expo";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Redirect, router } from "expo-router";
 import { useCallback, useState } from "react";
 import { Alert, ScrollView, Text, View } from "react-native";
 
 import { Button, Screen } from "@/components/ui";
+import { catalogChannelStatus } from "@/hooks/use-catalog-sync";
 import { useIsDeveloper } from "@/hooks/use-is-developer";
 import { useSignOut } from "@/hooks/use-sign-out";
+import { readerConfigOptions } from "@/lib/queries/config";
+import { seriesListOptions } from "@/lib/queries/series";
+import { queryKeys } from "@/lib/query-keys";
 import { clearUserScopedState } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
+import { useDeviceStore } from "@/store/device-store";
+import type { EpisodeRow } from "@/types/series";
 
 // SCAFFOLDING for prompt 09: a wiring probe, not a product screen. Delete
 // when the navigation shell lands.
@@ -79,10 +86,42 @@ function Row({ label, value }: { label: string; value: string }) {
 
 export default function Health() {
   const isDeveloper = useIsDeveloper();
+  const ageCheckPassed = useDeviceStore((state) => state.ageCheckPassed);
+  // Outside every gate, so the gate never closes this screen: before the age
+  // check, or once "Ask the age check again" clears it, this hands over to
+  // the check itself.
+  if (!ageCheckPassed) return <Redirect href="/age-check" />;
   // `AuthGate` renders nothing until Clerk has loaded, so "not the owner" is
   // never just "not known yet" here.
   if (!isDeveloper) return <Redirect href="/" />;
   return <HealthProbe />;
+}
+
+/**
+ * The catalogue as this phone holds it (D17): the published series (loaded
+ * here, as a screen that lists them would), the episode lists in the cache,
+ * the settings `reader_config()` gave, and the live channel's state.
+ */
+function CatalogueRows() {
+  const queryClient = useQueryClient();
+  const series = useQuery(seriesListOptions());
+  const config = useQuery(readerConfigOptions());
+  const episodeLists = queryClient.getQueriesData<EpisodeRow[]>({ queryKey: queryKeys.episodes.all() });
+  const episodes = episodeLists.reduce((sum, [, rows]) => sum + (rows?.length ?? 0), 0);
+
+  return (
+    <>
+      <Text className="font-ui-semibold text-champagne mt-6 text-base">Catalogue</Text>
+      <Row label="series" value={series.data ? String(series.data.length) : series.status} />
+      <Row label="episodes cached" value={`${episodes} in ${episodeLists.length} series`} />
+      <Row
+        label="minimum version"
+        value={config.data === undefined ? config.status : (config.data?.min_supported_app_version ?? "none")}
+      />
+      <Row label="poster host" value={config.data?.poster_cdn_domain ?? "—"} />
+      <Row label="channel" value={catalogChannelStatus()} />
+    </>
+  );
 }
 
 function HealthProbe() {
@@ -194,6 +233,8 @@ function HealthProbe() {
           value={latencyMs === null ? "—" : `${latencyMs} ms`}
         />
 
+        <CatalogueRows />
+
         <Button
           label="Run probe"
           variant="primary"
@@ -206,6 +247,14 @@ function HealthProbe() {
           variant="outlined"
           className="mt-3 h-14 w-full"
           onPress={() => void loadClaims()}
+        />
+        {/* The age check is asked once per phone: this asks it again, and
+            passing it lands on Watch. */}
+        <Button
+          label="Ask the age check again"
+          variant="outlined"
+          className="mt-3 h-14 w-full"
+          onPress={() => useDeviceStore.getState().askAgeCheckAgain()}
         />
         {isSignedIn ? (
           <Button
