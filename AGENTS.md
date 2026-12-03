@@ -151,8 +151,8 @@ secret runs in a Supabase Edge Function, in the dashboard repository.
   once into TanStack Query's `onlineManager` in `lib/query-client.ts`), `expo-dev-client`,
   `jest-expo` with `jest` (dev only), and `expo-file-system` (new API only, for v1.1's
   downloads).
-- **`expo-symbols`** and **`@expo/ui`** are installed and unused until D16 and the
-  screens put them to work (design § 7, § 16).
+- **`expo-symbols`** draws every icon through `Icon` since D16 (design § 7). **`@expo/ui`**
+  is installed and unused until the screens put it to work (design § 16).
 
 **Arriving, all in D18's one build** (approved by the owner on 2026-12-02): `expo-video`,
 `expo-haptics`, `expo-apple-authentication` (iOS), `expo-clipboard`, and
@@ -737,9 +737,10 @@ replacement lands.
 Create a reusable component only when it is reused, makes a screen easier to read, or
 names a clear UI concept. Ask when unsure.
 
-Check `components/ui/` first. Today it holds `Badge`, `Button`, `Chip`, `Cover`,
-`MarqueeText`, `ProgressBar`, `Screen`, `SegmentedControl`, `Sheet`, `TextLink` and the
-`Body` and `Heading` type helpers. Design § 9 says which of them carry over and how.
+Check `components/ui/` first. Today it holds `Badge`, `Button`, `Chip`, `Cover`, `Icon`,
+`MarqueeText`, `ProgressBar`, `Screen`, `SegmentedControl`, `Sheet`, `StateScreen`,
+`TextLink` and the `Body` and `Heading` type helpers. Design § 9 says which of them carry
+over and how; `docs/design-system.md` is the usage guide.
 
 - Components take data through props and do not fetch. Fetching lives in `hooks/`.
 - Every interactive component implements its full state set and has an accessibility
@@ -854,6 +855,22 @@ for SDK 58, and Apple allows only the latest Expo Go on a device.
   reads and drives the development build; `__r.getModules()` still names modules.
 - **Backgrounding drops the connection.** When the app leaves the screen, iOS suspends it
   and the target disappears from `/json/list`; it returns when the app is opened again.
+
+**Learned on 2026-12-03 (connecting the iPhone for the owner):**
+- **The agent can run Metro for the owner,** in the background from the app folder:
+  `REACT_NATIVE_PACKAGER_HOSTNAME=<the PC's Wi-Fi IPv4> npx expo start --dev-client`. It
+  answers `packager-status:running` on `/status` within about 15 seconds; check it on the
+  Wi-Fi address too. The owner opens Talebrim, and the phone shows on `/json/list` as
+  `com.talebrim.app (iPhone)`; the first bundle took about 9 seconds.
+- **A QR code is the easiest way in.** The iPhone's Camera opens the development build
+  pointed at Metro from a QR code of
+  `exp+talebrim-app://expo-development-client/?url=http%3A%2F%2F<the PC's Wi-Fi IPv4>%3A8081`
+  ("Open in Talebrim"). The `qrcode` package is in `node_modules`: write the PNG to the
+  scratchpad, never the repository, and open it on the owner's screen with
+  `Start-Process`. The manual path stays: Enter URL manually, `http://<IPv4>:8081`.
+- **The owner's iPhone is an XR, which can't run iOS 26** (Apple's iOS 26 starts at the
+  iPhone 11). It draws the tab bar's pre-26 blur (`expo-blur`), never Liquid Glass, so a
+  Liquid Glass check needs a newer iPhone.
 
 ### The Android phone
 
@@ -2188,6 +2205,139 @@ New entries go under a dated heading after the last one. A Decisions entry dated
   - **Committed and pushed** on 2026-12-03 at the owner's approval: one commit on
     `micro-drama` (this entry) and two on the dashboard's `dev` (the drafts, the preview and
     the two edits to the live module; its AGENTS.md notes). Both `main`s are untouched.
+- **D16 as built.** Run on 2026-12-03 at the owner's "Implement it", as reviewed the same
+  day (`prompts/drama/D16 — Tab bar — Design tokens and the shell.md`). App code only: no
+  database, function, native, `app.json`, `eas.json` or `patches/` change, and no new build.
+  The owner flipped none of the page's calls; D16 went before D09, D10 and D12.
+  - **Owner task 1, checked before any code changed:** the iPhone, still on the old app
+    over Metro, held no download (the index hydrated and empty, 0 files in `downloads/`).
+    The itel's Clear storage and Expo Go's removal stay the owner's, before D32a.
+  - **Removed with `git rm`:** 100 files in `src` (Part A step 2's list, and
+    `catalog-sync.test.ts`, whose only subject went) and 50 font files (Fraunces, Literata
+    and Atkinson Hyperlegible, with their OFL files). The 14 test files that went:
+    `chapter-list`, `hero`, `paywall`, `catalog-sync`, `use-picked-for-you`, `audio/`
+    `player`, `resolve`, `rules`, `downloads/` `downloads`, `rules`, `parity/` `convert`,
+    `reconcile`, `writer`. Moved first: `LibraryItemRow` and `UnlockRow` to
+    `types/catalog.ts`; `useIsOnline()` to `hooks/use-is-online.ts`; `SUBSCRIPTION_FROM`
+    (`profile_upsell`, `profile_manage`), `isSubscriptionFrom` and `openPlans` to
+    `lib/plans.ts`, with `plans.test.ts`.
+  - **Gates:** before, typecheck clean and 648 tests in 40 suites; after, typecheck and lint
+    clean and 374 tests in 28 suites. `rg` finds none of Part A step 5's imports, and none
+    of `font-display|font-body|font-reader|text-reader`. The route types were regenerated
+    from the CLI's own module (the running dev server added the new tabs but never dropped
+    the deleted screens), so typecheck sees only the kept routes.
+  - **Step 3, as its table:** the root layout lost the parity and downloads syncs and the
+    six screens; Profile lost its Reading group and Downloads row, with Your genres in
+    Account; M10 lost the return-to-chapter path, and `usePurchase(from)` its story
+    (`paywall` gone from `restore_tapped`); Updates, alert taps and Search results open
+    nothing yet; providers lost the parity user and the lapse watcher; catalogue sync, sign-
+    out, deletion and `clearUserScopedState()` lost the player, parity and downloads;
+    `lib/library.ts` keeps `withBookAdded` and `withBookRemoved`; analytics lost the twelve
+    events, the handoff and `StoryProps`; the `book`, `chapters`, `readingPosition`,
+    `downloads` and `audio` keys went, and `NEVER_PERSISTED` is `billing`; "Go to Discover"
+    goes to `/discover`, while `routeAfterAuth()` keeps `/`, now Watch.
+  - **The markers,** exactly the page's: `TODO(watch)`, `TODO(discover)`, `TODO(my-list)`,
+    `TODO(progress)`, `TODO(search)`, `TODO(updates)`, `TODO(alerts)`, `TODO(unlimited)`.
+  - **Tokens and type:** `@theme` lost the two reader colours, `--font-display`,
+    `--font-body*`, `--font-reader-accessible*` and `--text-reader*`, and gained
+    `--font-ui-bold` (Inter-Bold, 18pt), `--font-ui-extrabold` (Inter-ExtraBold, 24pt only),
+    `--font-title-semibold` and `--font-title-bold` (Inter-Title-SemiBold and -Bold, 24pt).
+    The four files came from the owner's `Inter.zip` (`static/`), each matching the zip's
+    SHA-256; its 18pt Regular matches the app's byte for byte and its OFL matches
+    `Inter-OFL.txt` but for line endings. The ramp is ten `type-*` utilities (size, line
+    height, tracking); `Heading` is `type-large-title font-title-bold text-champagne`,
+    `Body` `type-body font-ui text-muted`; `text-heading` is Inter 24pt Bold in champagne;
+    the welcome headline is `type-large-title font-ui-extrabold`; the header title is Inter
+    SemiBold. `theme/` lost `readerColors`, `nowPlayingGradient`, `heroCardFadeGradient`,
+    the reader fonts and `miniPlayerHeight`.
+  - **Text size and contrast:** `CONTENT_MAX_FONT_SCALE` 2 and `OVER_VIDEO_MAX_FONT_SCALE`
+    1.5 (`constants/accessibility.ts`), used by `Heading`, `Body`, `Button`, `StateScreen`
+    (2) and the tab labels (1.5). `useIncreaseContrast()` (`hooks/use-increase-contrast.ts`)
+    follows `isDarkerSystemColorsEnabled` on iOS and `isHighTextContrastEnabled` on Android;
+    `StateScreen`'s line and the tab labels turn `text-body/80` with it.
+  - **Icons:** `Icon` (`components/ui/icon.tsx`) draws `expo-symbols`' `SymbolView` with
+    `{ ios, android }`, medium weight, decorative, and mirrors Share on Android. `ICONS`
+    (`constants/icons.ts`) holds design § 7's 30 symbols; screens pass a key. SF Symbols
+    are pinned to 4.2 (`types/sf-symbols.d.ts`); every name dates from 1.0 or 2.0.
+    `lib/fonts.ts` registers Material Symbols 500 on Android only (`symbolFont`, required in
+    a platform branch): the iOS export holds no Material Symbols file.
+  - **The shell:** four tabs, Watch (`index`), Discover, My List and Profile, with
+    placeholders on `StateScreen` ("Not built yet."). The tab bar takes `ICONS`' tab rows
+    (`play.rectangle`, `square.grid.2x2`, `bookmark`, `person.crop.circle`, filled on the
+    circle), labels capped at 1.5×, and the fade re-tuned on the phone:
+    `SELECTED_FADE = [0.08, 0.18]`, `IDLE_FADE = [0.72, 0.92]`. The spring, stretch, Reduce
+    Motion, press sink and glass are unchanged.
+  - **Components:** `Button` is 50 tall in every variant with a Headline label (`audio`
+    folded into `accent`, `inverted` gone with both utilities), 40% disabled, `ember-pressed`
+    when a primary is pressed, a 1.5 outline; `Chip` is 32 in both variants with 6 of slop;
+    `ProgressBar` is 2dp of ember on `body/20`; `StateScreen` is new. Both Pressable tests
+    pass.
+  - **The record of the system:** `docs/design-system.md` rewritten (colours with § 3.1's
+    roles, the face and ramp tables, `Icon` and `ICONS`, radius with `borderCurve`, the
+    components). `contrast.test.ts` lost every retired screen's pairs, gained § 3.2's, the
+    Increase Contrast pairs and the progress line on its new track, and pins the gaps: a
+    blush heart on 70% glass (2.97), glass at 55% (3.30 and 2.28), `muted` on the bar's 90%
+    fill over white (4.31).
+  - **Checks:** both exports (one at a time, a larger Node heap after a segfault at exit)
+    hold no Fraunces, Literata, Atkinson, `MiniPlayer` or `expo-audio`, and hold
+    `Inter-Title-Bold` and the tab symbols. In the stylesheet Metro serves, all ten `type-*`
+    classes carry size, line height and `letterSpacing`, and `tabular-nums` is `fontVariant`.
+  - **The iPhone** (the XR on its development build, over Metro, as the automated walk-
+    through), all seven items:
+    1. It opened signed in on the four tabs with Watch selected, read three times, twice
+       from a cold start.
+    2. The tabs draw SF Symbols, outline in `muted` idle and filled in `ink` on the circle;
+       the labels are Inter Medium 12/16. Every text read on Watch, Discover, My List,
+       Profile, M10 and the alerts sheet is Inter (Profile's row glyphs are Ionicons).
+    3. Traced frame by frame (a temporary `useAnimatedReaction`, removed): slots are 91.5pt;
+       every move lands on its tab. With the first fade (`[0.65, 0.9]`) a sliver of
+       "Discover" showed at the 1.5× cap (up to 6pt at 3–21% for a frame), so it became
+       `[0.72, 0.92]`: no label shows through at the phone's own size (0.88), 1.0 or 1.5×
+       over thirteen moves. With Reduce Motion (set, then the app restarted: Reanimated
+       reads it at launch) each move is one frame, without stretch. At the largest size
+       (3.57) the labels stop at 18pt and fit: "Discover" is 75.5pt in its 91.5pt slot.
+    4. The three placeholders show their state screens. Profile has only Account and
+       Support; Manage subscription opens M10 ("Choose a plan" in Inter 24pt Bold); the
+       alerts row opens its sheet; Restore answered "No active subscription was found for
+       this Apple Account."; sign-out asks "Sign out?" / "You can sign back in at any time."
+       (the owner tapped Cancel).
+    5. With Increase Contrast on, the state screens' line and the tab labels were
+       `#f7f4f0cc`, live.
+    6. LogBox held nothing at any read; no red box.
+    7. The owner compared the tab bar with the research screenshots: "Looks right, its own".
+  - **Not seen:** Liquid Glass (the XR can't run iOS 26: the blur drew) and Android (D32a).
+  - **Two slips in the run, both the agent's probe,** which pressed the last handler among
+    a control's neighbours: the Privacy Policy opened in Safari, and the alerts sheet's
+    Turn off turned the owner's alerts off. The owner turned them on again (the classifier
+    refused that press from the PC). After that and two restarts `push_tokens` held no row;
+    a second Turn off and Notify me registered the iPhone (1 `ios` row, confirmed in the
+    database). The probe helper now searches only inside the chosen control. The classifier
+    also refused stopping the old Metro; the running one served the new stylesheet.
+  - **Different from the page:** `signOutMessage()` became the constant `SIGN_OUT_MESSAGE`;
+    two leftovers went with the code they served, `useAnnounceDownloadsDone` (and its four
+    tests) and `types/catalog.ts`' four chapter row types; `library.test.ts` keeps its
+    sign-out case (a paused My List change is dropped), which tests kept code;
+    `tabular-nums` is redefined as `font-variant` (Tailwind's `font-variant-numeric` compiles
+    to nothing in react-native-css 3.1.0-rc.0); the ramp and `tabular-nums` are listed in
+    `@source inline(...)`, so they compile before a screen uses them; three kept comments
+    that named Fraunces now say `text-heading` (the unminified bundle keeps comments); the
+    dead `progress__fill--teal`/`--blush` utilities went; § Tech Stack's `expo-symbols`
+    line and § Component Creation Rule's list follow.
+  - **Found, not changed:**
+    - The progress line on its new track is 3.24:1 on `bg` but 2.91 on `surface` and 2.54
+      on `raised`, under 3:1: for the prompt that first draws one off `bg` (D19, D21).
+    - Android's static Material Symbols font has one outlined glyph per icon (`favorite` is
+      `favorite_border`, `bookmark` is `bookmark_border`, checked in the font file), so the
+      selected tab shows an outline on Android. For D19 and D32a.
+    - Why the first re-enabled alerts didn't reach the server is unknown: nothing was
+      logged the second time. For D22's review.
+    - `deleteAccountMessage()` still names reading places and downloads, and Profile's group
+      headings are capitals (design § 4.3): D25's.
+  - **Committed and pushed** on 2026-12-03 at the owner's approval: five commits on
+    `micro-drama` (D16's revised page; the app's code, fonts and tests; the design-system
+    guide; this entry, with the 2026-12-03 phone notes; the no-pop-up rule). The dashboard
+    had nothing to commit. Both `main`s are untouched. D09's and D10's revised pages stay
+    uncommitted: they are other sessions' work.
 
 ---
 
