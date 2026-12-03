@@ -1775,6 +1775,101 @@ New entries go under a dated heading after the last one. A Decisions entry dated
 
 ---
 
+## Decisions — 2026-12-03
+
+- **D11 as built.** Run on 2026-12-02 and 03 at the owner's "Implement prompt D11, yes to
+  the menu change and the test rows", as reviewed on 2026-12-02 with "D11 may go before D09
+  and D10" (`prompts/drama/D11 — Series and tags.md`). Dashboard code only: no migration,
+  function or type change, and no app code. The owner flipped none of the page's calls.
+  - **The menu:** Dashboard, Series, Tags, Settings, then "Legacy (read and listen)" with
+    Stories.
+  - **The screens,** each with its loading, empty, failed-read and error states: `/series`
+    (list, search, status filter, New series, delete), `/series/<id>` (details, poster,
+    pricing with the free-count review, publishing) and `/tags` (two cards; create, edit,
+    on and off, delete).
+  - **The actions** (every *proposed* name kept): `app/actions/series.ts` has
+    `createSeries`, `updateSeries`, `createPosterUploadUrl`, `setSeriesPoster`,
+    `removeSeriesPoster`, `previewFreeCount`, `applyFreeCount`, `publishSeries`,
+    `takeDownSeries` and `deleteSeries`; `app/actions/tags.ts` has `createTag`,
+    `updateTag`, `setTagActive` and `deleteTag`.
+  - **For D12, D13 and D17, exactly as built:** the reads are `lib/series-queries.ts`
+    (`getSeriesConfig`, `getSeriesList`, `getSeries`, `getSeriesEpisodes`, `getTags`), over
+    `queries.ts`'s `withRetry()` and `fail()`; the publish checklist and the free-count rule
+    are `lib/series-rules.ts`, shared by the screen and the server; a poster is
+    `<seriesId>/<uuid>.webp` in `posters`; `logActivity()` takes `seriesId`; `updateSeries()`
+    answers `{ freeCountChanged, tagsError }`.
+  - **Settled at the build,** different from the page or left open by it: the Series table
+    is a plain table (TanStack's hook would add a fifth lint warning); a tag label with no
+    Latin letter is refused rather than given the slug `series`; when only the tags fail to
+    save, the answer is a success that says so, so the free-count review isn't lost; "Main"
+    marks the first *active* tag, the one viewers get; the Audio language field is hidden,
+    not unmounted, when the series isn't dubbed (mounting it late set state during a
+    render); a long slug is cut between words; the poster's Retry sends the same file again.
+    Four small modules the page doesn't name: `lib/slug.ts`, `series-schema.ts`,
+    `series-rules.ts` and `field-errors.ts`.
+  - **The walkthrough** (headless Edge over CDP, the dev server against the live database, a
+    throwaway admin): **150 checks passed,** read from the page, the database, Storage and
+    the guest API. Six more failed on the scripts' own wrong expectations, each confirmed:
+    a warning line that rightly didn't show, and five old entries past the activity card's
+    newest rows. With 40 checks of the slug functions. It covered every field saved and read
+    back, slugs edited, clashing and fixed, posters compressed, kept as WebP when larger,
+    replaced and removed with their old objects gone and `max-age=31536000`, a dropped
+    connection with Retry, both directions of the free-count review, Publish refused and
+    allowed, Take down, the first publish date kept, a tag in use, a tag turned off (a guest
+    no longer got it), the activity card's "· 4 times", each entry's `series_id`, the legacy
+    screens, and a draft story created, saved, given a cover and deleted.
+  - **Left clean:** one test series was published for about ten minutes with no live
+    episode. Afterwards every table and bucket counted the same as before, the 52 activity
+    entries were gone and Clerk answered 404 for the throwaway admin.
+  - **One slip:** the dev server logs request addresses, so the one-time sign-in ticket was
+    printed once in the agent's own output, after it was spent. For later walkthroughs: send
+    that log to a file and filter `__clerk_ticket` before reading it.
+  - **Gates:** the dashboard's `typecheck`, `lint` (0 errors, its 4 warnings) and `build`;
+    `drama_catalog_rls` 379 of 379 live, before and after; both type generators match the
+    committed files. Signed out, `/series`, `/tags` and an editor redirect to the sign-in
+    (307) and the four public pages answer 200. **Timing,** from this PC on `t3.nano`:
+    `updateSeries` 1.4 s on average, `createSeries` 1.2 s, `setSeriesPoster` 1.4 s.
+  - **New words for the owner's review,** beyond the page's: "It starts as a draft. Viewers
+    see nothing until you publish it."; "Create a series to add its poster, tags and
+    episodes."; "Clear the search and the status to see every series."; "Delete this
+    series?", "{title} and its poster will be deleted. This can't be undone."; "Too many
+    series share this title. Choose a slightly different one."; "Another series already uses
+    this slug."; "Use lowercase letters, numbers and single hyphens"; "Enter a whole number
+    from 1 to 9,999 for the coins" (and for the free episodes and the editorial order); "The
+    language spoken in the video. Generated captions use it."; "The details were saved, but
+    the tags weren't. One of them no longer exists. Reload the page and save again."; "No
+    poster yet"; "Choose another file"; "{file} couldn't be read as an image."; "{file} isn't
+    a JPG, PNG or WebP image."; "This browser can't save WebP, which posters need. Use Chrome
+    or Edge."; "This image isn't 2:3, so its edges are cropped."; "Remove this poster?", "The
+    image is deleted from storage and the series shows the placeholder. This can't be
+    undone."; "Apply the new free count?", "These episodes keep their access until you change
+    it here."; "No episode has a ready video yet.", "There is no episode 1 yet.", "Episode 1
+    is locked."; "Not published. Still needed: a poster; an episode with a ready video; a
+    free episode 1."; "Draft · missing logline."; "Take down this series?"; "Viewers have
+    unlocked an episode of this series, so it can't be deleted. Take it down instead.";
+    "Viewers browse series by genre and trope."; "Its slug stays {slug}."; "Lower numbers
+    come first."; "Create the genres and tropes viewers browse by."; "Use at least one letter
+    from A to Z, or a number."; "Delete this tag?", "{label} will be deleted. No series uses
+    it. This can't be undone."; "A series uses this tag now. Turn it off instead."
+  - **Found, not changed:** the dashboard's `cn()` drops a custom text size when a colour
+    class follows it, so table headers, dialog descriptions and field labels draw at 16px
+    across the dashboard (`tailwind-merge` doesn't know the custom sizes: one configuration,
+    but it restyles every screen); its icon button has no width, so `⋯` is 18px wide in the
+    Stories and Chapters tables (D11's are 40); two series may share a title, and the list
+    doesn't show the slug; a published series' poster can be removed, as a story's cover can
+    (D12's Home flags it).
+  - **Not done yet:** the owner's walkthrough at `http://localhost:3000` (their tags and
+    their first series, left a draft for D12), and Part D: talebrim.com doesn't have these
+    screens until the owner says to move `main`.
+  - **Committed** on 2026-12-03 at the owner's "commit D11", before their walkthrough: two
+    commits on `micro-drama` (D11's revised prompt with the series README's D11 and D12
+    rows, then this entry) and two on the dashboard's `dev` (the screens with their reads,
+    actions and rules; its AGENTS.md notes). Not pushed; both `main`s untouched. D09's
+    revised page and D10's page stay uncommitted: D09 waits for Cloudflare, and D10's is
+    another session's.
+
+---
+
 ## Final Reminder
 
 Before every feature: read this file, follow it strictly, build clean and simple code,
