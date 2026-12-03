@@ -1,11 +1,7 @@
 /// <reference types="jest" />
 
-import { QueryClient } from "@tanstack/react-query";
-
-import { invalidateCatalog } from "@/lib/catalog-sync";
 import type { LibraryItem } from "@/lib/queries/library-items";
 import type { UpdateRow } from "@/lib/queries/updates";
-import { queryKeys } from "@/lib/query-keys";
 import {
   buildNewStories,
   buildUpdates,
@@ -381,26 +377,5 @@ describe("words", () => {
     expect(updateAge(now - 30 * 60 * MINUTE, now, null).shown).toBe("Yesterday");
     expect(updateAge(now - 4 * 24 * 60 * MINUTE, now, null).shown).toBe("4 days ago");
     expect(updateAge(now - 10 * 24 * 60 * MINUTE, now, "20 Sept 2026").shown).toBe("20 Sept 2026");
-  });
-});
-
-describe("catalog sync", () => {
-  it("marks every account's Updates stale on any catalog change, so the bell's dot comes at once", async () => {
-    const client = new QueryClient();
-    const key = queryKeys.updates.byBooks("user_a", ["whispers"]);
-    client.setQueryData(key, []);
-    await invalidateCatalog(client, { bookIds: ["whispers"], chapterIds: ["w9"] });
-    expect(client.getQueryState(key)?.isInvalidated).toBe(true);
-    client.clear();
-  });
-
-  it("marks Discover's newest stories stale too: a story published reaches the bell live", async () => {
-    const client = new QueryClient();
-    // The bell reads Discover's own list, under its own key (`useUpdatesData()`).
-    const key = queryKeys.catalog.byTab("discover", null);
-    client.setQueryData(key, []);
-    await invalidateCatalog(client, { bookIds: ["they-invaded"], chapterIds: [] });
-    expect(client.getQueryState(key)?.isInvalidated).toBe(true);
-    client.clear();
   });
 });

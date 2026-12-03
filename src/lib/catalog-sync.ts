@@ -1,91 +1,80 @@
-// Live catalog updates — the app side of dashboard migration
-// 20260923000002_catalog_change_broadcast. No React, no hooks — AGENTS.md
-// § lib/. The subscription itself lives in `hooks/use-catalog-sync.ts`.
+// Live catalogue changes (architecture § 8.9, § 9.12): the app side of the
+// dashboard's `broadcast_series_change()` (D03) and of `notify-new-episodes`
+// (D07), which sends the same when a scheduled episode goes live. No React, no
+// hooks (AGENTS.md § Where code goes). The subscription itself lives in
+// `hooks/use-catalog-sync.ts`.
 //
-// After any save that touches a published book or its chapters, the database
-// broadcasts `{ book_ids, chapter_ids }` on a private Realtime topic. The
-// message carries ids, never content: it only says what went stale, and the
-// app refetches through its normal RLS-checked queries.
-import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
+// The message carries ids, never content: it only says what went stale, and
+// the app refetches through the views. The read-and-listen topic, `catalog`,
+// keeps serving the old app until D35; this app listens to the new one only,
+// so the interim book screens (Search, Updates) stop updating live until D22
+// and D24 rebuild them.
+import type { QueryClient, QueryKey } from "@tanstack/react-query";
 
 import { queryKeys } from "@/lib/query-keys";
 
-/** Receive-only for signed-in users; no client can send on it. */
-export const CATALOG_TOPIC = "catalog";
+/** Private: signed-in viewers receive, no client can send. */
+export const CATALOG_TOPIC = "drama_catalog";
 export const CATALOG_CHANGED_EVENT = "catalog_changed";
 
 /**
- * Which published books, and which of their chapters, just changed.
- * `chapterIds: null` means too many to list — treat every chapter as changed.
+ * Which series, and which of their episodes, just changed. `episodeIds` is
+ * empty for a change to a series or its tags, and null when there were too
+ * many to list (over 100).
  */
 export type CatalogChange = {
-  bookIds: string[];
-  chapterIds: string[] | null;
+  seriesIds: string[];
+  episodeIds: string[] | null;
 };
 
 function isIdList(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((id) => typeof id === "string");
+  return Array.isArray(value) && value.every((id) => typeof id === "string" && id !== "");
 }
 
-/** Reads a broadcast payload. Anything malformed returns null — callers treat that as "refresh everything". */
+/**
+ * Reads a broadcast payload, `{ series_ids, episode_ids }`. `series_ids` is
+ * never empty in a real message. Other keys are ignored, the `id` that
+ * `realtime.send()` adds included. Anything malformed returns null, which
+ * callers treat as "refresh everything".
+ */
 export function parseCatalogChange(payload: unknown): CatalogChange | null {
   if (typeof payload !== "object" || payload === null) return null;
-  const { book_ids: bookIds, chapter_ids: chapterIds } = payload as Record<string, unknown>;
-  if (!isIdList(bookIds)) return null;
-  if (chapterIds !== null && !isIdList(chapterIds)) return null;
-  return { bookIds, chapterIds };
+  const { series_ids: seriesIds, episode_ids: episodeIds } = payload as Record<string, unknown>;
+  if (!isIdList(seriesIds) || seriesIds.length === 0) return null;
+  if (episodeIds !== null && !isIdList(episodeIds)) return null;
+  return { seriesIds, episodeIds };
 }
 
-/** Folds a burst of changes (bulk import, a multi-step save) into one. */
+/** Folds a burst of changes (a bulk upload, a save in several steps) into one. */
 export function mergeCatalogChanges(a: CatalogChange, b: CatalogChange): CatalogChange {
   return {
-    bookIds: [...new Set([...a.bookIds, ...b.bookIds])],
-    chapterIds:
-      a.chapterIds === null || b.chapterIds === null
-        ? null
-        : [...new Set([...a.chapterIds, ...b.chapterIds])],
+    seriesIds: [...new Set([...a.seriesIds, ...b.seriesIds])],
+    episodeIds:
+      a.episodeIds === null || b.episodeIds === null ? null : [...new Set([...a.episodeIds, ...b.episodeIds])],
   };
 }
 
-const [LIBRARY_ITEMS_ROOT] = queryKeys.libraryItems.byUser("");
-const [UPDATES_ROOT] = queryKeys.updates.all("");
-
-/**
- * My List, for every account. It is per user and catalog sync knows no user,
- * so it is matched by its root rather than listed.
- */
-export function isLibraryQuery(query: Pick<Query, "queryKey">): boolean {
-  return query.queryKey[0] === LIBRARY_ITEMS_ROOT;
+/** The keys a change makes stale. */
+function staleCatalogKeys(change: CatalogChange | null): QueryKey[] {
+  if (change === null) return [queryKeys.series.all(), queryKeys.episodes.all(), queryKeys.config.all()];
+  return [
+    queryKeys.series.list(),
+    ...change.seriesIds.flatMap((seriesId) => [
+      queryKeys.series.detail(seriesId),
+      queryKeys.episodes.bySeries(seriesId),
+    ]),
+  ];
 }
 
 /**
- * The Updates inbox, for every account: a chapter added to any published
- * book may belong on it, and Discover's bell counts it (2026-09-30).
- */
-export function isUpdatesQuery(query: Pick<Query, "queryKey">): boolean {
-  return query.queryKey[0] === UPDATES_ROOT;
-}
-
-/**
- * Marks everything a change could affect as stale: queries on screen refetch
- * now, the rest when their screen next mounts. Lists, search, My List and
- * Updates always go — a title, cover or chapter count can appear in any of
- * them, an unpublished book must leave My List, and a new chapter must reach
- * the bell's dot at once. (The story page, chapter and reading-position keys
- * retired with their screens in D16; D17 moves the sync to the new topic.)
+ * Marks what a change could affect as stale: queries on screen refetch now,
+ * the rest when their screen next mounts. The series list always goes, since
+ * a title, poster, tag or count can change any shelf; each named series' own
+ * page and episodes go with it.
  *
- * `null` means the scope is unknown (events may have been missed while
- * unsubscribed), so everything catalog-derived is refreshed, settings too.
+ * `null` means the scope is unknown (messages may have been missed while
+ * away), so the whole catalogue is refreshed, the settings too.
  */
-export async function invalidateCatalog(
-  queryClient: QueryClient,
-  change: CatalogChange | null,
-): Promise<void> {
-  const keys: QueryKey[] = [queryKeys.catalog.all(), queryKeys.search.all()];
-  if (change === null) keys.push(queryKeys.appSettings.all());
-
-  await Promise.all([
-    ...keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })),
-    queryClient.invalidateQueries({ predicate: (query) => isLibraryQuery(query) || isUpdatesQuery(query) }),
-  ]);
+export async function invalidateCatalog(queryClient: QueryClient, change: CatalogChange | null): Promise<void> {
+  await Promise.all(staleCatalogKeys(change).map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 }

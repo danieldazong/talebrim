@@ -29,27 +29,44 @@ function log(...args: unknown[]) {
   if (__DEV__) console.log("[catalog-sync]", ...args);
 }
 
+/** The channel's last status, `SUBSCRIBED` once joined: the owner's probe shows it (`app/health.tsx`). */
+let channelStatus = "not joined";
+
+export function catalogChannelStatus(): string {
+  return channelStatus;
+}
+
 /**
- * Keeps catalog data live: a title, cover, narration or script saved in the
+ * Keeps the catalogue live: a series, episode, tag or video saved in the
  * dashboard reaches every open screen within about a second, with no refresh.
  * See `lib/catalog-sync.ts` for the message and what it invalidates.
  *
- * Subscribed only while signed in (the topic is private) and in the
- * foreground. Backgrounding drops the channel, and with it the socket, so an
- * idle phone holds no Realtime connection. Every join — first launch, return
- * from background, a rebuilt channel — may follow a gap in which messages
- * were missed, so each one triggers a catch-up refresh.
+ * Signed in, it joins the private topic while in the foreground.
+ * Backgrounding drops the channel, and with it the socket, so an idle phone
+ * holds no Realtime connection. Every join (first launch, return from the
+ * background, a rebuilt channel) may follow a gap in which messages were
+ * missed, so each one triggers a catch-up refresh.
+ *
+ * Guests don't join Realtime (architecture § 8.9): the topic is private.
+ * Instead, each start in the foreground and each return to it refreshes the
+ * whole catalogue, the same catch-up a join runs.
  */
-export function useCatalogSync(enabled: boolean): void {
+export function useCatalogSync(signedIn: boolean): void {
   const queryClient = useQueryClient();
   const isForeground = useIsForeground();
-  // `supabase.channel("catalog")` hands back an existing instance with that
-  // name, including one still leaving. Each run waits for the previous run's
-  // removal before creating its own.
+  // `supabase.channel(CATALOG_TOPIC)` hands back an existing instance with
+  // that name, including one still leaving. Each run waits for the previous
+  // run's removal before creating its own.
   const previousRemoval = useRef<Promise<unknown>>(Promise.resolve());
 
   useEffect(() => {
-    if (!enabled || !isForeground) return;
+    if (signedIn || !isForeground) return;
+    log("guest catch-up");
+    void invalidateCatalog(queryClient, null);
+  }, [signedIn, isForeground, queryClient]);
+
+  useEffect(() => {
+    if (!signedIn || !isForeground) return;
 
     let disposed = false;
     let channel: RealtimeChannel | null = null;
@@ -102,6 +119,7 @@ export function useCatalogSync(enabled: boolean): void {
 
       current.subscribe((status, error) => {
         log(status, error?.message ?? "");
+        if (current === channel) channelStatus = status;
 
         if (status === "SUBSCRIBED") {
           reconnectAttempt = 0;
@@ -139,6 +157,7 @@ export function useCatalogSync(enabled: boolean): void {
       if (reconnectTimer) clearTimeout(reconnectTimer);
       if (channel) previousRemoval.current = supabase.removeChannel(channel);
       channel = null;
+      channelStatus = "not joined";
     };
-  }, [enabled, isForeground, queryClient]);
+  }, [signedIn, isForeground, queryClient]);
 }

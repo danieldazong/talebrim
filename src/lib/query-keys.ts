@@ -8,8 +8,75 @@
 // `queryCacheKey()` there.
 //
 // No React, no hooks, no JSX — AGENTS.md § lib/.
+//
+// The micro-drama roots (D17), with what is persisted (architecture § 8.5):
+// - the catalogue, the same for every viewer, persisted 24 hours: `series`,
+//   `episodes`, `config`;
+// - one viewer's rows, keyed by the Clerk user id and persisted in that
+//   viewer's bucket: `likes` (D19), `progress` (D21), `follows` (D22),
+//   `tastes` (D25), `rewards` (D28);
+// - never persisted (`NEVER_PERSISTED`, lib/query-client.ts): `billing`,
+//   `coins` and `unlockQuote` (D26), `comments` (D23).
+// Playback URLs are no query: D18 keeps them in `lib/video/tokens.ts`'s own
+// memory (architecture § 6.6). Later prompts add their keys under these roots.
+// The read-and-listen keys below them stay for the interim screens until D22
+// and D24 rebuild them.
 
 export const queryKeys = {
+  series: {
+    all: () => ["series"] as const,
+    /** Every published series (`seriesListOptions()`). */
+    list: () => [...queryKeys.series.all(), "list"] as const,
+    /** One published series (`seriesDetailOptions()`). */
+    detail: (seriesId: string) => [...queryKeys.series.all(), "detail", seriesId] as const,
+  },
+
+  episodes: {
+    all: () => ["episodes"] as const,
+    /** A series' live episodes (`episodesBySeriesOptions()`). */
+    bySeries: (seriesId: string) => [...queryKeys.episodes.all(), "bySeries", seriesId] as const,
+  },
+
+  /** `reader_config()`'s answer (`readerConfigOptions()`). */
+  config: {
+    all: () => ["config"] as const,
+  },
+
+  likes: {
+    all: (userId: string) => ["likes", userId] as const,
+  },
+
+  progress: {
+    all: (userId: string) => ["progress", userId] as const,
+  },
+
+  follows: {
+    all: (userId: string) => ["follows", userId] as const,
+  },
+
+  tastes: {
+    all: (userId: string) => ["tastes", userId] as const,
+  },
+
+  rewards: {
+    all: (userId: string) => ["rewards", userId] as const,
+  },
+
+  /** A coin balance or history, in memory only: never persisted. Keys add the user id below the root, as `billing`'s do. */
+  coins: {
+    all: () => ["coins"] as const,
+  },
+
+  /** An unlock sheet's quote, in memory only: never persisted. */
+  unlockQuote: {
+    all: () => ["unlockQuote"] as const,
+  },
+
+  /** Comments, fetched again each time the sheet opens: never persisted. */
+  comments: {
+    all: () => ["comments"] as const,
+  },
+
   catalog: {
     all: () => ["catalog"] as const,
     /**

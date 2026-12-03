@@ -77,17 +77,24 @@ export function createPersister(userId: string | null | undefined) {
 export const PERSIST_MAX_AGE_MS = GC_TIME_MS;
 
 /**
- * Roots of keys that live in memory only. Architecture § 8.5 adds the
- * playback URLs, unlock quotes, coin balances and comments as their prompts
- * bring them.
+ * Roots of keys that live in memory only (architecture § 8.5): RevenueCat's
+ * answers, coin balances and history, unlock quotes and comments, all listed
+ * now so no later prompt can forget one. Playback URLs are no query at all
+ * (D18's `lib/video/tokens.ts`).
  */
-const NEVER_PERSISTED: readonly unknown[] = [queryKeys.billing.all()[0]];
+const NEVER_PERSISTED: readonly unknown[] = [
+  queryKeys.billing.all()[0],
+  queryKeys.coins.all()[0],
+  queryKeys.unlockQuote.all()[0],
+  queryKeys.comments.all()[0],
+];
 
 /**
  * What the persister writes to disk: the default (successful queries), less
- * everything RevenueCat answers. The entitlement is the SDK's to keep on the
+ * the never-persisted roots. The entitlement is the SDK's to keep on the
  * device: a TanStack copy could outlive a sign-out or a lapse (prompt 22 step
- * 5).
+ * 5). A balance, a quote or a comment on disk could show a number that is no
+ * longer true.
  */
 export function shouldPersistQuery(query: Query): boolean {
   return defaultShouldDehydrateQuery(query) && !NEVER_PERSISTED.includes(query.queryKey[0]);

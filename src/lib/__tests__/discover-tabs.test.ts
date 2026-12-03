@@ -2,10 +2,8 @@
 
 import { QueryClient } from "@tanstack/react-query";
 
-import { invalidateCatalog } from "@/lib/catalog-sync";
 import { DISCOVER_TAB, NEW_TAB, genreTab, genresInUse, resolveTab, visibleTabs } from "@/lib/discover-tabs";
 import { catalogByTabOptions, genresInUseOptions, recommendCandidatesOptions } from "@/lib/queries/catalog";
-import { queryKeys } from "@/lib/query-keys";
 
 const mockSelect = jest.fn();
 const mockContains = jest.fn();
@@ -157,12 +155,6 @@ describe("the strip's queries", () => {
   it("fails when the read fails, so the strip keeps the answer it had", async () => {
     mockSelect.mockReturnValue(answer({ data: null, error: { message: "boom" } }));
     await expect(client.fetchQuery(genresInUseOptions())).rejects.toMatchObject({ message: "boom" });
-  });
-
-  it("is refreshed by every catalog change, so a published story's tab appears at once", async () => {
-    client.setQueryData(genresInUseOptions().queryKey, ["werewolf"]);
-    await invalidateCatalog(client, { bookIds: ["whispers"], chapterIds: [] });
-    expect(client.getQueryState(queryKeys.catalog.genresInUse())?.isInvalidated).toBe(true);
   });
 
   // Decisions — 2026-10-06, "A story is new from when it went live".

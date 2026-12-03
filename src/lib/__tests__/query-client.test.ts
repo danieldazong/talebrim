@@ -33,7 +33,24 @@ describe("shouldPersistQuery", () => {
     expect(persisted(queryKeys.billing.offering("user_a"))).toBe(false);
   });
 
-  it("persists the catalog", () => {
+  // Architecture § 8.5: a balance, a quote or a comment kept on disk could show
+  // a number that is no longer true. Each root is listed now, before its prompt.
+  it("never persists a coin balance, an unlock quote or a comment, whatever the prompt adds under them", () => {
+    for (const root of [queryKeys.coins.all(), queryKeys.unlockQuote.all(), queryKeys.comments.all()]) {
+      expect(persisted(root)).toBe(false);
+      expect(persisted([...root, "user_a", "anything"])).toBe(false);
+    }
+  });
+
+  it("persists the catalogue, the settings and a viewer's own rows", () => {
+    expect(persisted(queryKeys.series.list())).toBe(true);
+    expect(persisted(queryKeys.series.detail("series_a"))).toBe(true);
+    expect(persisted(queryKeys.episodes.bySeries("series_a"))).toBe(true);
+    expect(persisted(queryKeys.config.all())).toBe(true);
+    for (const root of [queryKeys.likes, queryKeys.progress, queryKeys.follows, queryKeys.tastes, queryKeys.rewards]) {
+      expect(persisted(root.all("user_a"))).toBe(true);
+    }
+    // The read-and-listen keys, until D22 and D24.
     expect(persisted(queryKeys.catalog.byTab("discover", null))).toBe(true);
     expect(persisted(queryKeys.appSettings.all())).toBe(true);
   });
