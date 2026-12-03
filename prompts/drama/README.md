@@ -47,8 +47,8 @@ the schema.
 | D09 | Video: Cloudflare Stream and the three functions | dashboard | `video-admin`, `video-webhook`, `playback`; signed playback proven over HTTP | D08; a Cloudflare account |
 | D10 | Video: the vendor test | dashboard | The one-week Cloudflare against Mux test (§ 6.4); captions, MP4 and billing checks; the vendor decided | D09 |
 | **Stage 3** | **Dashboard** | | | |
-| D11 | Dashboard: series and tags | dashboard | Series table and editor, posters, pricing defaults, publishing, tags; the Legacy menu group | D10 |
-| D12 | Dashboard: episodes, bulk upload, captions and schedule | dashboard | Episodes table, tus bulk upload, Replace video, captions, scheduling; Home's catalogue attention list | D11 |
+| D11 | Dashboard: series and tags | dashboard | Series table and editor, posters, each series' pricing, publishing, tags; the Legacy menu group | D08 (the owner, 2026-12-02: it may go before D09 and D10) |
+| D12 | Dashboard: episodes, bulk upload, captions and schedule | dashboard | Episodes table, tus bulk upload, Replace video, captions, scheduling; Home's catalogue attention list | D10, D11 |
 | D13 | Dashboard: money, app settings and viewer support | dashboard | Money section, App settings (all but comments), Viewer support | D12 |
 | D14 | Dashboard: the moderation queue | dashboard | Moderation section; the comments switch, limits and word list; reports on Home | D13 |
 | D15 | Dashboard: the public pages | dashboard | Privacy, Terms, Community guidelines (new), Help and Delete account drafted; published at D34 | D14 |
