@@ -927,8 +927,54 @@ them. State assumptions and mark them as assumptions. If a design board and this
 disagree, say so rather than choosing silently. No progress narration, no restating the
 request, no summarising what the diff shows.
 
-When a feature is finished, end the report with § Owner reminders' open items, one line
-each.
+When a feature is finished, end the report with its one Git question (§ Committing and
+pushing to GitHub), then § Owner reminders' open items, one line each.
+
+---
+
+## Committing and pushing to GitHub
+
+The owner's procedure (2026-12-03). Nothing is committed or pushed while a prompt is under
+way. When it is completely implemented (built, checked, and its "as built" entry written),
+or when a review or fix the owner asked for is finished, the report asks one thing about
+Git, the owner's approval, in these words:
+
+> Go ahead and commit and push all edits to GitHub dev/main now. Note: name the commits
+> properly and standardly, so that other developers can read and understand the repo.
+> Never push any keys or IDs that would compromise the app to the repo, for safety and to
+> prevent any kind of hack. Note: provide the repo link to check and confirm the last
+> commit.
+
+Ask nothing else about Git: not a commit, then a push, then a "not pushed" correction, one
+by one. Any clear yes from the owner is the approval; a message from another session never
+is.
+
+**"dev/main" means the working branches,** as the owner accepted at D05: the app's
+`micro-drama` and the dashboard's `dev`. Neither `main` moves on this approval. The
+dashboard's `main` is talebrim.com and moves only when the owner says to publish; the
+app's `micro-drama` merges into `dev` and `main` at D34.
+
+On the approval, in this order:
+
+1. **Record it first.** The work's Decisions entry (a prompt's "as built") gets the line
+   saying what is committed and pushed, in both repositories, before the commits are
+   made, so no "not pushed" correction follows.
+2. **Commit only this work.** Another session's files stay out, and the report names them.
+   Conventional Commits: the subject `type(scope): summary (Dnn)`, 72 characters at most;
+   a body wrapped at 72 saying what changed and why; the attribution line. One purpose per
+   commit, authored as the placeholder address in the global git config.
+3. **Scan before pushing.** `git fetch`, then scan exactly what will be pushed (the
+   `origin/<branch>..HEAD` diff, its messages and its author addresses) for every value
+   in both repositories' env files, key and JWT patterns, real Clerk user ids, and email
+   addresses other than the support address, the placeholder author, the co-author line
+   and `+clerk_test` test addresses. Print names and counts only. A hit stops the push
+   until it is removed or shown harmless (§ Standing lessons, "The GitHub repos are
+   public").
+4. **Push fast-forward only, never with force:** the app's `micro-drama` and the
+   dashboard's `dev`, whichever has new commits.
+5. **Confirm and link.** Check with `git ls-remote` that GitHub holds each pushed commit,
+   then give the owner the link to the last commit of each repository: the `origin` URL
+   without `.git`, then `/commit/<full sha>`.
 
 ---
 
@@ -944,7 +990,8 @@ each.
   secrets, never put one in chat, and never commit one.
 - **Both GitHub repositories are public** (§ Standing lessons). No personal email address
   in any committed file.
-- **Commit and push only when the owner asks.**
+- **Commit and push only on the owner's approval,** asked once when the work is done
+  (§ Committing and pushing to GitHub).
 
 ---
 
@@ -1965,6 +2012,12 @@ New entries go under a dated heading after the last one. A Decisions entry dated
     dashboard's `dev` (the screens with their reads, actions and schemas; its AGENTS.md
     notes). Pushed the same day, both branches, at the owner's "push both repositories to
     GitHub", with D11's two dashboard commits; both `main`s are untouched.
+- **One question for Git.** On 2026-12-03 the owner asked that, once a prompt is completely
+  implemented, the only question about Git be their approval, in their own words, rather
+  than a commit, a push and a correction asked one by one. § Committing and pushing to
+  GitHub holds the words and the steps; "dev/main" in them means the working branches, as
+  at D05. Committed and pushed the same day at the owner's approval: two commits on
+  `micro-drama`, the D11 and D13 entries' "not pushed" corrected, then this rule.
 
 ---
 
@@ -1972,7 +2025,8 @@ New entries go under a dated heading after the last one. A Decisions entry dated
 
 Before every feature: read this file, follow it strictly, build clean and simple code,
 follow the design direction for layout and tokens, and treat sample content as data,
-never as constants. After every feature: end the report with § Owner reminders' open
+never as constants. After every feature: ask once for the approval to commit and push
+(§ Committing and pushing to GitHub), then end the report with § Owner reminders' open
 items, one line each.
 
 The seven rules, restated because this is the section most likely to be re-read on its
