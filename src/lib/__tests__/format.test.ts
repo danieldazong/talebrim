@@ -1,6 +1,6 @@
 /// <reference types="jest" />
 
-import { titleCase } from "@/lib/format";
+import { formatCount, formatCountSpoken, titleCase } from "@/lib/format";
 
 describe("titleCase", () => {
   it("re-cases the all-caps banner title the owner reported", () => {
@@ -115,5 +115,51 @@ describe("titleCase", () => {
       "What Dreams Are Made Of",
     ];
     for (const title of titles) expect(titleCase(title)).toBe(title);
+  });
+});
+
+// The rail's counts (D19; design § 11.3): shortened from a thousand, rounding down.
+describe("formatCount", () => {
+  it("shows a count below a thousand as it is", () => {
+    expect(formatCount(1)).toBe("1");
+    expect(formatCount(86)).toBe("86");
+    expect(formatCount(999)).toBe("999");
+    expect(formatCount(86.9)).toBe("86");
+  });
+
+  it("shortens from a thousand, rounding down, one decimal below ten of a unit and none from ten", () => {
+    expect(formatCount(1_000)).toBe("1K");
+    expect(formatCount(1_099)).toBe("1K");
+    expect(formatCount(1_700)).toBe("1.7K");
+    expect(formatCount(1_799)).toBe("1.7K");
+    expect(formatCount(9_999)).toBe("9.9K");
+    expect(formatCount(10_000)).toBe("10K");
+    expect(formatCount(12_431)).toBe("12K");
+    expect(formatCount(999_999)).toBe("999K");
+    expect(formatCount(1_000_000)).toBe("1M");
+    expect(formatCount(1_250_000)).toBe("1.2M");
+    expect(formatCount(2_500_000_000)).toBe("2.5B");
+  });
+
+  it("never rounds a count up, at any thousand", () => {
+    for (let thousands = 1; thousands < 100; thousands += 1) {
+      expect(formatCount(thousands * 1_000)).toBe(`${thousands}K`);
+      expect(formatCount(thousands * 1_000 + 999)).toBe(thousands < 10 ? `${thousands}.9K` : `${thousands}K`);
+    }
+  });
+
+  it("is 0 for nothing, which the caller shows as its word", () => {
+    expect(formatCount(0)).toBe("0");
+    expect(formatCount(0.5)).toBe("0");
+  });
+});
+
+describe("formatCountSpoken", () => {
+  it("says the exact count, grouped", () => {
+    expect(formatCountSpoken(86)).toBe("86");
+    expect(formatCountSpoken(2_431)).toBe((2_431).toLocaleString());
+    expect(formatCountSpoken(2_431)).toMatch(/^2.?431$/);
+    expect(formatCountSpoken(1_799.9)).toBe((1_799).toLocaleString());
+    expect(formatCountSpoken(0)).toBe("0");
   });
 });

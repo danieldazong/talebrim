@@ -2,6 +2,7 @@ export { Badge } from "./badge";
 export { Button } from "./button";
 export { Chip } from "./chip";
 export { Cover } from "./cover";
+export { GlassControl, GlassSurface } from "./glass";
 export { Icon } from "./icon";
 export { MarqueeText } from "./marquee-text";
 export { ProgressBar } from "./progress-bar";

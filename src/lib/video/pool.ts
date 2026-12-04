@@ -167,9 +167,11 @@ export function getPoolSnapshot(): PoolSnapshot {
 
 /**
  * Puts `items[active]` on screen and its neighbours either side. A player
- * that already holds one of the three keeps it; the others load theirs.
+ * that already holds one of the three keeps it; the others load theirs. A
+ * null item is a place whose source isn't known yet (the feed is still
+ * asking `playback`): its player holds nothing until it is.
  */
-export function showItems(items: readonly PoolItem[], active: number): void {
+export function showItems(items: readonly (PoolItem | null)[], active: number): void {
   if (slots === null) return;
   const pool = slots;
   const indices = roleIndices(active, items.length);
@@ -220,6 +222,26 @@ export function setPlaybackRate(rate: number): void {
   // On iOS a new speed also plays (`expo-video` sets AVPlayer's `rate`): an
   // item that isn't playing stays paused.
   if (!playing || !current.loaded || current.failed) current.player.pause();
+}
+
+/**
+ * Moves the item on screen to `seconds`: the progress line's scrub (D19). A
+ * fresh source after an error resumes from here. Nothing while the item still
+ * loads or has failed, and nothing for a time that isn't one.
+ */
+export function seekCurrent(seconds: number): void {
+  if (slots === null) return;
+  const current = slots[roles.current];
+  if (!current.loaded || current.failed || current.item === null) return;
+  if (!Number.isFinite(seconds) || seconds < 0) return;
+  current.player.currentTime = seconds;
+  current.lastTime = seconds;
+}
+
+/** A tap on an episode that has ended: from its start, playing (D19; § 7.7). */
+export function replayCurrent(): void {
+  seekCurrent(0);
+  setPlaying(true);
 }
 
 /** The view's `onFirstFrameRender`: the end of time to first frame. */

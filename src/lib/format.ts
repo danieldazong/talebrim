@@ -115,6 +115,44 @@ export function formatBytesSpoken(bytes: number): string {
   return formatBytes(bytes).replace(/ KB$/, " kilobytes").replace(/ MB$/, " megabytes").replace(/ GB$/, " gigabytes");
 }
 
+/** `formatCount()`'s units, each with its letter. */
+const COUNT_UNITS = [
+  { from: 1_000_000_000, letter: "B" },
+  { from: 1_000_000, letter: "M" },
+  { from: 1_000, letter: "K" },
+] as const;
+
+/**
+ * A like or comment count as the rail's tag shows it (D19; design § 11.3,
+ * "real numbers only"): "86" and "999" as they are, then shortened from a
+ * thousand, rounding DOWN so no count reads higher than it is: "1.7K" for
+ * 1,799, "12K" for 12,431, "1.2M". One decimal below ten of a unit, none from
+ * ten ("1K", never "1.0K"). "0" for nothing, and for a count that isn't a
+ * number: the caller shows its word in place of a "0" ("Comments").
+ */
+export function formatCount(count: number): string {
+  if (!Number.isFinite(count) || count < 1) return "0";
+  const whole = Math.floor(count);
+  for (const { from, letter } of COUNT_UNITS) {
+    if (whole < from) continue;
+    // Whole tenths of the unit, by integer division, so 1,700 is 17 tenths
+    // and never 16.999… of them.
+    const tenths = Math.floor(whole / (from / 10));
+    return `${tenths < 100 ? tenths / 10 : Math.floor(tenths / 10)}${letter}`;
+  }
+  return String(whole);
+}
+
+/**
+ * `formatCount()` for a screen reader: the exact count, grouped in the
+ * viewer's locale ("2,431"), where "2.4K" would be read as a decimal. "0" for
+ * nothing and for a count that isn't a number.
+ */
+export function formatCountSpoken(count: number): string {
+  if (!Number.isFinite(count) || count < 1) return "0";
+  return Math.floor(count).toLocaleString();
+}
+
 /**
  * Words a title keeps in lowercase: articles, the short conjunctions and the
  * short prepositions. Not when they open or close the title, or a subtitle.

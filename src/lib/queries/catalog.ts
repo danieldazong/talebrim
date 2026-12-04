@@ -86,7 +86,7 @@ export const genresInUseOptions = () =>
 const CANDIDATE_LIMIT = 100;
 
 /**
- * The pool "Picked for You" ranks (`lib/recommend.ts`): the newest published
+ * The pool "Picked for You" ranked (`lib/recommend.ts`, now `lib/feed/rank.ts` for series: D19): the newest published
  * stories with their genres, authors and narration. The reader's picks and
  * habits are matched against it on the phone, so one answer serves every
  * reader and a change of picks needs no request.

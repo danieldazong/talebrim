@@ -10,6 +10,8 @@ import {
   qualityOf,
   refreshCurrent,
   releasePool,
+  replayCurrent,
+  seekCurrent,
   setPlaybackRate,
   setPlaying,
   showItems,
@@ -348,5 +350,75 @@ describe("a player error", () => {
     playerOf("current").emit("statusChange", { status: "error", error: { message: "refused" } });
     await flush();
     expect(getPoolSnapshot().failed).toBe(true);
+  });
+});
+
+// The feed's scrub and replay, and a place it doesn't know yet (D19).
+describe("a seek, a replay and a gap", () => {
+  const items = ["a", "b", "c"].map(item);
+
+  it("moves the item on screen, and a fresh source after an error resumes from there", async () => {
+    setPlaying(true);
+    showItems(items, 0);
+    await flush();
+    const player = playerOf("current");
+    player.emit("timeUpdate", { currentTime: 12 });
+    seekCurrent(30);
+    expect(player.currentTime).toBe(30);
+
+    player.emit("statusChange", { status: "error", error: { message: "refused" } });
+    await flush();
+    expect(items[0].refresh).toHaveBeenCalledTimes(1);
+    expect(player.currentTime).toBe(30);
+  });
+
+  it("ignores a seek while the item loads, after it failed, and to a time that isn't one", async () => {
+    showItems(items, 0);
+    const player = playerOf("current");
+    // `replaceAsync` hasn't finished.
+    seekCurrent(10);
+    expect(player.currentTime).toBe(0);
+    await flush();
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, -1]) seekCurrent(bad);
+    expect(player.currentTime).toBe(0);
+
+    const locked = { ...item("x"), refresh: jest.fn(async () => null) };
+    showItems([locked], 0);
+    await flush();
+    playerOf("current").emit("statusChange", { status: "error", error: { message: "refused" } });
+    await flush();
+    seekCurrent(10);
+    expect(playerOf("current").currentTime).toBe(0);
+  });
+
+  it("replays an item that has ended from its start, playing", async () => {
+    setPlaying(true);
+    showItems(items, 0);
+    await flush();
+    const player = playerOf("current");
+    player.emit("timeUpdate", { currentTime: 118 });
+    // The picture stopped on its last frame, and the screen no longer asks it to play.
+    player.playing = false;
+    setPlaying(false);
+
+    replayCurrent();
+    expect(player.currentTime).toBe(0);
+    expect(player.playing).toBe(true);
+    // Moving on and back: the replay is the screen's wish, kept.
+    showItems(items, 1);
+    await flush();
+    expect(playerOf("current").playing).toBe(true);
+  });
+
+  it("holds nothing for a place whose source isn't known yet, and loads it once it is", async () => {
+    showItems([items[0], null], 0);
+    await flush();
+    expect(getPoolSnapshot().keys).toEqual({ previous: null, current: "a", next: null });
+    expect(playerOf("next").replaceAsync).not.toHaveBeenCalled();
+
+    showItems(items, 0);
+    await flush();
+    expect(getPoolSnapshot().keys.next).toBe("b");
+    expect(playerOf("next").replaceAsync).toHaveBeenLastCalledWith(items[1].source);
   });
 });

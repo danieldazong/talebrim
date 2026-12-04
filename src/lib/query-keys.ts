@@ -35,6 +35,8 @@ export const queryKeys = {
     all: () => ["episodes"] as const,
     /** A series' live episodes (`episodesBySeriesOptions()`). */
     bySeries: (seriesId: string) => [...queryKeys.episodes.all(), "bySeries", seriesId] as const,
+    /** Every live episode 1, for the feed (`firstEpisodesOptions()`, D19). */
+    first: () => [...queryKeys.episodes.all(), "first"] as const,
   },
 
   /** `reader_config()`'s answer (`readerConfigOptions()`). */
@@ -44,6 +46,9 @@ export const queryKeys = {
 
   likes: {
     all: (userId: string) => ["likes", userId] as const,
+    /** The viewer's own likes among `episodeIds` (`likedEpisodesOptions()`, D19): the feed's episodes, or a series'. */
+    episodes: (userId: string, episodeIds: readonly string[]) =>
+      [...queryKeys.likes.all(userId), "episodes", [...episodeIds].sort()] as const,
   },
 
   progress: {

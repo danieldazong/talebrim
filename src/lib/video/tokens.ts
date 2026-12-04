@@ -108,6 +108,19 @@ export async function refreshPlayback(episodeId: string): Promise<Playback> {
   return answer ?? closed(episodeId, "unavailable");
 }
 
+/**
+ * An episode's playback from memory alone, with no call: its playable answer
+ * while that is still fresh, else null. The feed reads it as it renders
+ * (D19), so a card the head start has already loaded into the pool
+ * (`lib/feed/head-start.ts`) is known at once, rather than unloaded while
+ * `getPlayback()` resolves.
+ */
+export function peekPlayback(episodeId: string): Playback | null {
+  const kept = cache.get(episodeId);
+  if (kept === undefined || needsFreshUrl(kept.urls.expiresAt, Date.now())) return null;
+  return kept;
+}
+
 /** Forgets every URL, and every answer still on its way. */
 export function clearPlaybackCache(): void {
   generation += 1;

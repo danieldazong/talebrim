@@ -130,15 +130,20 @@ rail's 52). The tab bar is `h-14` (56).
 
 ## Components
 
-From `components/ui/` (design § 9). Later prompts add the glass control and
-the rail (D19), the episode tile and the sheets (D20), the comment row and
-composer (D23), and the pill and the list row with their first screens.
+From `components/ui/` (design § 9), and the Watch feed's pieces from
+`components/video/` (D19). Later prompts add the episode tile and the sheets
+(D20), the comment row and composer (D23), and the pill and the list row with
+their first screens.
 
 | Component | What it is |
 |---|---|
 | `Button` | A 50dp capsule in every variant, Headline label. `primary` (ember, ink label; pressed `ember-pressed`), `secondary` (raised), `outlined` (1.5 `muted/40`), `accent` (1.5 teal, teal label), and `text` (no fill, body label, 44 tall: the age check's "I'm under 18"). Disabled 40%; loading keeps the label for screen readers |
 | `Chip` | 32 visible in both variants, 44 to touch; outlined `muted/40`, `filled` on `surface`; selected is a blush fill with ink text |
-| `ProgressBar` | 2dp of ember on a `body/20` track (the `progress` utility). Scrubbing is D19's |
+| `ProgressBar` | 2dp of ember on a `body/20` track (the `progress` utility); a plain bar for lists and sheets |
+| `GlassSurface`, `GlassControl` | `components/ui/glass.tsx`. The surface is the glass: real Liquid Glass on iOS 26 (`clear` adds a 35% `bg` dim under it), a blur on `raised` 70% before it, and `raised` 70% on Android, with a `body` 18% rim. The control is a round glass button (44, 52 on the rail, 72 for the play button) with a `body` icon; `fill` makes it a solid disc with an `ink` icon (a toggle that is on). `expo-blur` is required here only |
+| `ProgressScrubber` | `components/video/progress-scrubber.tsx`: the 2dp ember line over video that follows the player's `timeUpdate` with a linear tween, 4dp with a 14 rimmed thumb while a finger drags it, 44 to touch; an `adjustable` element that steps 10 s |
+| `ActionRail` | `components/video/action-rail.tsx`: Like, Share, Comments, Episodes, My List as five 52 glass controls 12 apart, each with a Caption tag on `bg` 70% beneath; Like fills blush and My List teal when on |
+| `StoryBlock`, `DoubleTapHeart`, `FeedCardView` | `components/video/`: the title, episode line, logline with More, and tag chips over the bottom scrim; the heart a double-tap leaves; one card of the feed with its gestures |
 | `StateScreen` | Empty, error and offline: a 34 `Icon` in muted, a Headline title, one Subheadline line, at most one action; a polite live region; text to 200% |
 | `Icon` | Above |
 | `Heading`, `Body` | Large title in champagne; Body in muted |
@@ -184,7 +189,8 @@ import { colors, fonts, radius, layout } from "@/theme";
 
 Covers `SafeAreaView`, `StatusBar`, `Stack` `contentStyle`, `Modal`,
 `TextInput` `placeholderTextColor`, `Icon`'s `color`, `expo-linear-gradient`
-colour arrays (`collageFadeGradient`, `tabGlass`), and run-time values.
+colour arrays (`collageFadeGradient`, `tabGlass`, `controlGlass`, `videoScrimTop`,
+`videoScrimBottom`), and run-time values.
 
 `src/theme/` is a **mirror, not a source of truth** — change a value there and
 you must change it in `global.css` too (`contrast.test.ts` checks the

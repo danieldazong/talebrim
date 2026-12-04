@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Linking, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -10,6 +10,7 @@ import { images } from "@/constants/images";
 import { LEGAL_URLS } from "@/constants/legal";
 import { useAnnounce } from "@/hooks/use-announce";
 import { track } from "@/lib/analytics";
+import { prepareFirstCard, releaseHeadStart } from "@/lib/feed/head-start";
 import { useDeviceStore } from "@/store/device-store";
 
 // The age check (D17; architecture § 15.3; design § 10.1, the [First launch]
@@ -41,6 +42,13 @@ export default function AgeCheck() {
 function Question({ onUnder18 }: { onUnder18: () => void }) {
   const insets = useSafeAreaInsets();
 
+  // A head start on the first card (D19; architecture § 4.1; design § 10.1):
+  // episode 1 of the first series buffers while the check shows, so Watch
+  // opens on a frame. Watch lets the hold go once it holds the pool itself.
+  useEffect(() => {
+    void prepareFirstCard();
+  }, []);
+
   function pass() {
     track("age_check_passed", {});
     useDeviceStore.getState().passAgeCheck();
@@ -48,6 +56,8 @@ function Question({ onUnder18 }: { onUnder18: () => void }) {
 
   function fail() {
     track("age_check_failed", {});
+    // Nothing plays behind the exit: the head start's hold goes.
+    releaseHeadStart();
     onUnder18();
   }
 

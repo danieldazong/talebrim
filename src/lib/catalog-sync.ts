@@ -54,11 +54,18 @@ export function mergeCatalogChanges(a: CatalogChange, b: CatalogChange): Catalog
   };
 }
 
-/** The keys a change makes stale. */
-function staleCatalogKeys(change: CatalogChange | null): QueryKey[] {
+/**
+ * The keys a change makes stale. The series list and the feed's episode-1
+ * query always go: a title, poster, tag or count can change any shelf, and
+ * any series' episode 1 can change (D19). Each named series' own page and
+ * episodes go with them. `null` is the three catalogue roots: everything, the
+ * settings included.
+ */
+export function staleCatalogKeys(change: CatalogChange | null): QueryKey[] {
   if (change === null) return [queryKeys.series.all(), queryKeys.episodes.all(), queryKeys.config.all()];
   return [
     queryKeys.series.list(),
+    queryKeys.episodes.first(),
     ...change.seriesIds.flatMap((seriesId) => [
       queryKeys.series.detail(seriesId),
       queryKeys.episodes.bySeries(seriesId),
@@ -67,10 +74,8 @@ function staleCatalogKeys(change: CatalogChange | null): QueryKey[] {
 }
 
 /**
- * Marks what a change could affect as stale: queries on screen refetch now,
- * the rest when their screen next mounts. The series list always goes, since
- * a title, poster, tag or count can change any shelf; each named series' own
- * page and episodes go with it.
+ * Marks what a change could affect as stale (`staleCatalogKeys()`): queries
+ * on screen refetch now, the rest when their screen next mounts.
  *
  * `null` means the scope is unknown (messages may have been missed while
  * away), so the whole catalogue is refreshed, the settings too.

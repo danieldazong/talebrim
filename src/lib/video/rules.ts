@@ -97,6 +97,24 @@ export function needsFreshUrl(expiresAt: number, now: number): boolean {
   return !(now < expiresAt - URL_REFRESH_MARGIN_MS);
 }
 
+/**
+ * An episode counts as finished from this share of its length (architecture
+ * § 13.2): `episode_finished` (D19), D21's progress writer. One home: D21
+ * imports it, never a second copy.
+ */
+export const FINISHED_AT = 0.9;
+
+/**
+ * Whether `positionSeconds` into an episode `durationSeconds` long counts as
+ * finished: at 90% or past it. False for a duration nobody measured, or any
+ * number that isn't one.
+ */
+export function isFinished(positionSeconds: number, durationSeconds: number | null): boolean {
+  if (durationSeconds === null || !Number.isFinite(durationSeconds) || durationSeconds <= 0) return false;
+  if (!Number.isFinite(positionSeconds)) return false;
+  return positionSeconds / durationSeconds >= FINISHED_AT;
+}
+
 /** Fresh sources one load gets after a player error, before its error state (§ 6.6, item 5). */
 export const PLAYER_ERROR_REFRESHES = 1;
 

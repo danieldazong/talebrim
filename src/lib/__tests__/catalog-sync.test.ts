@@ -1,6 +1,6 @@
 import { QueryClient, type QueryKey } from "@tanstack/react-query";
 
-import { invalidateCatalog, mergeCatalogChanges, parseCatalogChange } from "@/lib/catalog-sync";
+import { invalidateCatalog, mergeCatalogChanges, parseCatalogChange, staleCatalogKeys } from "@/lib/catalog-sync";
 import { queryKeys } from "@/lib/query-keys";
 
 // The new catalogue's broadcast, as D03 built it: `{ series_ids, episode_ids }`
@@ -72,6 +72,19 @@ describe("mergeCatalogChanges", () => {
   });
 });
 
+describe("staleCatalogKeys", () => {
+  it("always includes the feed's episode-1 query: any series' episode 1 can change", () => {
+    expect(staleCatalogKeys({ seriesIds: [SERIES_A], episodeIds: [] })).toEqual([
+      queryKeys.series.list(),
+      queryKeys.episodes.first(),
+      queryKeys.series.detail(SERIES_A),
+      queryKeys.episodes.bySeries(SERIES_A),
+    ]);
+    // The `episodes` root covers it when the scope is unknown.
+    expect(staleCatalogKeys(null)).toEqual([queryKeys.series.all(), queryKeys.episodes.all(), queryKeys.config.all()]);
+  });
+});
+
 describe("invalidateCatalog", () => {
   let client: QueryClient;
 
@@ -81,9 +94,11 @@ describe("invalidateCatalog", () => {
     queryKeys.series.detail(SERIES_B),
     queryKeys.episodes.bySeries(SERIES_A),
     queryKeys.episodes.bySeries(SERIES_B),
+    queryKeys.episodes.first(),
     queryKeys.config.all(),
     queryKeys.coins.all(),
     queryKeys.likes.all("user_a"),
+    queryKeys.likes.episodes("user_a", ["e1"]),
   ];
 
   function stale(): QueryKey[] {
@@ -97,12 +112,13 @@ describe("invalidateCatalog", () => {
 
   afterEach(() => client.clear());
 
-  it("refreshes the list and the named series' page and episodes, nothing else", async () => {
+  it("refreshes the list, the feed's episode 1s and the named series' page and episodes, nothing else", async () => {
     await invalidateCatalog(client, { seriesIds: [SERIES_A], episodeIds: [EPISODE_1] });
     expect(stale()).toEqual([
       queryKeys.series.list(),
       queryKeys.series.detail(SERIES_A),
       queryKeys.episodes.bySeries(SERIES_A),
+      queryKeys.episodes.first(),
     ]);
   });
 
@@ -114,6 +130,7 @@ describe("invalidateCatalog", () => {
       queryKeys.series.detail(SERIES_B),
       queryKeys.episodes.bySeries(SERIES_A),
       queryKeys.episodes.bySeries(SERIES_B),
+      queryKeys.episodes.first(),
       queryKeys.config.all(),
     ]);
   });

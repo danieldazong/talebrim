@@ -16,9 +16,26 @@ import type { Genre } from "@/data/genres";
 import type { AlertsFrom } from "@/lib/alerts";
 import type { SignInReason } from "@/lib/auth-routing";
 import type { PurchaseFailure } from "@/lib/billing";
+import type { FeedReasonWord } from "@/lib/feed/rank";
 import { isUuid } from "@/lib/ids";
 import type { SubscriptionFrom } from "@/lib/plans";
 import type { SupportTopic } from "@/lib/support";
+import type { PlaybackStatus } from "@/lib/video/tokens";
+
+/** Where an episode played from: the feed (D19); D20 adds the series player. */
+export type EpisodeFrom = "feed";
+
+/**
+ * An episode's events share these (architecture § 13.2): ids, its number,
+ * where from, and `access`, the status `playback` answered for it.
+ */
+type EpisodeEvent = {
+  series_id: string;
+  episode_id: string;
+  number: number;
+  from: EpisodeFrom;
+  access: PlaybackStatus;
+};
 
 /**
  * Every event this app sends, and its properties. D16 removed the reader's,
@@ -34,6 +51,21 @@ type AnalyticsEvents = {
   signin_prompt_shown: { reason: SignInReason };
   /** The sign-in a prompt asked for finished. */
   signin_completed: { reason: SignInReason };
+  // The Watch feed (D19; architecture § 13.2). Ids, numbers and fixed words:
+  // never a title, a logline or a tag's label.
+  /** A card came on screen, once per card per visit to Watch; `reason` is why it is where it is. */
+  feed_card_viewed: { series_id: string; position: number; reason: FeedReasonWord };
+  /** The episode's picture started. */
+  episode_started: EpisodeEvent;
+  /** 90% of its length, or its end (`isFinished()`); `seconds_watched` is the position then. */
+  episode_finished: EpisodeEvent & { seconds_watched: number };
+  /** The viewer moved on before 90%, at this whole percent of its length. */
+  episode_left_early: EpisodeEvent & { percent: number };
+  /** Once the server confirms, never at the optimistic change. */
+  episode_liked: { series_id: string; episode_id: string; from: "button" | "double_tap" };
+  episode_unliked: { series_id: string; episode_id: string; from: "button" };
+  /** The share sheet opened; nothing about where it went. */
+  share_tapped: { series_id: string };
   /** Once the server confirms, never at the optimistic change. */
   my_list_added: { book_id: string };
   my_list_removed: { book_id: string };

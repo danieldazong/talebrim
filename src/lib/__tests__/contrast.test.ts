@@ -112,6 +112,12 @@ text("ink on champagne (text on champagne)", C.ink, C.champagne);
 text("body on bg/85 over a white frame (the scrim under the story block)", C.body, SCRIM_85);
 text("body on bg/70 over a white frame (the captions box, the rail's tags)", C.body, BACKING_70);
 text("body on raised/70 over a white frame (text on glass)", C.body, GLASS_70);
+// The Watch feed's story block (D19), where the bottom scrim is 70% at the title's start.
+text("champagne on bg/70 over a white frame (the series title at the scrim's start)", C.champagne, BACKING_70);
+text("body/85 on bg/70 over a white frame (\"Episode 1 of 66\" at the scrim's start)", over(C.body, 0.85, BACKING_70), BACKING_70);
+// A state screen over a card's picture sits on `bg` at 92% (D19).
+text("body on bg/92 over a white frame (a state screen's title over a card)", C.body, over(C.bg, 0.92, WHITE));
+text("muted on bg/92 over a white frame (a state screen's line over a card)", C.muted, over(C.bg, 0.92, WHITE));
 
 // Placeholders in M1's field (raised), M8's field and Support's message (surface).
 text("muted on raised (M1's placeholder)", C.muted, C.raised);
@@ -138,6 +144,10 @@ mark("ink on blush (the Like disc, liked)", C.ink, C.blush);
 mark("ink on teal (the My List disc, saved)", C.ink, C.teal);
 mark("teal on raised/70 over a white frame (captions on, on glass)", C.teal, GLASS_70);
 mark("blush on raised (a liked comment's heart)", C.blush, C.raised);
+// D19's Watch feed over a white frame.
+mark("body on raised/70 over a white frame (a glass control's icon: the rail, Search, the play button)", C.body, GLASS_70);
+mark("muted on bg/92 over a white frame (a state screen's symbol over a card)", C.muted, over(C.bg, 0.92, WHITE));
+mark("ember on bg/88 over a white frame (the progress line against the scrim's foot)", C.ember, over(C.bg, 0.88, WHITE));
 
 describe("colour contrast", () => {
   it("measures a ratio the way WCAG does", () => {
@@ -173,6 +183,13 @@ describe("colour contrast", () => {
     const bar90 = over(C.raised, 0.9, WHITE);
     expect(ratio(C.muted, bar90)).toBeCloseTo(4.31, 2);
     expect(ratio(C.muted, bar90)).toBeLessThan(TEXT);
+    // The progress line's `body` 20% track over the scrim's foot (88% `bg`) on
+    // a white frame is lighter than `raised`, so the ember line reads under
+    // 3:1 against its own track there (D16 pinned 2.54 on `raised`); against
+    // the scrim itself it passes. Reported to the owner by D19.
+    const trackAtFoot = over(C.body, 0.2, over(C.bg, 0.88, WHITE));
+    expect(ratio(C.ember, trackAtFoot)).toBeLessThan(NON_TEXT);
+    expect(ratio(C.ember, over(C.bg, 0.88, WHITE))).toBeGreaterThanOrEqual(NON_TEXT);
   });
 
   it.each(pairs.map((pair) => [pair.name, pair] as const))("%s", (_name, { fg, bg, min }) => {

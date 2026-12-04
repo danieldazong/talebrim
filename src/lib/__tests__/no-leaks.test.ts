@@ -4,6 +4,8 @@ import { parsePeriod, plansFrom, renewalLine, storeTitle, type Entitlement, type
 import {
   formatBytes,
   formatBytesSpoken,
+  formatCount,
+  formatCountSpoken,
   formatDate,
   formatDuration,
   formatDurationCompact,
@@ -56,6 +58,14 @@ describe("lib/format.ts", () => {
       expect(formatBytes(bad)).toBe("0 KB");
       expect(formatBytesSpoken(bad)).toBe("0 kilobytes");
     }
+  });
+
+  it("shows 0 for a like or comment count that isn't a number, never NaN or a minus", () => {
+    for (const bad of BAD_NUMBERS) {
+      expect(formatCount(bad)).toBe("0");
+      expect(formatCountSpoken(bad)).toBe("0");
+    }
+    expect(formatCount(1_799)).toBe("1.7K");
   });
 
   it("reads a playback rate that isn't a number as the normal one", () => {

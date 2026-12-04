@@ -64,6 +64,26 @@ export const seriesDetailOptions = (seriesId: string) =>
     },
   });
 
+/**
+ * Every live episode 1 in one request, for the Watch feed (D19): each series
+ * is a card when its episode 1 is here and free. The same cap as the series
+ * list, so the two match.
+ */
+export const firstEpisodesOptions = () =>
+  queryOptions({
+    queryKey: queryKeys.episodes.first(),
+    queryFn: async (): Promise<EpisodeRow[]> => {
+      const { data, error } = await supabase
+        .from("episodes_catalog")
+        .select(EPISODE_COLUMNS)
+        .eq("number", 1)
+        .order("series_id", { ascending: true })
+        .limit(SERIES_LIMIT);
+      if (error) throw error;
+      return withIds(data);
+    },
+  });
+
 /** A series' live episodes by number, each with its like and comment counts. */
 export const episodesBySeriesOptions = (seriesId: string) =>
   queryOptions({

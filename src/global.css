@@ -209,7 +209,8 @@
 
 /* Progress — design § 9's progress line: 2dp of `ember` on a `body` 20%
    track. The fill WIDTH is dynamic and must be an inline style (§ Style
-   Exception Rules: "Progress-bar width %"). Scrubbing is D19's. */
+   Exception Rules: "Progress-bar width %"). The Watch feed's line scrubs, so
+   it is `components/video/progress-scrubber.tsx`, drawn with Reanimated. */
 @utility progress {
   @apply h-0.5 w-full overflow-hidden rounded-pill bg-body/20;
 }

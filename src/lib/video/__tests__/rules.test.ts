@@ -3,6 +3,8 @@
 import {
   assignPlayers,
   bufferOptionsFor,
+  FINISHED_AT,
+  isFinished,
   needsFreshUrl,
   playerErrorAction,
   POOL_ROLES,
@@ -151,5 +153,28 @@ describe("playerErrorAction", () => {
     expect(playerErrorAction(0)).toBe("refresh");
     expect(playerErrorAction(1)).toBe("fail");
     expect(playerErrorAction(2)).toBe("fail");
+  });
+});
+
+// An episode finished at 90% (architecture § 13.2; D19's `episode_finished`, D21's writer).
+describe("isFinished", () => {
+  it("counts an episode finished from 90% of its length", () => {
+    expect(FINISHED_AT).toBe(0.9);
+    expect(isFinished(89.9, 100)).toBe(false);
+    expect(isFinished(90, 100)).toBe(true);
+    expect(isFinished(100, 100)).toBe(true);
+    expect(isFinished(107.9, 120)).toBe(false);
+    expect(isFinished(108, 120)).toBe(true);
+    expect(isFinished(0, 120)).toBe(false);
+  });
+
+  it("never finishes an episode whose length nobody measured, nor on a number that isn't one", () => {
+    expect(isFinished(50, null)).toBe(false);
+    expect(isFinished(50, 0)).toBe(false);
+    expect(isFinished(50, -10)).toBe(false);
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      expect(isFinished(bad, 100)).toBe(false);
+      expect(isFinished(50, bad)).toBe(false);
+    }
   });
 });

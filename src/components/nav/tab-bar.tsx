@@ -1,9 +1,6 @@
-import type { BlurView as BlurViewComponent } from "expo-blur";
-import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
-import { LinearGradient } from "expo-linear-gradient";
 import type { BottomTabBarProps } from "expo-router/tabs";
 import { memo, useEffect, useRef } from "react";
-import { Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
+import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import Animated, {
   Easing,
   Extrapolation,
@@ -17,6 +14,7 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 
+import { GlassSurface } from "@/components/ui/glass";
 import { Icon } from "@/components/ui/icon";
 import { OVER_VIDEO_MAX_FONT_SCALE, TAB_ROLE } from "@/constants/accessibility";
 import type { IconName } from "@/constants/icons";
@@ -57,21 +55,6 @@ const PRESS_OUT = { duration: 420, dampingRatio: 0.5 };
  */
 const SELECTED_FADE = [0.08, 0.18];
 const IDLE_FADE = [0.72, 0.92];
-/** iOS 26 and later draw Liquid Glass themselves; elsewhere `GlassSurface` draws it. */
-const LIQUID_GLASS = isLiquidGlassAvailable();
-/** How strongly iOS before 26 blurs what scrolls beneath the glass (0–100). */
-const BLUR_INTENSITY = 80;
-const BlurView = loadBlurView();
-
-/**
- * Before iOS 26, iOS blurs what's beneath the glass through expo-blur. Loaded
- * only there: Android's development build doesn't carry its native view.
- */
-function loadBlurView(): typeof BlurViewComponent | null {
-  if (Platform.OS !== "ios" || LIQUID_GLASS) return null;
-  // eslint-disable-next-line @typescript-eslint/no-require-imports -- iOS only, see above
-  return (require("expo-blur") as { BlurView: typeof BlurViewComponent }).BlurView;
-}
 
 type TabRoute = BottomTabBarProps["state"]["routes"][number];
 
@@ -168,58 +151,6 @@ export function TabBar({ state, descriptors, navigation, insets }: BottomTabBarP
           );
         })}
       </View>
-    </View>
-  );
-}
-
-/**
- * A glass layer filling its parent: Liquid Glass where iOS 26 has it. Before
- * iOS 26 (`blur`, the bar), a blur of what scrolls beneath under a light tint
- * (`frost`). The circle (no `blur`) moves and stretches, which a blur doesn't
- * like, so it is a translucent tint over the bar's blur. Android and the web,
- * with no blur, lay a stronger tint (`fill`). All get a light rim and a sheen
- * along the top and bottom edges.
- */
-function GlassSurface({
-  glass,
-  radius,
-  blur = false,
-}: {
-  glass: (typeof tabGlass)[keyof typeof tabGlass];
-  radius: number;
-  blur?: boolean;
-}) {
-  if (LIQUID_GLASS) {
-    return (
-      <GlassView
-        glassEffectStyle="regular"
-        tintColor={glass.tint}
-        colorScheme="dark"
-        style={[StyleSheet.absoluteFill, { borderRadius: radius }]}
-      />
-    );
-  }
-  const frosted = blur && BlurView !== null;
-  return (
-    <View
-      style={[
-        StyleSheet.absoluteFill,
-        {
-          borderRadius: radius,
-          borderWidth: 1,
-          borderColor: glass.rim,
-          backgroundColor: frosted ? undefined : BlurView ? glass.frost : glass.fill,
-          overflow: "hidden",
-        },
-      ]}
-    >
-      {frosted && BlurView ? (
-        <>
-          <BlurView tint="systemUltraThinMaterialDark" intensity={BLUR_INTENSITY} style={StyleSheet.absoluteFill} />
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: glass.frost }]} />
-        </>
-      ) : null}
-      <LinearGradient colors={glass.sheen} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
     </View>
   );
 }
