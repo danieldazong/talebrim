@@ -157,10 +157,11 @@ secret runs in a Supabase Edge Function, in the dashboard repository.
 **Added in D18's build (2026-12-04; approved by the owner on 2026-12-02):**
 - **`expo-video`:** the pool (`lib/video/pool.ts`) is the only module that makes a player:
   `createVideoPlayer(null)`, sources through `replaceAsync` only (never `replace`), one
-  player to one view, released at sign-out and when no screen holds the pool. The lab is
-  the only screen that renders a `VideoView` until D19.
-- **`expo-haptics`** (D19), **`expo-apple-authentication`** (D25) and **`expo-clipboard`**
-  (D23) are installed and unused until their prompts.
+  player to one view, released at sign-out and when no screen holds the pool. The lab
+  (D18) and Watch's cards (D19) render a `VideoView`; D20's series player adds its pages.
+- **`expo-haptics`** ticks through `lib/haptics.ts` since D19.
+  **`expo-apple-authentication`** (D25) and **`expo-clipboard`** (D23) are installed and
+  unused until their prompts.
 - **`@posthog/react-native-plugin` 3.0.0** with `posthog-react-native` 4.90.1 (5.0 is a new
   major for D30 to read). Its push capture is off (`lib/analytics.ts`, and `app.json`'s
   `com.posthog.posthog.CAPTURE_PUSH_NOTIFICATION_OPENED`): never a push token to PostHog.
@@ -321,7 +322,7 @@ Use `StyleSheet` or inline styles for these instead of classes:
 | `Pressable` with a pressed or disabled look | See below | `usePressed()` and a plain style object |
 | Transform arrays, z-index | Complex combinations | `StyleSheet` |
 | Gradients (the approved ones only) | Colours are a prop | Colour array prop |
-| `react-native-svg` and `expo-video` view props | No className support | `StyleSheet` or props |
+| `expo-video` view props (no SVG library is installed: draw with views) | No className support | `StyleSheet` or props |
 
 **Never give a Pressable both `className` and a `style` function.** On this NativeWind
 (react-native-css 3.1.0-rc.0), a className turns `style` into `[classStyle, fn]`. React
@@ -400,7 +401,9 @@ so the pass finds little.
   `destructive` is 4.35 on `raised`: keep it on `bg` and `surface`.
 - **Over video and on glass** (design § 3.2, § 3.3): every word on a backing of 70% or
   more; `muted` never goes over video, where secondary text is `body` at 85%; a toggle
-  that is on fills its disc rather than tinting the icon; Increase Contrast raises
+  on the rail that is on fills its disc rather than tinting the icon, and the series
+  player's captions toggle turns its icon `teal` (design § 9, § 10.3; 3.6:1 on 70% glass,
+  § 3.2); Increase Contrast raises
   `muted` text to `body` at 80%, doubles hairlines and takes scrims from 85% to 92%.
 - **Sheets** are modal and dismissible: the scrim or the close button, Android back,
   VoiceOver's escape gesture (`onAccessibilityEscape`). One taller than the room scrolls.

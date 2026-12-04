@@ -74,9 +74,10 @@ one with a second language if you want the language rule tested, and one with no
      it for the captions toggle, autoplay or the buffers): extend it, never make a second;
    - how `lib/video/tokens.ts` holds `caption_urls`, and its shape (one URL per language);
    - the active player's `timeUpdateEventInterval`, and D18's `bufferOptions` per role;
-   - markers for captions, the data saver and settings (`TODO(captions)` and
-     `TODO(data-saver)` from D20, `TODO(settings)` from D18 and D25): this page replaces
-     all three;
+   - markers for captions and settings (`TODO(captions)` from D20, `TODO(settings)` from
+     D18 and D25): this page replaces both. D20's More menu already switches `dataSaver`,
+     whose shorter buffers D18's pool applies at once; the quality cap is D18's
+     `TODO(settings)`;
    - how D20's countdown reads autoplay; Profile's rows; D23's and D25's routes.
 
 2. **The `player-settings` store** (architecture § 8.4), in
