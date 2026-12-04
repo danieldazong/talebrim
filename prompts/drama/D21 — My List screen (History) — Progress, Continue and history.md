@@ -69,7 +69,9 @@ If any is false, say which and stop.
    `docs/AGENTS-READER-V1.md`, Decisions — 2026-09-24, "Parity writer (prompt 16)". Carry the
    design over; leave reading, listening and `last_mode` behind.
 2. **`src/lib/progress/rules.ts`** (*proposed*, like every name in it), pure:
-   - `FINISHED_AT = 0.9` and `isFinished(positionSeconds, durationSeconds)` (§ 8.7);
+   - `FINISHED_AT = 0.9` and `isFinished(positionSeconds, durationSeconds)` (§ 8.7) are
+     D19's, in `lib/video/rules.ts` (made there for `episode_finished`): import them, never
+     a second copy (D19's review, 2026-12-04);
    - `reconcile(session, server)`, prompt 16's rule unchanged: no server row, keep; no
      session copy, adopt; session dirty, keep (it lands last, so it is the newest by the
      server's clock); session clean and the row's `updated_at` later than its `syncedAt`
