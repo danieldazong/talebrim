@@ -10,7 +10,8 @@
       "bundleIdentifier": "com.talebrim.app",
       "supportsTablet": false,
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "com.posthog.posthog.CAPTURE_PUSH_NOTIFICATION_OPENED": false
       }
     },
     "android": {
@@ -31,26 +32,27 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/Image/logo.png",
-          "backgroundColor": "#150E1F"
+          "backgroundColor": "#150E1F",
+          "android": {
+            "image": "./assets/Image/logo.png"
+          }
         }
       ],
       "@clerk/expo",
       "expo-secure-store",
       [
-        "expo-audio",
-        {
-          "enableBackgroundPlayback": true,
-          "recordAudioAndroid": false,
-          "microphonePermission": false
-        }
-      ],
-      [
         "expo-notifications",
         {
           "color": "#E8663F"
         }
-      ]
+      ],
+      [
+        "expo-video",
+        {
+          "supportsPictureInPicture": true
+        }
+      ],
+      "expo-apple-authentication"
     ],
     "experiments": {
       "typedRoutes": true,

@@ -100,9 +100,12 @@ type OutgoingEvent = Parameters<BeforeSend>[0];
  * project also discards the IP address ("Discard client IP data"), but its
  * GeoIP step reads the IP before that, so the setting alone kept the
  * location (owner's decision, 2026-09-25).
+ *
+ * Since `posthog-react-native` 4.90 (D18) PostHog never hands it null, only
+ * takes null back to drop an event; the guard stays for anything older.
  */
-function beforeSend(event: OutgoingEvent): OutgoingEvent {
-  if (event === null) return null;
+function beforeSend(event: OutgoingEvent): ReturnType<BeforeSend> {
+  if (!event) return null;
   const { url: _launchUrl, ...properties } = event.properties ?? {};
   return { ...event, properties: { ...properties, environment: ENVIRONMENT, $geoip_disable: true } };
 }
@@ -127,6 +130,14 @@ function createClient(): PostHog {
     sendFeatureFlagEvent: false,
     disableRemoteFeatureFlags: true,
     personProfiles: "identified_only",
+    // Both on by default once `@posthog/react-native-plugin` is installed (D18):
+    // the native SDK would send this phone's push token to PostHog and its own
+    // `$push_notification_opened`, which `before_send` never sees. Never a push
+    // token, explicit events only. `app.json`'s
+    // `com.posthog.posthog.CAPTURE_PUSH_NOTIFICATION_OPENED: false` also keeps
+    // its launch hook out of the notification delegate.
+    capturePushNotificationSubscriptions: false,
+    capturePushNotificationOpened: false,
     before_send: beforeSend,
   });
 }

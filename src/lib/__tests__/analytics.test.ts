@@ -91,6 +91,9 @@ describe("the client", () => {
       sendFeatureFlagEvent: false,
       disableRemoteFeatureFlags: true,
       personProfiles: "identified_only",
+      // The native plugin's push capture: never a push token, no event of its own.
+      capturePushNotificationSubscriptions: false,
+      capturePushNotificationOpened: false,
     });
   });
 
