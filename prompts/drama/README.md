@@ -55,7 +55,7 @@ the schema.
 | **Stage 4** | **The new app** (branch `micro-drama`) | | | |
 | D16 | App: design tokens and the shell | app | Inter and the tokens, the four tabs, the route skeleton, the reader and audio code retired, with the modules that can't compile without it (Library, Continue, Picked for You: rebuilt by D21, D22 and D24) | D15 (or D12, see below) |
 | D17 | App: the catalogue, guests and the age check | app | Series and episode queries, the new catalogue sync, guest mode, the age check, `requireAccount(reason)` | D16 (it may go before D09, D10 and D12, its checks on a scripted test series: D17's first call) |
-| D18 | App: the player engine and the new development builds | app | `expo-video`, the player pool, playback tokens, `expo-audio` removed, the iOS development build (Android's is D32a's) | D17; approvals; the Apple Developer Program for the build |
+| D18 | App: the player engine and the new development builds | app | `expo-video`, the player pool, playback tokens, `expo-audio` removed, the iOS development build (Android's is D32a's) | D17; approvals; the Apple Developer Program (active since 2026-12-02). It may go before D09, D10 and D12: its lab plays a stand-in stream, and its three signed-playback checks wait for D09 (D18's first call) |
 | D19 | App: the Watch feed, its rail and likes | app | The feed, the overlay, the five-control rail, likes and double-tap, Share | D18 |
 | D20 | App: the series player, the Episodes sheet and auto-advance | app | The series player, the chapter card, the Episodes sheet | D19 |
 | D21 | App: progress, Continue and history | app | The progress writer, guest progress and its merge, the resume card, History | D20 |
@@ -149,7 +149,7 @@ it.
 | More gap markers | D11: `TODO(dashboard-episodes)` (→ D12). D18 and D25: `TODO(settings)` (→ D29). D26: `TODO(unlimited)` where the sheet offers the plan (→ D27). D16: `TODO(watch)` (→ D19), `TODO(updates)` and `TODO(alerts)` (→ D22). D18: `TODO(playback-quality)` (→ D30) | |
 | D10a, only if D10 picks Mux | Written then: moving the video functions to Mux (architecture § 6.12) | Not part of the series unless the test says so |
 | The other gap markers, and who replaces them | D19: `TODO(watch)`, `TODO(discover)`, `TODO(search)`, `TODO(updates)`, `TODO(alerts)`, `TODO(tastes)`, `TODO(settings)`, `TODO(store-link)`, `TODO(playback-quality)`. D20: `TODO(progress)` (→ D21), `TODO(captions)` and `TODO(data-saver)` (→ D29), the end card's `TODO(my-list)` (→ D22) | Each is replaced by the prompt that owns its feature; D31 searches for any left |
-| The iOS setup (bundle ID, Apple credentials, Clerk's iOS entry, the first iOS build) | D18, from prompt 28a's steps | Only once the Apple Developer Program is active; until then the iPhone tests in Expo Go, where a feature runs there |
+| The iOS setup (bundle ID, Apple credentials, Clerk's iOS entry, the first iOS build) | Done on 2026-12-02 for the first development build (the bundle ID, the certificate, the iPhone's profile, the push key: AGENTS.md); D18 builds again with its native libraries; Clerk's iOS entry before D25 | Expo Go (SDK 58) can't open the project, so the iPhone tests on the development build |
 | The Android development build, and every Android check | D32a | Each app prompt writes its Android checklist for D32a and keeps Android compiling |
 | Native Sign in with Apple | D25, from prompt 28c | |
 | Store products, prices, offerings, sandbox tests | D33, from prompt 22's Part C and 28g | |
