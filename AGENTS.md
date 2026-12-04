@@ -139,7 +139,7 @@ secret runs in a Supabase Edge Function, in the dashboard repository.
   types only.
 - **`expo-notifications`** is required inside `lib/push.ts` only, where push runs. Expo Go
   on Android has no remote push; Expo Go on the iPhone runs alerts with its own token.
-- **`expo-blur`** is required inside `components/nav/tab-bar.tsx` only, on iOS before 26.
+- **`expo-blur`** is required inside `components/ui/glass.tsx` only, on iOS before 26.
   Android's development build has no native view for it. **`expo-glass-effect`** draws
   Liquid Glass on iOS 26 and later.
 - **`posthog-react-native`:** explicit events only, ids and fixed words, never titles or
@@ -744,10 +744,11 @@ replacement lands.
 Create a reusable component only when it is reused, makes a screen easier to read, or
 names a clear UI concept. Ask when unsure.
 
-Check `components/ui/` first. Today it holds `Badge`, `Button`, `Chip`, `Cover`, `Icon`,
-`MarqueeText`, `ProgressBar`, `Screen`, `SegmentedControl`, `Sheet`, `StateScreen`,
-`TextLink` and the `Body` and `Heading` type helpers. Design § 9 says which of them carry
-over and how; `docs/design-system.md` is the usage guide.
+Check `components/ui/` first. Today it holds `Badge`, `Button`, `Chip`, `Cover`,
+`GlassControl`, `GlassSurface`, `Icon`, `MarqueeText`, `ProgressBar`, `Screen`,
+`SegmentedControl`, `Sheet`, `StateScreen`, `TextLink` and the `Body` and `Heading` type
+helpers. Design § 9 says which of them carry over and how; `docs/design-system.md` is the
+usage guide.
 
 - Components take data through props and do not fetch. Fetching lives in `hooks/`.
 - Every interactive component implements its full state set and has an accessibility
@@ -964,8 +965,61 @@ for SDK 58, and Apple allows only the latest Expo Go on a device.
 - **The new build read the notification permission as "can ask"** although the last build
   had it granted: "Notify me" raised the system prompt, the owner tapped Allow, and the
   `push_tokens` row followed.
-- **NetInfo didn't report Airplane Mode:** `onlineManager` stayed online through a
-  70-second cut while the player stalled and resumed on its own (for D19's offline state).
+- **Two copies of TanStack's `onlineManager` are in the bundle.** The app's is the `.js`
+  one (`@tanstack/query-core/build/modern/onlineManager.js`, reached through
+  `@tanstack/react-query` by `query-client.ts` and the pool); the `.cjs` one belongs to
+  Clerk's own query client and never hears NetInfo. A probe reads the `.js` copy. D18's
+  recorder read the `.cjs` one, so its "online" through the Airplane Mode step (the phone
+  was off Wi-Fi for 68 seconds: the PC's reads failed from 15:03:39 to 15:04:47) says
+  nothing about NetInfo (corrected in D19's review, 2026-12-04).
+
+**Learned on 2026-12-04 (D19's walk-through, the feed driven from the PC):**
+- **`onPress` lives on composite fibers,** never on the host view: a search for a control
+  by its label must not require `fiber.tag === 5`. The card's gesture host View (tag 5)
+  carries `accessibilityActions` (next, previous, toggle, like) and the scrubber its own
+  (increment, decrement): tell them apart by an action's name, and find the active card's
+  wrapper by `accessibilityElementsHidden === false`.
+- **Scope a probe to the active card's subtree** (`FeedCardView` with `isActive`): "the last
+  fiber with this label" is the off-screen neighbour, which a probe once liked. A fiber
+  kept across a state change holds a stale closure (the rail's like toggled twice): find it
+  again after every change. `press()` counts two fibers per Pressable.
+- **Hermes gives one binding to a `for (const name of …)` loop's closures:** a recorder
+  that labelled its wrappers by the loop variable labelled them all with the last name.
+  Tell the calls apart by their arguments, or make the closures in a function. And
+  `String(fn)` is `[bytecode]` on Hermes: a wrapper can't be told from its original by its
+  text, only by identity.
+- **A hook edit over Fast Refresh doesn't re-run a mounted screen's effects:** after the
+  change to `usePlayerPool`, the phone kept the old behaviour until the inspector's
+  `Page.reload`.
+- **`Page.reload` and a cold start wipe `globalThis`,** so a stand-in for `playback` goes
+  too, and every card fails until it is reinstalled. Then clear the marks through
+  `onlineManager.setOnline(false)` and `true` (the app's own reconnection path, which asks
+  again for every card) rather than the cards' Try again, which asks for the pressed card
+  only.
+- **A stand-in for an Edge Function** wraps `Object.getPrototypeOf(supabase.functions)
+  .invoke` (`supabase.functions` is a new `FunctionsClient` on every access);
+  `supabase.rest.fetch` is the fetch that later `from()` calls use; and
+  `FunctionsHttpError(new Response("", { status: 401 }))` is what `tokens.ts` reads as
+  `unauthorized`. Reading `videoTrack` of an MP4 given `contentType: "hls"` gives null.
+- **A probe's loop must finish inside the client's `CALL_MS`** (10 s by default;
+  `CALL_MS=40000` for a longer one): one that outlives it keeps running in the app while
+  the client reports "did not finish".
+- **Gesture Handler can be driven one layer under the finger.** For a `runOnJS(true)`
+  gesture, the native layer reports through `DeviceEventEmitter`
+  (`onGestureHandlerStateChange`); `handlersRegistry.findHandler(tag)` names a handler and
+  a `GestureDetector` fiber's `gesture.toGestureArray()` lists its tags; and
+  `eventReceiver.onGestureHandlerEvent({ handlerTag, state, oldState, … })` runs the
+  gesture's callbacks as native would (BEGAN, ACTIVE, END with `State`). A listener on the
+  same event logs what the phone recognises of a real touch. The native recognition itself
+  stays the finger's.
+- **iOS kills the development build in the background** while the owner is in Settings
+  (twice in one walk-through): keep what a recorder must survive in AsyncStorage under a
+  scratch key, removed at the end, and clear its timer before removing the key, or the
+  timer writes it back.
+- **A fresh source resumes where the picture was** (`recover()`): a shorter clip put in place
+  of a longer one ends at once. Seek to 0 first.
+- **The PC couldn't reach `svs.gsfc.nasa.gov`** (no answer to curl) while the phone could:
+  test a candidate address from the phone (`fetch` with a `Range` header over CDP).
 
 ### The Android phone
 
@@ -2802,9 +2856,10 @@ New entries go under a dated heading after the last one. A Decisions entry dated
     `UIBackgroundModes: ["audio"]` as the plugin's option sets it; without it, untested.
     6: another app's sound pauses it, yes; headphones, not verified.
   - **Found, not changed:** `quality.ts` counts a seek as a stall (a seek passes through
-    `loading`): D30's to refine. NetInfo didn't report Airplane Mode (`onlineManager`
-    stayed online through the cut), which the pool's offline wait and the screens' offline
-    states rely on: for D19's review. The introspection's cached storyboard colour (above).
+    `loading`): D30's to refine. The introspection's cached storyboard colour (above).
+    (Corrected in D19's review: this entry first said NetInfo didn't report Airplane Mode.
+    The recorder had read Clerk's `.cjs` copy of `onlineManager`, not the app's: the phone
+    notes of 2026-12-04.)
     In Metro's log: five "Cannot find native module 'ExpoVideo'" from the old build
     opening the new Metro before the install; "Should not already be working" three times
     from a Fast Refresh of the lab mid-render; the `NotFoundException` after an inspector
@@ -2831,6 +2886,336 @@ New entries go under a dated heading after the last one. A Decisions entry dated
     sign-out order; this entry with the phone notes). The dashboard had nothing to commit.
     Both `main`s are untouched. D09's and D10's revised pages stay uncommitted: they are
     other sessions' work.
+- **D19 as built.** Run on 2026-12-04 at the owner's "Implement it", as reviewed the same
+  day (`prompts/drama/D19 — Watch screen — The Watch feed, its rail and likes.md`). App
+  code only: no database, function, native, `app.json` or `eas.json` change, and no new
+  build. D19 went before D09, D10 and D12 (the page's first call): the checks that need
+  `playback` itself wait for D09, and the walk-through plays Apple's stand-in streams
+  answered for `playback` in memory over Metro. The owner flipped none of the page's calls.
+  - **Part A, the feed's order.** `lib/recommend.ts` became `lib/feed/rank.ts` (`git mv`,
+    with its test), for series: `rankSeries(series, signals)` scores each series by the
+    viewer's weight for its tags (a taste 2, a followed series' tags 3, a watched series'
+    2, a finished one's 3; a habit counts half as much for each 30 days since, never below
+    a quarter; five finished episodes say as much as a series will) over the square root
+    of its tag count; series with no interest follow in the editorial order
+    (`feature_rank` lowest first, the unranked last, then the newest `published_at`, then
+    the id), which also breaks every tie; no tag fills more than two of the first five; a
+    series the viewer finished is never offered. `reasonText()` gives the reason shown and
+    `reasonWord()` the event's word (`taste`, `finished`, `featured`); `NO_SIGNALS` is the
+    order with nothing known, which D19 uses (`TODO(tastes)`, `TODO(my-list)` and
+    `TODO(progress)` in `hooks/use-feed.ts` mark where D25, D22 and D21 pass theirs).
+    Found at the test: four of the carried expectations assumed a started or followed
+    series outranks one with the same tag; the rule breaks that tie by the editorial
+    order, so the expectations changed, not the code.
+  - **The cards and the held order** (`lib/feed/cards.ts`, tested): `buildCards(series,
+    firstEpisodes, signals, now = Date.now())` makes a card of each series whose episode 1
+    is live and free (`FeedEpisode` is an `EpisodeRow` whose `series_id` is never null),
+    ranked; `holdOrder(previous, fresh, keep)` keeps the order with each card's rows
+    refreshed, appends a series new to the catalogue after the last card, and drops one
+    that left unless it is in `keep`; `cardsAround(cards, active)` is the card on screen
+    and its neighbours. `firstEpisodesOptions()` (`lib/queries/series.ts`) reads every live
+    episode 1 in one request (`episodes_catalog`, `number = 1`, by `series_id`, the series
+    list's cap) under the persisted key `episodes.first()`, which `staleCatalogKeys()` (now
+    exported) always includes. `useFeed(active)` (`hooks/use-feed.ts`) builds the order
+    once and then holds it through every refresh; its Try again builds it anew and
+    refetches; a cache clear (a sign-out) keeps the cards until the cache fills again;
+    "error" shows only once a retry has stopped fetching, so Try again shows the loading
+    state meanwhile.
+  - **Part B, the feed and the pool.** Watch (`app/(tabs)/index.tsx`) is a vertical
+    `FlatList` paged by the screen's measured height (`getItemLayout`, `pagingEnabled`,
+    `disableIntervalMomentum`, `decelerationRate="fast"`, no bounce, `windowSize` 3, one
+    item a batch), keyed by series id; the card on screen settles on `onMomentumScrollEnd`,
+    or on `onScrollEndDrag` when the drag ends exactly on a page. The pool's three players
+    follow the card on screen and its neighbours through `showItems(items, active)`, where
+    an item is `poolItemFor(answer)` (`lib/feed/playback.ts`: key the episode id, source the
+    signed HLS URL, `refresh` one fresh `playback` call) and null while the answer isn't
+    known (`showItems()` now takes null items: that player holds nothing). The screen asks
+    `getPlayback()` for the card on screen and its neighbours once each, and again when a
+    URL nears its expiry; a call that fails marks its cards, cleared by Try again or the
+    connection's return; `peekPlayback(id)` (`lib/video/tokens.ts`, new) reads an answer
+    already in memory as the cards render, so the head start's card is never unloaded
+    while a call resolves. Each card renders one `VideoView` (`nativeControls` off, cover,
+    `surfaceType="textureView"`, picture-in-picture props on the card on screen from the
+    `pictureInPicture` setting) with the pool's player for its episode, and keeps its
+    picture until its own view draws a frame: a flat `surface` box, the public poster
+    (`expo-image`, `memory-disk`, `contentPosition="top"`, `priority="high"`), then the
+    signed thumbnail (`cachePolicy="memory"`: never on disk, rule 7). Once the card on
+    screen has started, `prefetchPlayback()` asks for the next five cards' URLs.
+    `usePlayWhenFocused(wantsToPlay)` (`hooks/use-play-when-focused.ts`) is the one place
+    `setPlaying()` is called: focused and wanting to play (not paused by the viewer, not at
+    the end, online, with an answer); another tab or a modal pauses, a return plays on;
+    unmounting stops. The end: the episode stops on its last frame (`loop` off), the
+    centred play button reads "Play again" and a tap replays through `replayCurrent()`
+    (`lib/video/pool.ts`, with `seekCurrent()` for the scrubber); `TODO(auto-advance)`
+    marks D20's place.
+  - **The head start** (`lib/feed/head-start.ts`): the age check's `Question` calls
+    `prepareFirstCard()` as it mounts: both catalogue queries, the first card, its
+    `playback` answer, a hold on the pool and `showItems([item], 0)` without playing, so
+    episode 1 buffers during the check; any failure is no head start. Watch calls
+    `releaseHeadStart()` after `usePlayerPool()` has taken its own hold, so the pool is
+    never released in between; "I'm under 18" releases it too, and a preparation still
+    under way then does nothing more.
+  - **Part C, the overlay.** `GlassSurface` moved from the tab bar to
+    `components/ui/glass.tsx` (the tab bar imports it; `expo-blur` is required there only,
+    and § Tech Stack's line follows), with `clear` for a clear Liquid Glass over a 35% `bg`
+    dim, and `GlassControl` beside it: a round glass button (44; 52 on the rail; 72 for the
+    play button) with a `body` icon, or a solid `fill` disc with an `ink` icon for a toggle
+    that is on; `components/ui/index.ts` and § Component Creation Rule list both. The theme
+    gained `controlGlass` (`raised` 70% tint, frost and fill, `body` 18% rim),
+    `videoScrimTop` (130 tall, `bg` 65% to 0) and `videoScrimBottom` (440 tall: 0, `bg` 70%
+    at 40%, 88% at the foot; 92% with Increase Contrast).
+    `components/video/feed-card.tsx` (`FeedCardView`) lays one card out as the [Watch]
+    board: the header's controls `insets.top + 6` under the status area (Search at 53 on a
+    47 status area) and 16 from each side, with the streak chip's place `TODO(rewards)` and
+    Search opening today's `/search`; the rail 14 from the right; the story block 16 from
+    the left with 87 clear for the rail; the progress line 16 from each side and 10 above
+    the tab bar (`useBottomTabBarHeight()`); the rail's last tag 82 above the line; all of
+    it anchored to the foot. **The story block ends 34 above the line, where the board
+    draws about 22:** the line's 44-point touch area reaches 30 above it, and a chip's and
+    the line's touch areas never overlap (§ Accessibility). The caption box's place stays
+    empty for D29. `components/video/story-block.tsx`: the title in Title 1 champagne
+    through `titleCase()` (2 lines, 3 opened; a button with the hint "Opens the episodes",
+    `TODO(episodes)`), "Episode 1 of 66" in Subheadline `body` 85% with tabular figures,
+    the logline on two lines with "More", which opens the synopsis (to 8 lines) and every
+    tag in place and becomes "Less"; a tap outside folds it, and so does leaving the
+    screen; the tags are glass chips 32 tall in Footnote 13/500 (`TODO(discover)`), the
+    first two in one row when folded. `components/video/progress-scrubber.tsx`
+    (`ProgressScrubber`), rebuilt from the tag's scrubber: 2 pt of ember on `body` 20%,
+    4 pt with a 14 pt ember thumb rimmed in `body` while dragging, 44 to touch (28 above
+    the view, 6 below: the area ends where the tab bar begins); it follows the player's
+    `timeUpdate` with a 500 ms linear tween on the UI thread, jumps back at once, scrubs on
+    a horizontal drag (6 points sideways activates, 12 up or down hands the touch to the
+    swipe; *proposed*, checked on the phone) or a tap, and is an `adjustable` element,
+    "Playback position", whose increment and decrement move 10 seconds (*proposed*); its
+    spoken time re-renders once a second. `components/video/action-rail.tsx`
+    (`ActionRail`, which D20 reuses): Like, Share, Comments, Episodes and My List as five
+    52 glass controls 12 apart with a 24 pt icon, each tag 4 beneath (Caption 12/600 `body`
+    on `bg` 70%, radius 8, tabular); Like on fills `blush` with `heart.fill`, My List on
+    fills `teal` with a check; the Like and Comments tags show the count from 1
+    (`formatCount()`: "1.7K", rounding down) and their word at none. Text over video is
+    capped at 1.5×.
+  - **Part D, the gestures.** Gesture Handler on the card's picture view:
+    `Gesture.Exclusive(doubleTap, tap, hold)`. A tap waits 250 ms for a second one, then
+    plays or pauses (or folds the opened synopsis), with a centred 72 pt glass play button
+    while paused; a double-tap likes (never unlikes) and leaves a 96 pt `blush` heart where
+    the finger was (`components/video/double-tap-heart.tsx`: grows from 0.8 to 1.1 and
+    fades over 400 ms; with Reduce Motion it only fades); press and hold 300 ms within
+    10 points plays at 2× through `setPlaybackRate(2)` with a light tick (`lib/haptics.ts`,
+    `lightTick()`), and the hold's end, through the gesture's `onEnd` (an active hold only;
+    a tap never ends one), sets 1; a vertical swipe is the list's. **Found in Gesture
+    Handler's source, and the layout follows it:** on iOS a sibling's recognisers never see
+    a touch on a control, and on Android the handler search stops at the first view with a
+    background, so every control is a sibling of the gesture view inside each list item,
+    never a descendant and never outside the list (a swipe that starts on a control still
+    scrolls), and plain text and its rows let a touch through to the picture
+    (`pointerEvents`). To a screen reader a card is one element, "{Title}, episode 1 of
+    66", with the actions "Next story", "Previous story", "Play" or "Pause", and "Like" or
+    "Unlike"; a card off screen hides its elements. The rail's labels: "Like episode 1,
+    2,431 likes" ("Unlike …" when liked), "Share {Title}", "Comments, 86" or "Comments",
+    "Episodes, 1 of 66" or "Episodes", "Add {Title} to My List" or "Remove {Title} from My
+    List". "Liked" and "Like removed" are announced through `useAnnounce()`.
+  - **Part E, likes and Share.** `lib/likes.ts` (tested): `withLikeCount(rows, episodeId,
+    ±1)` (never below 0) and `withLiked(liked, episodeId, isLiked)`; `formatCount()` and
+    `formatCountSpoken()` in `lib/format.ts` (tested, and `no-leaks` pins "0" for a count
+    that isn't a number). `lib/queries/likes.ts`: `likedEpisodesOptions(userId,
+    episodeIds)` reads the viewer's own likes among the feed's episodes in one request,
+    under `likes.episodes(userId, sorted ids)` in the viewer's persisted bucket;
+    `likeEpisode()` upserts `{ episode_id, series_id }` with `onConflict: "user_id,
+    episode_id"` and `ignoreDuplicates`, `unlikeEpisode()` deletes by `episode_id`; neither
+    sends `user_id`. `hooks/use-episode-like.ts`: `useLikedEpisodes(episodeIds)` and
+    `useEpisodeLike(episode, likesKey, liked)` → `toggle()` and `likeByDoubleTap()`, in
+    `use-my-list.ts`'s pattern: a guest goes through `requireAccount("like")` (the pause
+    under the sign-in modal is the focus hook's); the heart and the cached count change at
+    once in the viewer's liked set, `episodes.first()` and `episodes.bySeries(seriesId)`
+    (a key that isn't cached is left alone); changes to one episode share the scope
+    `like:<episodeId>`; a refusal puts both back and says "Couldn't save your like. Try
+    again."; settling refreshes the viewer's likes only, when the last change settles, and
+    never a catalogue key; a like ticks lightly; `episode_liked` and `episode_unliked` go
+    once the server confirms. Share: `Share.share` with "{Title} on Talebrim" and
+    `share_tapped` (`TODO(store-link)`). Comments shows `comment_count` from 1 and isn't
+    drawn while `comments_enabled` is false (`reader_config()`); Episodes says "Episodes";
+    My List says "My List" with `plus`, `saved` false until D22; the three presses are
+    `TODO(comments)`, `TODO(episodes)` and `TODO(my-list)`.
+  - **Part F, the events** (`lib/analytics.ts`; `hooks/use-episode-events.ts`):
+    `feed_card_viewed { series_id, position, reason }` once per card per visit to Watch;
+    `episode_started { series_id, episode_id, number, from: "feed", access }`, `access`
+    being `playback`'s status; `episode_finished { …, seconds_watched }` at 90% of the
+    length or `playToEnd` (`FINISHED_AT` and `isFinished()` in `lib/video/rules.ts`, tested;
+    D21 imports them); `episode_left_early { …, percent }` when the viewer moves on before
+    that; `episode_liked { series_id, episode_id, from: "button" | "double_tap" }`,
+    `episode_unliked { …, from: "button" }`, `share_tapped { series_id }`. **Settled at the
+    build: `episode_started` fires at the player's first time report on screen** (the
+    picture is moving, at most half a second after its first frame) rather than at the
+    view's first-frame event, because a preloaded neighbour draws its first frame off
+    screen, so that event can't mark the start on screen; the prefetch of the next five
+    runs at the same moment. One set per time a card comes on screen.
+  - **The states,** each from `StateScreen` on `bg` at 92% over the cards where there are
+    any, else on `bg`: offline "You're offline" / "Talebrim plays again when you're back
+    online. Your list is still here." (playback pauses and resumes with `useIsOnline()`);
+    empty "Nothing to watch yet" / "New series are on their way." / "Try again"; failed
+    "Couldn't load Talebrim." / "Check your connection and try again." / "Try again";
+    loading with no card yet is the flat `surface` a card's picture starts as, never a
+    spinner; a card whose `playback` call failed, whose answer carried no URL, or whose
+    player failed twice shows "Couldn't load this episode." / "Check your connection and
+    try again." / "Try again" (`refreshCurrent()`, and the answer asked for again) while
+    the other cards go on.
+  - **Checks:** `typecheck` and `lint` clean (the React Compiler rules shaped the hooks:
+    state that follows a prop is adjusted during the render that brings it, never in an
+    effect, and the clock is read inside `buildCards()`, not in render); 490 tests in 40
+    suites (468 in 38 before: `cards` and `likes` are new, `recommend` became `rank`, and
+    `format`, `no-leaks`, `rules`, `pool`, `query-client`, `catalog-sync` and `contrast`
+    grew). Both exports, one at a time: the new screens' strings are in both bundles,
+    Material Symbols in Android's only, `expo-blur` from `glass.tsx` only; the one
+    `devstreaming` address is D18's lab. `docs/design-system.md` lists the glass surface
+    and control, the scrubber, the rail and the card; `global.css`'s `progress` comment
+    points at the scrubber.
+  - **Contrast, exactly** (over a white frame, the worst case): the title in champagne on
+    the scrim's 70% start 5.64, "Episode 1 of 66" 5.21, a tag on `bg` 70% 6.46, a glass
+    control's icon and a chip's label on `raised` 70% 5.26, a state screen's title on `bg`
+    92% 14.15 and its line 5.91, `ink` on a liked `blush` disc 9.29 and on a `teal` disc
+    11.34, the ember line against the scrim's 88% foot 4.17: all pass. **One gap, pinned
+    in `contrast.test.ts` and for the owner:** the ember line against its `body` 20% track
+    at the scrim's foot is 2.27:1 (3.24 on `bg`, D16's pin): the track lightens over a
+    bright frame. Against the scrim itself the line passes, and the 4-point line and thumb
+    while dragging are rimmed in `body`. The tab bar's labels over the brightest frame are
+    `muted` on `raised` 90%, 4.31 (D16's pin); the bar at 92% would be 4.60 and labels in
+    `body` 85% 7.96: step 12 of the walk-through looks, and the owner decides.
+  - **Different from the page,** beside the two settled points above: `buildCards()` takes
+    the clock as a fourth argument; the hold ends through `onEnd`, with no flag; Try again
+    on a failed feed shows the loading state while it fetches; a cache clear keeps the
+    cards; the scrubber's line moves without a render.
+  - **New strings, copy for the owner's review:** "Search"; "Play", "Pause", "Play again";
+    "Next story", "Previous story", "Like", "Unlike"; "{Title}, episode 1 of 66"; "Episode
+    1 of 66"; "More", "Less", "Opens the episodes", "Shows the synopsis and tags", "Folds
+    the synopsis and tags", "Opens Discover on this tag"; "Like episode 1, 2,431 likes",
+    "Unlike episode 1, 2,431 likes", "Share {Title}", "Comments, 86", "Comments",
+    "Episodes, 1 of 66", "Episodes", "Add {Title} to My List", "Remove {Title} from My
+    List", "My List", "Share"; "1.7K", "12K", "1.2M"; "Playback position", "0:42 of 2:10";
+    "Liked", "Like removed", "Couldn't save your like. Try again."; "{Title} on Talebrim";
+    "You're offline", "Talebrim plays again when you're back online. Your list is still
+    here."; "Nothing to watch yet", "New series are on their way."; "Couldn't load
+    Talebrim.", "Check your connection and try again."; "Couldn't load this episode.";
+    "Try again".
+  - **The iPhone** (the XR on D18's build, over the second Metro on 8082, driven from the
+    PC at the owner's "yes, run the test … full authority to control the phone"; four test
+    series with posters, tags and twelve episodes made in the live database with the
+    service key from the PC, Apple's three stand-in streams answered for `playback` in
+    memory, a recorder on the pool, analytics, haptics, announcements and `Share`).
+    Development-mode numbers on Apple's CDN over the owner's Wi-Fi:
+    1. The head start: the age check back in 263 ms, 7.5 s of episode 1 buffered during a
+       3-second read; after "I'm 18 or older" the first frame came 454 ms later, playing at
+       414 ms, `episode_started` at 404 ms (the target 2.5 s). The fresh order was B, D, C,
+       A: `feature_rank` 1 and 2, then the newest.
+    2. Twenty moves through the card's own Next and Previous actions, and the owner's own
+       swipes: the card settles in 27–247 ms; a preloaded neighbour's picture moves 109–328
+       ms after the settle (median about 216); a card given its player under 1.5 s before
+       takes 1.3–9.3 s (the CDN's cold start); one sound at a time throughout; no failure.
+    3. On the owner's account: a tap pauses with the 72-point play button and a tap plays; a
+       double-tap draws the heart where the finger was, fills the rail's disc, reads "Unlike
+       episode 1, 1 like", ticks, announces "Liked", sends `episode_liked {double_tap}` and
+       writes one row (count 1); a second double-tap draws a heart and writes nothing; the
+       rail's Unlike announces "Like removed", sends `episode_unliked {button}` and removes
+       the row (count 0); the hold's handlers run 2× (3.4 s of picture in 1.7 s) with the
+       tick and set 1 at the end.
+    4. A guest's Like: `signin_prompt_shown {like}`, the sign-in modal, playback paused under
+       it; reader B signed in by email and code: back on the same card 1.7 s later, playing,
+       with `signin_completed {like}`.
+    5. Rows come and go with the heart; a refused request rolls back under 300 ms with
+       "Couldn't save your like. Try again."; with TanStack offline the optimistic like waits
+       ("Liked" announced), is sent at the return (`episode_liked`), then unliked.
+    6. Share (the owner's finger): the share sheet with "{Title} on Talebrim", `share_tapped`.
+    7. More opens the synopsis and every tag, Less and a tap outside fold them, playback goes
+       on.
+    8. Picture-in-picture: three times from the owner's Home swipe, the player playing on in
+       the background each time (the recorder's `AppState` background with the time moving),
+       and once started from the PC.
+    9. Discover pauses at the same second; Watch resumes from it.
+    10. VoiceOver's speech: skipped at the owner's word. Its mechanics, driven from the PC:
+        the card's accessibility action "Like" announces "Liked", sends `episode_liked` and
+        writes the row; the rail's control announces "Like removed"; the scrubber's increment
+        and decrement seek 10 s each way ("38 seconds of 10 minutes").
+    11. Reduce Motion and the largest text: the owner's report, nothing wrong.
+    12. The tab bar's labels over the brightest frame: the owner saw nothing to change, so the
+        bar stays at 90% (`contrast.test.ts` keeps D16's pin).
+    13. Offline, live: "You're offline" and a pause within the second, playing on at the
+        return. Offline at the start: the skeleton and "You're offline", the series query
+        paused; online, the cards and playing. One card failing (no URL, then a 401 from the
+        stand-in): its failure state while the others go on, Try again with the 401 still
+        failed, Try again then playing. The feed failing: "Couldn't load Talebrim." (after
+        23.5 s: below) and Try again back to the cards. The feed empty: "Nothing to watch
+        yet". A real Airplane Mode: not seen (below).
+    14. With `comments_enabled` on in the cache the rail reads "Comments, 86" and "Comments";
+        set back, the control is gone.
+    15. Put back: reader B out through the app's own sign-out order (the fix below proved:
+        `releasePool`, then the tab's new hold and `showItems` of the four cards within 100
+        ms, the guest playing at 0.2 s); the owner's everyday account in by a one-time ticket;
+        New chapter alerts on through Profile's row and "Notify me" (the permission already
+        granted), one `ios` row in `push_tokens`; the player settings at their defaults; the
+        recorder's 17 wrappers and its AsyncStorage scratch key removed; the four series, 12
+        episodes, 12 videos, 3 tags, 7 links, 4 posters, 2 likes, 3 like-count rows, 1
+        comment-count row, 12 episode alerts and 4 stats rows removed; every count the same
+        as the start (1 draft series, 0 published, 0 episodes, 0 tags, 0 likes, 352 activity
+        rows, 1 push row), comments off; the JavaScript reloaded, Watch on "Nothing to watch
+        yet" until a real series is published.
+  - **Fixed at the walk-through** (each with a test or the owner's screenshot):
+    1. The owner's screenshot of the empty Watch showed no Search button: the state overlay
+       drew over the header. The overlay now renders before the top scrim and the header, so
+       the header's controls stay on top of every state.
+    2. Signing out on the Watch tab left the feed with no player: `releasePool()`, first in
+       the sign-out order, releases the pool from under the mounted tab, whose hold was then
+       dead, so the cards drew with no player and nothing played until the app restarted.
+       `usePlayerPool()` now listens to the pool and takes a new hold when the pool was
+       released from under it; the screen re-shows its items when the pool's player changes
+       (`poolPlayer` in the effect's dependencies); `usePlayWhenFocused(wantsToPlay, player)`
+       tells a new player to play again, since a new player starts paused.
+       `hooks/__tests__/use-player-pool.test.ts` (new, on react-test-renderer) pins both the
+       hold while mounted and the new hold after `releasePool()`. Proved on the phone twice.
+  - **Picture-in-picture's shape** (the owner, 2026-12-04: the floating window was
+    landscape). iOS sizes the window from the video's own picture (`AVPlayerViewController`'s
+    picture-in-picture, which `expo-video` leaves alone): the stand-in stream is 1920 × 1080
+    (`videoTrack.size` read on the phone) in a 414 × 896 card view, so its window is wide,
+    and a 9:16 episode's is tall. Shown on the phone with NASA's public-domain Moon clip
+    (1080 × 1920, 4 min 52 s) answered for `playback` through a layer over the stand-in,
+    started from the PC: the owner saw a tall window. Nothing in the app to change; D10's
+    first upload shows it with a real episode.
+  - **Not verified by the recorder,** for D20's walk-through to take first, with a real
+    finger: a finger's hold (the native recognition of the long press inside
+    `Gesture.Exclusive(doubleTap, tap, hold)`), a finger's drag of the line against the
+    list's swipe, a real Airplane Mode, and VoiceOver's speech. The owner reported the hold,
+    the drag and picture-in-picture as working in the first pass, but the phone's log holds
+    no 2× rate, no seek and no offline moment from any of three passes (the app's `AppState`
+    never saw Control Center open while Watch was in front), and the owner skipped the last
+    pass. From the PC, the long press fed to Gesture Handler's JavaScript receiver as its
+    native recogniser reports an active press ran 2× and back three times, so the engine
+    behind the finger is proven.
+  - **The app restarted twice** during the owner's Settings steps: iOS killed the development
+    build in the background, and a cold start calls the real `playback`, which isn't
+    deployed until D09, so every card read "Couldn't load this episode." until the stand-in
+    was back. The recorder's memory went with each restart; a copy in AsyncStorage was kept
+    afterwards (the phone notes).
+  - **Found, not changed:**
+    - The failed feed shows after about 23.5 s: TanStack's default retries (two, at 1 s and
+      2 s) on each of the two catalogue queries, three requests each. The loading state
+      stands meanwhile.
+    - The held order appends a series new to the catalogue after the last card (the four
+      test series arrived A, B, C, D on the running screen, then B, D, C, A on a fresh
+      build), as Part A asks.
+    - `episode_left_early` fires on every move away, a move within a second of the start
+      included (`percent` 0).
+    - The catalogue broadcast reached the phone as the test data was inserted, and the feed
+      refreshed without a reload.
+    - A card's accessibility action runs when called on a card off screen (a probe liked the
+      neighbour): VoiceOver can't reach one (`accessibilityElementsHidden`), so no change.
+  - **Gates after the fixes:** `typecheck` and `lint` clean; 492 tests in 41 suites (490 in
+    40 before: `use-player-pool` is new).
+  - **Committed and pushed** on 2026-12-04 at the owner's approval: four commits on
+    `micro-drama` (D19's revised page with D21's line; the feed, the overlay, the rail,
+    likes and the focus hook with their tests and the design-system guide; this entry,
+    with the phone notes of 2026-12-04; D20's revised page with D29's line, the series
+    README's D19 and D20 rows and this file's `VideoView`, `expo-haptics`, SVG and toggle
+    lines, as its own commit). The dashboard had nothing to commit. Both `main`s are
+    untouched. D09's and D10's revised pages stay uncommitted: they are other sessions'
+    work.
 
 ---
 
