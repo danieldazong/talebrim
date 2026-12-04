@@ -93,11 +93,11 @@ item only when the owner says it is done, and date it in the Decisions log.
 The iPhone comes first: the owner tests every app prompt on it (2026-12-02).
 
 1. **Apple:** enrolled in the Apple Developer Program as Nouvrix LLC (the owner,
-   2026-12-02). Next: the Team ID to the agent (Membership details; not a secret), the
-   iPhone registered with `eas device:create` and Developer Mode on, Clerk's iOS entry
-   (Native applications: the Team ID and `com.talebrim.app`), and the push key when EAS
-   offers it at the first iOS build (D18). Then the private email relay for Sign in with
-   Apple (D25).
+   2026-12-02); the iPhone registered, Developer Mode on and the push key made at the first
+   iOS build the same day (Decisions — 2026-12-02, "The iPhone's development build"). The
+   Team ID is in D18's build log (`LVY2G93JM5`; not a secret). Next: Clerk's iOS entry
+   (Native applications: the Team ID and `com.talebrim.app`) before D25, then the private
+   email relay for Sign in with Apple (D25).
 2. **Supabase:** Pro with Small compute, before D17's phone tests (architecture § 19.1).
 3. **Cloudflare:** an account with Stream turned on (D09).
 4. **The first test series:** its videos, posters and captions, uploaded through the
@@ -154,13 +154,20 @@ secret runs in a Supabase Edge Function, in the dashboard repository.
 - **`expo-symbols`** draws every icon through `Icon` since D16 (design § 7). **`@expo/ui`**
   is installed and unused until the screens put it to work (design § 16).
 
-**Arriving, all in D18's one build** (approved by the owner on 2026-12-02): `expo-video`,
-`expo-haptics`, `expo-apple-authentication` (iOS), `expo-clipboard`, and
-`@posthog/react-native-plugin` with `posthog-react-native` at the version it needs.
+**Added in D18's build (2026-12-04; approved by the owner on 2026-12-02):**
+- **`expo-video`:** the pool (`lib/video/pool.ts`) is the only module that makes a player:
+  `createVideoPlayer(null)`, sources through `replaceAsync` only (never `replace`), one
+  player to one view, released at sign-out and when no screen holds the pool. The lab is
+  the only screen that renders a `VideoView` until D19.
+- **`expo-haptics`** (D19), **`expo-apple-authentication`** (D25) and **`expo-clipboard`**
+  (D23) are installed and unused until their prompts.
+- **`@posthog/react-native-plugin` 3.0.0** with `posthog-react-native` 4.90.1 (5.0 is a new
+  major for D30 to read). Its push capture is off (`lib/analytics.ts`, and `app.json`'s
+  `com.posthog.posthog.CAPTURE_PUSH_NOTIFICATION_OPENED`): never a push token to PostHog.
+  Native crash capture is opt-in and waits for D30.
 
-**Leaving:** `expo-audio`, its patch and its `buildFromSource` entry, `expo-keep-awake`
-(`keepScreenOnWhilePlaying` replaces it), and `patch-package` if no patch remains (D16 and
-D18).
+**Gone with D18:** `expo-audio`, its patch and `buildFromSource` entry, `patch-package`,
+and `expo-keep-awake` (`keepScreenOnWhilePlaying` replaces it).
 
 **Not in v1:** rewarded ads (`react-native-google-mobile-ads`) are v2.
 
@@ -815,11 +822,13 @@ for SDK 58, and Apple allows only the latest Expo Go on a device.
 - **On the iPhone:** open Talebrim, allow Local Network, and tap the PC under Development
   servers (or enter `http://<the PC's Wi-Fi IPv4>:8081`). The phone and the PC must be on
   the same Wi-Fi.
-- **Rebuild only when native code changes** (D18 is next): the owner runs
-  `$env:EAS_NO_VCS=1; npx eas-cli build --profile development --platform ios` in their own
-  terminal and types the Apple login there. EAS keeps the distribution certificate, the
-  ad hoc profile (the owner's iPhone XR) and the push key. A new device needs
-  `npx eas-cli device:create` and a rebuild.
+- **Rebuild only when native code changes** (D18's build of 2026-12-04 is the current one,
+  with every approved native library): the owner runs
+  `$env:EAS_NO_VCS=1; npx eas-cli@latest build --profile development --platform ios` in
+  their own terminal and types the Apple login there (`@latest`: npx's cached `eas-cli` is
+  23.2.0). EAS keeps the distribution certificate, the ad hoc profile (the owner's iPhone
+  XR) and the push key. A new device needs `npx eas-cli@latest device:create` and a
+  rebuild.
 - Google sign-in returns to `talebrimapp://sso-callback`, already on Clerk's allowlist.
 
 **Learned on 2026-10-06 (the owner's iPhone, in Expo Go):**
@@ -926,6 +935,37 @@ for SDK 58, and Apple allows only the latest Expo Go on a device.
 - **`useAuth().isLoaded` reads false for a moment at every sign-in and sign-out** (clerk-js
   sets the session to `undefined` first): never unmount anything on it
   (`useClerkLoaded()`).
+
+**Learned on 2026-12-04 (D18's walk-through, the player on the new build):**
+- **A second Metro beside another session's.** Port 8081 was held by a Metro from
+  2026-12-03 (an older `node_modules`), so this one ran on 8082: `--port 8082`, the QR code
+  with `%3A8082`, the target on `127.0.0.1:8082/json/list`, the origin
+  `http://<the PC's Wi-Fi IPv4>:8082`.
+- **A recorder in the app reads what the checklist asks.** A 250 ms poll of the pool's
+  three players (key, status, playing, muted, rate, time, buffer), `AppState`,
+  `onlineManager` and the route, logged on change and copied to a file every 3 seconds
+  from the PC. The owner then reports only what needs ears or eyes.
+- **Picture-in-picture starts from the PC:** the `VideoView` fiber's
+  `stateNode.startPictureInPicture()` while the app is in front (and `stop…` ends it).
+  `Linking.openURL("music://")`, or an https address, opens another app over ours with the
+  floating window up; once the app came back to the front by itself a second later, so the
+  owner did that step by hand. The owner's Music app holds no song (Control Center's tile
+  played nothing): the sound to use is Safari on Apple's stream address.
+- **`playbackRate` on iOS sets AVPlayer's `rate`, so any rate above 0 plays:** a reset to
+  1 on a paused neighbour started it. Set it only when it differs, then pause.
+- **A lib edit doesn't always reload the app:** once the recorder survived an edit to
+  `pool.ts`, so the old code was still running. Check the recorder is gone (or a
+  `Bundled` line in Metro) before trusting a change; else `Page.reload`.
+- **A `Page.reload` with a `VideoView` mounted** logged `NotFoundException: Unable to find
+  the native shared object` once: a reload artefact, not seen in use.
+- **Read drawn text by fixed strings only.** A probe that printed the Profile screen's
+  lines printed the owner's name and address once. The same for anything saved: the
+  account switch kept the owner's Clerk id in a scratch file, deleted at the end.
+- **The new build read the notification permission as "can ask"** although the last build
+  had it granted: "Notify me" raised the system prompt, the owner tapped Allow, and the
+  `push_tokens` row followed.
+- **NetInfo didn't report Airplane Mode:** `onlineManager` stayed online through a
+  70-second cut while the player stalled and resumed on its own (for D19's offline state).
 
 ### The Android phone
 
@@ -1087,7 +1127,13 @@ Lessons from the read-and-listen app that still bite. Each points to its full en
   `npx npm@11.12.1 install --package-lock-only`. `.easignore` repeats `.gitignore` and
   adds `.claude/`, `.agents/`, `.commandcode/` (Windows symlinks EAS can't copy) and
   `material/`. Keep the splash plugin's `image`: without it Android's build fails at
-  resource linking. (Decisions — 2026-09-25, "Development build".)
+  resource linking. Since D18 it sits in the plugin's `android` block, so iOS's launch
+  screen is plain `bg` (design § 10.1) and Android keeps the logo until D34. Run
+  `npx eas-cli@latest`: npx's cached `eas-cli` is 23.2.0 (27.11.0 is current). A
+  `503 Service Unavailable` printed after "Computed project fingerprint" means the reply
+  was lost, not the build: `eas-cli build:list` showed it running (2026-12-04), so check
+  there before running the command again. (Decisions — 2026-09-25, "Development build";
+  2026-12-04, "D18 as built".)
 - **The GitHub repos are public.** Everything committed is readable by anyone and stays in
   history. No personal email address and no secret goes in a commit; commits are authored
   as the placeholder address in the global git config. Before every push, check what will
@@ -2579,6 +2625,212 @@ New entries go under a dated heading after the last one. A Decisions entry dated
     phone notes of 2026-12-03 and 04). The dashboard had nothing to commit. Both `main`s
     are untouched. D09's and D10's revised pages stay uncommitted: they are other
     sessions' work.
+- **D18 as built.** Run on 2026-12-04 at the owner's "Implement it", as reviewed the same
+  day (`prompts/drama/D18 — The player engine and the new development builds.md`). App
+  code, `package.json`, `app.json` and one iOS development build; no database or function
+  change. D18 went before D09, D10 and D12, on Apple's stand-in streams (the page's first
+  call); the owner flipped none of the calls. The three signed-playback checks (13–15)
+  wait for D09.
+  - **Part A, the libraries.** Removed: `expo-audio` 57.0.5, `expo-keep-awake` 57.0.2
+    (it stays in `node_modules` as `expo`'s own dependency), `patch-package` 8.0.1 with its
+    13 dependencies, `patches/expo-audio+57.0.5.patch` and the folder, the `postinstall`
+    script, the `expo.autolinking` block and the `expo-audio` plugin entry. Installed in one
+    `npx expo install`: `expo-video` 57.0.5, `expo-haptics` 57.0.3,
+    `expo-apple-authentication` 57.0.2, `expo-clipboard` 57.0.2,
+    `@posthog/react-native-plugin` 3.0.0 and `posthog-react-native` 4.90.1 (from 4.77.1;
+    `@posthog/core` 1.55.2 → 1.71.0, `@posthog/types` 1.412.4 → 1.428.1). The lock,
+    rewritten with npm 11.12.1: 5 packages added, 15 removed, 3 changed, nothing else (72
+    lines in, 214 out; the root's `hasInstallScript` gone); a second rewrite changed
+    nothing. `app.json`: `["expo-video", { "supportsPictureInPicture": true }]`,
+    `"expo-apple-authentication"`, the splash's `image` moved into its `android` block,
+    the `ios` block kept, and one new `infoPlist` key (below). `expo-doctor` 21 of 21: the
+    `expo-asset` note went with `expo-audio`.
+  - **The introspections** (both in the scratchpad at the build): iOS keeps the bundle id,
+    `aps-environment`, the Sign in with Apple entitlement (there since 2026-12-02 from
+    `@clerk/expo`'s plugin; `expo-apple-authentication` writes the same) and
+    `ITSAppUsesNonExemptEncryption: false`; `UIBackgroundModes` is `["audio"]` again, now
+    from the picture-in-picture option; no microphone string; dark, portrait, iPhone only;
+    the launch storyboard lost its image view and constraints (the plugin leaves the
+    unused `SplashScreenLogo` resource entry, and its cached storyboard colour reads white
+    while the colour set it writes is `#150E1F`: the phone showed plain `bg`);
+    `CFBundleAllowMixedLocalizations: true` arrived with `expo-apple-authentication`.
+    Android: no `expo-audio` service, no `FOREGROUND_SERVICE`, `_MEDIA_PLAYBACK` or
+    `MODIFY_AUDIO_SETTINGS` (its permissions are `INTERNET`, `SYSTEM_ALERT_WINDOW`,
+    `VIBRATE` and the two removed), the main activity has
+    `android:supportsPictureInPicture`, the splash keeps its image; nothing else changed.
+  - **PostHog, found at the install and changed:** with the plugin installed,
+    `posthog-react-native` 4.90 registers the phone's push token with PostHog and sends
+    its own `$push_notification_opened` (which `before_send` never sees), both on by
+    default. `lib/analytics.ts` sets `capturePushNotificationSubscriptions` and
+    `capturePushNotificationOpened` false (the test pins them), and `app.json` carries
+    `com.posthog.posthog.CAPTURE_PUSH_NOTIFICATION_OPENED: false`, PostHog's own key that
+    keeps posthog-ios 4.2's launch hook out of the notification delegate: the one
+    `infoPlist` entry beyond the page's. `@posthog/core` 1.71 no longer hands `before_send`
+    null, so the function is typed on its return. Native crash capture is untouched (D30).
+  - **Part B, the engine** (every *proposed* name kept):
+    - `lib/video/tokens.ts`: `getPlayback(ids)` (distinct ids, in order asked, batches of
+      `PLAYBACK_BATCH_SIZE` 10, a call in flight shared, a 15-second timeout),
+      `prefetchPlayback(ids)`, `refreshPlayback(id)`, `clearPlaybackCache()` and
+      `setPlaybackViewer(id | null)`; `PlaybackError` with `failure` `unauthorized` (401,
+      never asked again as a guest), `network`, `server` or `malformed`. The answer is read
+      as untrusted: a playable episode needs an https `hls_url` and an `expires_at` that
+      parses, a bad thumbnail or caption entry drops only itself, a locked or unavailable
+      one never carries a URL, an unknown status is `unavailable`. Only playable answers
+      are kept, until 10 minutes before `expires_at` (`URL_REFRESH_MARGIN_MS`); a clear
+      bumps a generation, so an answer to an older call is never kept. Logs hold counts
+      and codes.
+    - `lib/video/rules.ts`: `roleIndices()`, `assignPlayers()` (a permutation: a player
+      keeps the item a role still wants, the rest take the rest, the role on screen first),
+      `bufferOptionsFor(role, dataSaver)` (whole objects: the player on screen 30 s ahead,
+      a neighbour 5 s; 10 and 2 with the data saver; Android's `minBufferForPlayback` at
+      most the forward buffer; `waitsToMinimizeStalling` on; `// TODO(settings)` where
+      the quality cap goes), `needsFreshUrl()`, `playerErrorAction()` (one refresh, then
+      `fail`).
+    - `lib/video/quality.ts`: `beginQuality()`, `recordFirstFrame()` (the first only),
+      `recordStatus()` (loading before the first frame is the start, after it a stall;
+      `idle` or `readyToPlay` ends one; an error's text loses any address or token),
+      `recordTime()` (the picture moving on by more than 0.25 s ends a stall too),
+      `summarizeQuality()`. `// TODO(playback-quality)` sits in the pool where an item
+      leaves the screen with its numbers.
+    - `lib/video/pool.ts`: `holdPool()` (the three players from `createVideoPlayer(null)`
+      on the first hold, `doNotMix`, `keepScreenOnWhilePlaying`, no loop; the last to let
+      go releases them), `releasePool()`, `subscribePool()` and `getPoolSnapshot()`
+      (players and keys by role, `failed`), `showItems(items, active)`, `setPlaying()`,
+      `setPlaybackRate()`, `firstFrameRendered()`, `refreshCurrent()` (Try again and the
+      lab's forced refresh, through the error path), `readPool()` and `qualityOf()` for
+      the lab. Only `current` is unmuted and plays; the neighbours are paused and muted,
+      with `timeUpdate` every 0.5 s on the current player only. A player error gets one
+      fresh source at the same second (after `onlineManager` says online), a second is the
+      error state. `hooks/use-player-pool.ts` holds the pool for a screen.
+    - `store/player-settings-store.ts`: `usePlayerSettingsStore`, key
+      `talebrim.store.player-settings`, version 1, `partialize`, `migrate` and `merge`
+      through `readPlayerSettings()` (each saved value kept only when it is what it should
+      be), registered with the hydration gate from `app/_layout.tsx`; the defaults
+      `autoplayNext` on, `dataSaver` off, `captionsOn` on, `captionSize` `medium` (of
+      `CAPTION_SIZES`: `small`, `medium`, `large`, `extra_large`), `pictureInPicture` on;
+      one `update(changes)`. Never cleared at sign-out.
+    - Sign-out and sign-in: `useSignOut()` and the deletion path call `releasePool()`
+      first; `clearUserScopedState()` clears the URL cache with the query cache;
+      `AuthedQueryProvider` calls `setPlaybackViewer(userId ?? null)` as it renders (the
+      effect would run after a screen's), so a guest's answers never serve the account.
+    - `app/player-lab.tsx` (`/player-lab`), owner-only through `useIsDeveloper()`, inside
+      the age check's and the signed-in guards, linked from the probe's "Player lab"
+      button: Apple's three HLS examples as three entries (never through `tokens.ts`),
+      and with D09 the first published series' first three episodes through `getPlayback()`;
+      one full-screen `VideoView` (`nativeControls={false}`, `contentFit="cover"`,
+      `surfaceType="textureView"`, picture-in-picture props from the store); Previous,
+      Play/Pause and Next; chips 2×, Data saver, Picture in picture and Fresh source; one
+      line per entry read every 500 ms (status, role, player status, seconds buffered,
+      first frame, stalls, fresh sources, caption URLs, the video and subtitle tracks,
+      the error); "picture in picture" in the header while the floating window is up. The
+      route types were regenerated with the CLI's own module.
+  - **Gates:** typecheck and lint clean; 468 tests in 38 suites (405 in 33 before: `rules`,
+    `quality`, `tokens`, `pool` and `player-settings-store` are new; `analytics` pins the
+    PostHog switches). Both exports, one at a time: `ExpoVideo` in both, `ExpoAudio` and
+    `ExpoKeepAwake` in neither. `rg` finds no `expo-audio`, `expo-keep-awake`,
+    `patch-package` or `buildFromSource` in `package.json`, `app.json` or `src`.
+  - **Part C, the build:** EAS build `8635ffdf-87ed-4cd1-87a7-6eb227e71c87`, created
+    13:11:04 UTC, finished 13:19:31, on `macos-tahoe-26.5-xcode-26.6` with Xcode 26.6
+    (17F113): `npm ci` added 1,331 packages, `expo doctor` 21 of 21, no "Applying patches"
+    line, `ExpoVideo` compiled (its dSYM is in the archive), `posthog-ios` 4.2.8 resolved
+    by Swift Package Manager beside Clerk's packages with no "damaged project", the ad
+    hoc profile `[expo] com.talebrim.app AdHoc 1796220636413` for Team ID `LVY2G93JM5`,
+    the credentials reused with no Apple login asked. The owner's terminal printed `503
+    Service Unavailable` after the upload, but the build had been created and was running
+    (`build:list`); nothing was run again. Installed on the iPhone XR from the build's page;
+    the app loaded over the second Metro (port 8082) and read `ExpoVideo`, `ExpoHaptics`,
+    `ExpoClipboard`, `ExpoAppleAuthentication` and `PosthogReactNativePlugin` present,
+    `ExpoAudio` absent, version 1.0.0 build 1, `executionEnvironment` bare.
+  - **Fixed at the walk-through** (each with a test that failed before it):
+    1. A neighbour played: `playbackRate = 1` on a paused player starts it on iOS
+       (`expo-video` sets AVPlayer's `rate`). The speed is set only when it differs, then
+       the pause; a speed change on a paused item keeps it paused.
+    2. A jump reused the player on screen, whose old picture and sound ran on until the
+       new item loaded: it pauses before `replaceAsync`.
+    3. A player iOS paused at leaving stayed paused on return: the pool listens to
+       `AppState` and plays the item on screen on `active` while the screen still wants it
+       playing (settled at the build: § 7.6 says leaving pauses and nothing of the
+       return; D19 may flip it). Seen at 14:56:41 and 15:03:12.
+  - **The iPhone** (the XR on build `8635ffdf`, over Metro, driven from the PC; the
+    developer account signed in by ticket with the owner's "done, yes"; the owner did the
+    Home button, Control Center, the silent switch, the Safari tap and the cold start).
+    Development-mode numbers, on the owner's Wi-Fi against Apple's CDN:
+    1. The lab opened from the probe; the first stand-in's first frame came 6,483 ms after
+       the open (4,781 and 3,305 ms at later opens).
+    2. Twenty swaps, twice (40 in all): no error, three distinct players after every swap,
+       the neighbours always muted and paused, the one on screen playing. From the press
+       to the first frame: a preloaded neighbour already `readyToPlay`, median 198 ms
+       (163–266 ms, one outlier of 5,499 ms); a neighbour still loading, median 2,749 ms;
+       a jump to an item no player held, median 4,951 ms (2.5–6.0 s). § 5.3's 300 ms
+       holds for a neighbour that has buffered; this CDN takes 2–6 s to a first frame
+       from cold.
+    3. 2×: the rate 2, 4.0 s of picture in 2.0 s, the voices at their pitch (the owner).
+    4. Airplane Mode: the buffer (20 s ahead) drained in 33 s, the picture froze at
+       360.2 s for 43 s, then carried on from 360.3 s with no fresh source once the
+       connection returned. The Wi-Fi itself dropped twice during the afternoon (23 s at
+       197.9 s, 8 s at 470 s), each time resumed the same way.
+    5. Leaving with picture-in-picture off: paused at 245.4 s and stayed. With it on: the
+       picture went on in the floating window (190 → 213 s in the background) and came
+       back into the app; the floating window also started from the PC.
+    6. Headphones: not verified (the owner has none at hand).
+    7. Safari's player starting paused ours in the floating window (15:01:24); back in the
+       app ours played on and Safari's stopped (the owner). Control Center's tile had
+       done nothing: the Music app holds no song.
+    8. The silent switch: the sound kept playing (the owner).
+    9. The screen stayed on through two 11-minute stretches of playing with Auto-Lock at
+       1 minute (the app active and the recorder running throughout).
+    10. The launch screen after a cold start: plain dark, no logo, no text (the owner).
+    11. PostHog: the dashboard's personal key can't read events (403 on `/api/projects/`
+        and on `@current`). The client's own `flush()` of two real events (the alerts
+        sheet closing) was accepted by PostHog, its queue 2 → 0, which is the SDK's own
+        word that the send landed; the owner can confirm in PostHog's Activity.
+    12. Put back: the developer account out through the app's own sign-out order, the
+        everyday account in by ticket, "Notify me" in the alerts sheet (the permission
+        read "can ask" on the new build; the owner tapped Allow on the system prompt),
+        alerts on, one `ios` row in `push_tokens` for that account (15:13 UTC), the
+        player settings at their defaults, every recorder removed.
+    13–15. Wait for D09 (`playback` isn't deployed; Cloudflare's keys are empty).
+  - **§ 7.10, item by item.** 1: not this page (no MP4; v1.1's). 2: the fallback exists:
+    `availableSubtitleTracks` lists two English tracks per stand-in ("English CC", the
+    default, and "English"), `subtitleTrack` null since nothing selects one; Cloudflare's
+    with D09. 3: SDK 57 can't choose a track or cap the bitrate (`videoTrack` is
+    read-only): `availableVideoTracks` lists each ladder (eight AVC renditions from 270p
+    at 0.5 Mbps to 1080p at 8 Mbps; the HEVC example nine AVC and nine HEVC), and
+    `videoTrack` showed 360p at 922 kbps on the player on screen and 234p at 341 kbps on
+    the preloaded neighbour; the cap is D29's, likely a Cloudflare URL option that
+    `playback` builds. 4 and 7: Android (D32a). 5: picture-in-picture works on iOS with
+    `UIBackgroundModes: ["audio"]` as the plugin's option sets it; without it, untested.
+    6: another app's sound pauses it, yes; headphones, not verified.
+  - **Found, not changed:** `quality.ts` counts a seek as a stall (a seek passes through
+    `loading`): D30's to refine. NetInfo didn't report Airplane Mode (`onlineManager`
+    stayed online through the cut), which the pool's offline wait and the screens' offline
+    states rely on: for D19's review. The introspection's cached storyboard colour (above).
+    In Metro's log: five "Cannot find native module 'ExpoVideo'" from the old build
+    opening the new Metro before the install; "Should not already be working" three times
+    from a Fast Refresh of the lab mid-render; the `NotFoundException` after an inspector
+    reload (the phone notes); Realtime's `CHANNEL_ERROR` lines and one `[alerts] sync
+    failed` during Airplane Mode, all expected.
+  - **Two slips, the agent's:** a probe printed two Profile strings (the owner's name and
+    address) once in its output, and the account switch kept the owner's Clerk id in a
+    scratch file until the end (deleted). The phone notes carry both rules.
+  - **Left on the phone:** a Safari tab on Apple's stream address, and the Music app
+    opened once. In the repository: the second Metro (port 8082) keeps running for the
+    phone; the one on 8081 is another session's.
+  - **New strings, copy for the owner's review** (all development words, for the owner's
+    lab alone; D19 and D20 write the viewer's): the probe's "Player lab"; in the lab
+    "Player lab", "nothing to play", "{n} of {m}", "picture in picture", "Previous",
+    "Play", "Pause", "Next", "2×", "Data saver", "Picture in picture", "Fresh source",
+    "Close", "Apple fMP4", "Apple TS", "Apple HEVC", "Episode {n}", "Episode", "stand-in",
+    "buffered {n} s", "first frame {n} ms", "stalls {n} ({n} ms)", "fresh sources {n}",
+    "caption URLs {n}", "video …", "subtitles …", "none", "tracks not read yet",
+    "error …", "Test series: …", and the one error state "Couldn't play this video." with
+    "Try again".
+  - **Committed and pushed** on 2026-12-04 at the owner's approval: four commits on
+    `micro-drama` (D18's revised page with the series README's D18 rows; the libraries,
+    the lock, `app.json` and PostHog's switches; the engine, the store, the lab and the
+    sign-out order; this entry with the phone notes). The dashboard had nothing to commit.
+    Both `main`s are untouched. D09's and D10's revised pages stay uncommitted: they are
+    other sessions' work.
 
 ---
 
