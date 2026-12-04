@@ -4,6 +4,7 @@ import { resetAnalytics } from "@/lib/analytics";
 import { setFreeReaderPreview } from "@/lib/dev-preview";
 import { QUERY_CACHE_PREFIX, queryClient } from "@/lib/query-client";
 import { logOutBilling } from "@/lib/revenuecat";
+import { clearPlaybackCache } from "@/lib/video/tokens";
 import {
   ONBOARDING_STORAGE_KEY,
   useOnboardingStore,
@@ -21,12 +22,15 @@ import { UPDATES_STORAGE_KEY, useUpdatesStore } from "@/store/updates-store";
  * This is the ONLY place that erases per-user local state. Sign-out and the
  * dev clear-storage button (prompt 07 step 9) both call this — do not add a
  * second implementation. D16 retired the player, the parity queue and the
- * downloads from it; D18 and D21 add the player pool and the progress
- * writer's state (architecture § 8.8).
+ * downloads from it; D21 adds the progress writer's state (architecture
+ * § 8.8). The player pool is released before the sign-out starts
+ * (`useSignOut()`).
  *
  * Cleared (user-scoped):
  *  - the persisted TanStack Query cache, every user's bucket
  *    (`QUERY_CACHE_PREFIX.*` in AsyncStorage, plus the in-memory client)
+ *  - the playback URL cache (`clearPlaybackCache()`, D18): this account's
+ *    signed URLs, in memory only
  *  - the persisted `onboarding` Zustand slice — `hasCompletedOnboarding` and
  *    `selectedGenres` are per-account choices; the next person on this
  *    device must not inherit the previous account's genres
@@ -53,12 +57,15 @@ import { UPDATES_STORAGE_KEY, useUpdatesStore } from "@/store/updates-store";
  *  - the analytics opt-out: signing out must never switch analytics back on
  *  - the `device` store's age check (architecture § 8.8): asked once per
  *    phone, never again at a sign-out
+ *  - the `player-settings` store (D18): autoplay, the data saver, captions
+ *    and picture-in-picture are this phone's
  */
 export async function clearUserScopedState(): Promise<void> {
   // In-memory first, and unconditionally: a storage failure below must
   // never leave the previous account's rows or onboarding state live in
   // memory, even if the disk write can't be cleared.
   queryClient.clear();
+  clearPlaybackCache();
   resetAnalytics();
   logOutBilling();
   useSearchStore.getState().clear();

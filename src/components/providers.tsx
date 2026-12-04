@@ -14,14 +14,17 @@ import {
 import { identifyBillingReader, onEntitlementChange } from "@/lib/revenuecat";
 import { syncServerPlan } from "@/lib/server-plan";
 import { setClerkTokenGetter } from "@/lib/supabase";
+import { setPlaybackViewer } from "@/lib/video/tokens";
 
 /**
- * Bridges Clerk into the four things that need it:
+ * Bridges Clerk into the five things that need it:
  *  - the Supabase singleton's `accessToken` callback
  *  - the analytics identity, the Clerk user id and nothing else about them
  *  - RevenueCat's App User ID, the same Clerk user id, so a subscription,
  *    every `unlocks` row and every reader table key off one id
  *  - the persisted Query cache key, namespaced by user id
+ *  - the playback URL cache (`lib/video/tokens.ts`), cleared whenever the
+ *    account changes (D18)
  *
  * Must render INSIDE ClerkProvider (it calls useAuth).
  */
@@ -37,6 +40,14 @@ export function AuthedQueryProvider({ children }: { children: ReactNode }) {
   // token — and RLS answers that with an empty list, not an error, which
   // then gets cached as "no books".
   setClerkTokenGetter(getToken);
+  // The playback URLs answer for one viewer: a guest's never serve the
+  // account that signs in, nor one account's another (architecture § 8.8).
+  // Since D17 the app stays mounted through a sign-in, so this follows the
+  // account rather than a remount, and it runs during render for the reason
+  // above: a screen's effect asking for the next episode runs before this
+  // provider's would. The episode on screen plays on; the next is asked for
+  // again.
+  setPlaybackViewer(cacheUserId);
   useEffect(
     () => () => {
       setClerkTokenGetter(null);

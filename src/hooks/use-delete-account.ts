@@ -11,6 +11,7 @@ import { confirmDestructive } from "@/lib/confirm";
 import { DELETE_PROBLEMS, deleteAccountMessage, deleteOutcome, type DeleteOutcome } from "@/lib/profile";
 import { clearUserScopedState } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
+import { releasePool } from "@/lib/video/pool";
 
 /** How long deletion waits for queued analytics to reach PostHog first. */
 const DELETE_FLUSH_MS = 2_000;
@@ -84,6 +85,8 @@ export function useDeleteAccount() {
     // it again. A new anonymous id counts the deletion without a person.
     resetAnalytics();
     track("account_deleted", {});
+    // The sign-out order's first step (architecture § 8.8), as `useSignOut()`.
+    releasePool();
     try {
       await signOut();
     } catch (error) {

@@ -1,0 +1,471 @@
+// The three-player pool (architecture § 7.2, § 7.3; D18): previous, current
+// and next, around the card on screen. No React, no hooks, no JSX (AGENTS.md
+// § lib/), so listeners are added with `addListener` and removed by hand.
+//
+// - Three players from `createVideoPlayer(null)`, made when a screen first
+//   holds the pool (`hooks/use-player-pool.ts`) and released with
+//   `release()` when none does, and first at sign-out (`releasePool()`,
+//   § 8.8). Expo's page: it is "your responsibility to call the release()
+//   method".
+// - Sources go in with `replaceAsync` only: `replace` "can block" iOS's UI
+//   thread and "will be deprecated".
+// - Moving forward or back rotates the roles (`assignPlayers()`): no player
+//   reloads what it already holds, and each serves one role, so a player is
+//   never handed to two views.
+// - Only `current` is unmuted and plays, so one player is ever heard (design
+//   § 12.1, item 14). Its neighbours buffer a few seconds, paused and muted.
+// - `doNotMix`: playing pauses another app's sound, and another app's pauses
+//   ours. `keepScreenOnWhilePlaying` keeps the screen awake while one plays.
+// - A player error gets one fresh source, loaded at the same second; a second
+//   error is the screen's error state. With no network, the fresh source waits
+//   for `onlineManager` (§ 6.6, item 5; § 7.8).
+import { onlineManager } from "@tanstack/react-query";
+import { createVideoPlayer, type VideoPlayer, type VideoPlayerStatus, type VideoSource } from "expo-video";
+import { AppState, type NativeEventSubscription } from "react-native";
+
+import {
+  beginQuality,
+  recordFirstFrame,
+  recordStatus,
+  recordTime,
+  summarizeQuality,
+  type QualityRecord,
+  type QualitySummary,
+} from "@/lib/video/quality";
+import { assignPlayers, bufferOptionsFor, playerErrorAction, POOL_ROLES, roleIndices, type PoolRole } from "@/lib/video/rules";
+import { usePlayerSettingsStore } from "@/store/player-settings-store";
+
+/** One item the pool can play. */
+export type PoolItem = {
+  /** Its name in the pool: an episode id, or one of the lab's entries. */
+  key: string;
+  source: VideoSource;
+  /**
+   * A fresh source after a player error: for an episode, one fresh `playback`
+   * call (`refreshPlayback()`). Null when there is nothing to play.
+   */
+  refresh: () => Promise<VideoSource | null>;
+};
+
+/** What a screen draws from the pool. */
+export type PoolSnapshot = {
+  /** Each role's player; null for every role while no screen holds the pool. */
+  readonly players: Readonly<Record<PoolRole, VideoPlayer | null>>;
+  /** The key of the item each role holds. */
+  readonly keys: Readonly<Record<PoolRole, string | null>>;
+  /** The item on screen failed again after its fresh source: the screen's error state. */
+  readonly failed: boolean;
+};
+
+/** One player as the owner's lab shows it (`app/player-lab.tsx`). */
+export type PlayerReading = {
+  role: PoolRole;
+  key: string | null;
+  player: VideoPlayer;
+  status: VideoPlayerStatus;
+  refreshes: number;
+  failed: boolean;
+};
+
+type Slot = {
+  readonly player: VideoPlayer;
+  readonly subscriptions: { remove: () => void }[];
+  item: PoolItem | null;
+  /** Bumped by each load: work begun for an older one stops when it sees the change. */
+  load: number;
+  /** The load's `replaceAsync` has finished. */
+  loaded: boolean;
+  status: VideoPlayerStatus;
+  /** Fresh sources this load has had. */
+  refreshes: number;
+  /** The load a recovery is under way for. */
+  recovering: number | null;
+  failed: boolean;
+  /** Where the picture was: a fresh source resumes here. */
+  lastTime: number;
+  /** Ends a recovery's wait for a connection. */
+  stopWaiting: (() => void) | null;
+  /** Measured while the slot is current. */
+  quality: QualityRecord | null;
+};
+
+/** How often the player on screen reports its time: a fresh source resumes within the same second. */
+const TIME_UPDATE_SECONDS = 0.5;
+
+const NO_ROLES: Readonly<Record<PoolRole, null>> = { previous: null, current: null, next: null };
+const RELEASED: PoolSnapshot = { players: NO_ROLES, keys: NO_ROLES, failed: false };
+
+let slots: Slot[] | null = null;
+let roles: Record<PoolRole, number> = { current: 0, next: 1, previous: 2 };
+let holds = 0;
+/** Bumped by each release: a hold taken before it has nothing left to let go of. */
+let epoch = 0;
+/** The screen wants the item on screen playing. */
+let playing = false;
+let stopSettings: (() => void) | null = null;
+let appStateSubscription: NativeEventSubscription | null = null;
+let snapshot: PoolSnapshot = RELEASED;
+const listeners = new Set<() => void>();
+/** The numbers of each item that left the screen, for the lab. */
+const measured = new Map<string, QualitySummary>();
+
+/**
+ * Holds the pool for a screen, making the three players on the first hold.
+ * The answer lets go: the last to let go releases them.
+ */
+export function holdPool(): () => void {
+  if (slots === null) open();
+  holds += 1;
+  const heldIn = epoch;
+  let held = true;
+  return () => {
+    if (!held) return;
+    held = false;
+    // Released meanwhile, at a sign-out: nothing left to let go of.
+    if (heldIn !== epoch) return;
+    holds -= 1;
+    if (holds === 0) releasePool();
+  };
+}
+
+/**
+ * Stops and releases the three players: when no screen holds the pool, and
+ * first at sign-out (architecture § 8.8, `hooks/use-sign-out.ts`).
+ */
+export function releasePool(): void {
+  if (slots === null) return;
+  const released = slots;
+  slots = null;
+  holds = 0;
+  epoch += 1;
+  playing = false;
+  stopSettings?.();
+  stopSettings = null;
+  appStateSubscription?.remove();
+  appStateSubscription = null;
+  for (const slot of released) {
+    finishQuality(slot);
+    slot.load += 1;
+    slot.stopWaiting?.();
+    for (const subscription of slot.subscriptions) subscription.remove();
+    slot.player.release();
+  }
+  measured.clear();
+  publish();
+}
+
+export function subscribePool(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function getPoolSnapshot(): PoolSnapshot {
+  return snapshot;
+}
+
+/**
+ * Puts `items[active]` on screen and its neighbours either side. A player
+ * that already holds one of the three keeps it; the others load theirs.
+ */
+export function showItems(items: readonly PoolItem[], active: number): void {
+  if (slots === null) return;
+  const pool = slots;
+  const indices = roleIndices(active, items.length);
+  const wanted = (role: PoolRole): PoolItem | null => {
+    const index = indices[role];
+    return index === null ? null : (items[index] ?? null);
+  };
+  const before = pool[roles.current];
+  const beforeKey = before.item?.key ?? null;
+
+  roles = assignPlayers(
+    pool.map((slot) => slot.item?.key ?? null),
+    { previous: wanted("previous")?.key ?? null, current: wanted("current")?.key ?? null, next: wanted("next")?.key ?? null },
+  );
+  const after = pool[roles.current];
+  const moved = after !== before || (wanted("current")?.key ?? null) !== beforeKey;
+  if (moved) finishQuality(before);
+
+  // Before the loads, so each new item starts with its role's buffer.
+  applyRoles();
+  for (const role of POOL_ROLES) {
+    const slot = pool[roles[role]];
+    const item = wanted(role);
+    if ((slot.item?.key ?? null) !== (item?.key ?? null)) void load(slot, item);
+    // The same item: never reloaded, but its newest way to a fresh source is kept.
+    else if (item !== null) slot.item = item;
+  }
+
+  if (moved) after.quality = after.item === null ? null : beginQuality(Date.now());
+  playIfCurrent(after);
+  publish();
+}
+
+/** Plays or pauses the item on screen; an item still loading plays once it has. */
+export function setPlaying(play: boolean): void {
+  playing = play;
+  if (slots === null) return;
+  const current = slots[roles.current];
+  if (play) playIfCurrent(current);
+  else current.player.pause();
+}
+
+/** The speed of the item on screen. `preservesPitch` is on by default: voices keep their pitch. */
+export function setPlaybackRate(rate: number): void {
+  if (slots === null) return;
+  const current = slots[roles.current];
+  current.player.playbackRate = rate;
+  // On iOS a new speed also plays (`expo-video` sets AVPlayer's `rate`): an
+  // item that isn't playing stays paused.
+  if (!playing || !current.loaded || current.failed) current.player.pause();
+}
+
+/** The view's `onFirstFrameRender`: the end of time to first frame. */
+export function firstFrameRendered(player: VideoPlayer): void {
+  if (slots === null) return;
+  const current = slots[roles.current];
+  if (current.player === player && current.quality !== null) {
+    current.quality = recordFirstFrame(current.quality, Date.now());
+  }
+}
+
+/**
+ * One fresh source for the item on screen, at the same second, through the
+ * path a player error takes: Try again from the error state, or the lab's
+ * forced refresh.
+ */
+export function refreshCurrent(): void {
+  if (slots === null) return;
+  const current = slots[roles.current];
+  current.failed = false;
+  current.refreshes = 0;
+  publish();
+  void recover(current, current.load);
+}
+
+/** The three players as they are now: for the owner's lab. */
+export function readPool(): PlayerReading[] {
+  if (slots === null) return [];
+  const pool = slots;
+  return POOL_ROLES.map((role) => {
+    const slot = pool[roles[role]];
+    return {
+      role,
+      key: slot.item?.key ?? null,
+      player: slot.player,
+      status: slot.status,
+      refreshes: slot.refreshes,
+      failed: slot.failed,
+    };
+  });
+}
+
+/** An item's numbers: live while it is on screen, else from when it left. */
+export function qualityOf(key: string): QualitySummary | null {
+  const current = slots?.[roles.current];
+  if (current?.item?.key === key && current.quality !== null) return summarizeQuality(current.quality, Date.now());
+  return measured.get(key) ?? null;
+}
+
+function open(): void {
+  slots = [createSlot(), createSlot(), createSlot()];
+  roles = { current: 0, next: 1, previous: 2 };
+  playing = false;
+  // The data saver reaches the buffers at once (§ 6.10).
+  stopSettings = usePlayerSettingsStore.subscribe((state, previous) => {
+    if (state.dataSaver !== previous.dataSaver) applyRoles();
+  });
+  // Leaving the app pauses the item on screen, unless picture-in-picture
+  // carries it on (§ 7.6: `expo-video` pauses it natively). Coming back, it
+  // plays on from where it stopped while the screen still wants it playing
+  // (seen on the iPhone, D18: a player paused by iOS stayed paused).
+  appStateSubscription = AppState.addEventListener("change", (state) => {
+    if (state === "active" && slots !== null) playIfCurrent(slots[roles.current]);
+  });
+  applyRoles();
+  publish();
+}
+
+function createSlot(): Slot {
+  const player = createVideoPlayer(null);
+  player.audioMixingMode = "doNotMix";
+  // The default, written here because it is the app's one keep-awake (§ 7.6).
+  player.keepScreenOnWhilePlaying = true;
+  player.loop = false;
+  player.muted = true;
+  const slot: Slot = {
+    player,
+    subscriptions: [],
+    item: null,
+    load: 0,
+    loaded: false,
+    status: "idle",
+    refreshes: 0,
+    recovering: null,
+    failed: false,
+    lastTime: 0,
+    stopWaiting: null,
+    quality: null,
+  };
+  slot.subscriptions.push(
+    player.addListener("statusChange", ({ status, error }) => onStatus(slot, status, error?.message ?? null)),
+    player.addListener("timeUpdate", ({ currentTime }) => onTime(slot, currentTime)),
+  );
+  return slot;
+}
+
+/** Mute, buffers and time updates by role; the neighbours paused at normal speed. */
+function applyRoles(): void {
+  if (slots === null) return;
+  const { dataSaver } = usePlayerSettingsStore.getState();
+  for (const role of POOL_ROLES) {
+    const slot = slots[roles[role]];
+    const onScreen = role === "current";
+    slot.player.muted = !onScreen;
+    slot.player.bufferOptions = bufferOptionsFor(role, dataSaver);
+    slot.player.timeUpdateEventInterval = onScreen ? TIME_UPDATE_SECONDS : 0;
+    if (!onScreen) {
+      // On iOS, `expo-video` sets AVPlayer's `rate` with the speed, and any
+      // rate above 0 plays (seen on the iPhone, D18): normal speed first, only
+      // when it isn't already, then the pause.
+      if (slot.player.playbackRate !== 1) slot.player.playbackRate = 1;
+      slot.player.pause();
+    }
+  }
+}
+
+async function load(slot: Slot, item: PoolItem | null): Promise<void> {
+  slot.load += 1;
+  const loadId = slot.load;
+  slot.stopWaiting?.();
+  slot.item = item;
+  slot.loaded = false;
+  slot.status = "idle";
+  slot.refreshes = 0;
+  slot.failed = false;
+  slot.lastTime = 0;
+  // A jump can give the player on screen a new item: its old picture and sound
+  // stop now, not when the new item has loaded (seen on the iPhone, D18).
+  slot.player.pause();
+  try {
+    await slot.player.replaceAsync(item?.source ?? null);
+  } catch {
+    // The source didn't load: an error like any other.
+    if (loadId === slot.load) void recover(slot, loadId);
+    return;
+  }
+  if (loadId !== slot.load) return;
+  slot.loaded = true;
+  playIfCurrent(slot);
+}
+
+function playIfCurrent(slot: Slot): void {
+  if (slots === null || slot !== slots[roles.current]) return;
+  if (playing && slot.loaded && !slot.failed && slot.item !== null) slot.player.play();
+}
+
+function onStatus(slot: Slot, status: VideoPlayerStatus, message: string | null): void {
+  slot.status = status;
+  if (slot.quality !== null) slot.quality = recordStatus(slot.quality, status, Date.now(), message);
+  if (status === "error") void recover(slot, slot.load);
+}
+
+function onTime(slot: Slot, currentTime: number): void {
+  // A failed player can report 0: the place to resume from stays where it was.
+  if (slot.recovering !== null || slot.status === "error") return;
+  if (Number.isFinite(currentTime) && currentTime >= 0) slot.lastTime = currentTime;
+  if (slot.quality !== null) slot.quality = recordTime(slot.quality, currentTime, Date.now());
+}
+
+/**
+ * A player error: one fresh source at the same second, after the connection
+ * is back if it isn't; a second error, or no fresh source, is the error state.
+ */
+async function recover(slot: Slot, loadId: number): Promise<void> {
+  const item = slot.item;
+  if (item === null || loadId !== slot.load || slot.recovering === loadId || slot.failed) return;
+  if (playerErrorAction(slot.refreshes) === "fail") {
+    fail(slot);
+    return;
+  }
+  slot.refreshes += 1;
+  slot.recovering = loadId;
+  const resumeAt = slot.lastTime;
+  try {
+    await untilOnline(slot);
+    if (loadId !== slot.load) return;
+    const source = await item.refresh();
+    if (loadId !== slot.load) return;
+    if (source === null) {
+      fail(slot);
+      return;
+    }
+    slot.loaded = false;
+    await slot.player.replaceAsync(source);
+    if (loadId !== slot.load) return;
+    slot.player.currentTime = resumeAt;
+    slot.loaded = true;
+    playIfCurrent(slot);
+  } catch {
+    if (loadId === slot.load) fail(slot);
+  } finally {
+    if (slot.recovering === loadId) slot.recovering = null;
+  }
+}
+
+function fail(slot: Slot): void {
+  slot.failed = true;
+  slot.player.pause();
+  publish();
+}
+
+/** Resolves once `onlineManager` says the phone is online, or the wait is ended. */
+function untilOnline(slot: Slot): Promise<void> {
+  if (onlineManager.isOnline()) return Promise.resolve();
+  return new Promise((resolve) => {
+    let unsubscribe = () => {};
+    const done = () => {
+      unsubscribe();
+      slot.stopWaiting = null;
+      resolve();
+    };
+    unsubscribe = onlineManager.subscribe((online) => {
+      if (online) done();
+    });
+    slot.stopWaiting = done;
+  });
+}
+
+function finishQuality(slot: Slot): void {
+  if (slot.quality === null || slot.item === null) return;
+  // TODO(playback-quality): D30 sends one `playback_quality` event per episode
+  // here, from these numbers, with the network type and the data saver
+  // (architecture § 7.9, § 13.2).
+  measured.set(slot.item.key, summarizeQuality(slot.quality, Date.now()));
+  slot.quality = null;
+}
+
+function publish(): void {
+  const next = slots === null ? RELEASED : snapshotOf(slots);
+  const same =
+    next.failed === snapshot.failed &&
+    POOL_ROLES.every((role) => next.players[role] === snapshot.players[role] && next.keys[role] === snapshot.keys[role]);
+  if (same) return;
+  snapshot = next;
+  for (const listener of listeners) listener();
+}
+
+function snapshotOf(pool: Slot[]): PoolSnapshot {
+  const slot = (role: PoolRole) => pool[roles[role]];
+  return {
+    players: { previous: slot("previous").player, current: slot("current").player, next: slot("next").player },
+    keys: {
+      previous: slot("previous").item?.key ?? null,
+      current: slot("current").item?.key ?? null,
+      next: slot("next").item?.key ?? null,
+    },
+    failed: slot("current").failed,
+  };
+}

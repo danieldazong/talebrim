@@ -27,6 +27,9 @@ import { readerConfigOptions } from "@/lib/queries/config";
 // `AuthGate` first checks: the gate below reads `ageCheckPassed` only once the
 // phone's answer is known, and a returning viewer never sees the check flash.
 import { useDeviceStore } from "@/store/device-store";
+// The same for the viewer's playback choices (D18): the first player already
+// uses the saved ones.
+import "@/store/player-settings-store";
 import { colors, fonts } from "@/theme";
 
 // The fallback for a screen that throws while it renders (prompt 26 step 6):
@@ -62,8 +65,9 @@ const screenOptions = {
  *   age check not passed  → the age check, and nothing else
  *   passed                → the tabs (Watch first), Search, Your genres and
  *                           sign-in, signed in or not
- *     and signed in       → also M10, Updates, Help and the alerts sheet; a
- *                           guest's link to one of them goes nowhere
+ *     and signed in       → also M10, Updates, Help, the alerts sheet and
+ *                           the owner's player lab; a guest's link to one of
+ *                           them goes nowhere
  *
  * Sign-in and verify sit behind no `!isSignedIn` guard: a guard that flips at
  * sign-in sends the app to its first screen, which would close a series
@@ -142,6 +146,10 @@ function RootNavigator() {
                 contentStyle: { backgroundColor: "transparent" },
               }}
             />
+            {/* The owner's player lab (D18), linked from `health`. It plays
+                video, so it sits behind the age check and a sign-in; the
+                screen itself sends anyone but the owner home. */}
+            <Stack.Screen name="player-lab" />
           </Stack.Protected>
         </Stack.Protected>
 

@@ -248,6 +248,13 @@ function HealthProbe() {
           className="mt-3 h-14 w-full"
           onPress={() => void loadClaims()}
         />
+        {/* The player engine on its own (D18). */}
+        <Button
+          label="Player lab"
+          variant="outlined"
+          className="mt-3 h-14 w-full"
+          onPress={() => router.push("/player-lab")}
+        />
         {/* The age check is asked once per phone: this asks it again, and
             passing it lands on Watch. */}
         <Button
