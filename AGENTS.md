@@ -152,7 +152,11 @@ secret runs in a Supabase Edge Function, in the dashboard repository.
   `jest-expo` with `jest` (dev only), and `expo-file-system` (new API only, for v1.1's
   downloads).
 - **`expo-symbols`** draws every icon through `Icon` since D16 (design § 7). **`@expo/ui`**
-  is installed and unused until the screens put it to work (design § 16).
+  draws its first control in D20: the series player's More menu (`MenuView` from
+  `@expo/ui/community/menu`, in `components/video/player-top-row.tsx`), guarded by
+  `requireOptionalNativeModule("ExpoUI")` so a build without the module draws no More. iOS
+  can't report the menu's open and close, so the controls stay until the next tap on the
+  picture after More is used (design § 16).
 
 **Added in D18's build (2026-12-04; approved by the owner on 2026-12-02):**
 - **`expo-video`:** the pool (`lib/video/pool.ts`) is the only module that makes a player:
@@ -749,9 +753,10 @@ names a clear UI concept. Ask when unsure.
 
 Check `components/ui/` first. Today it holds `Badge`, `Button`, `Chip`, `Cover`,
 `GlassControl`, `GlassSurface`, `Icon`, `MarqueeText`, `ProgressBar`, `Screen`,
-`SegmentedControl`, `Sheet`, `StateScreen`, `TextLink` and the `Body` and `Heading` type
-helpers. Design § 9 says which of them carry over and how; `docs/design-system.md` is the
-usage guide.
+`SegmentedControl`, `Sheet`, `SheetCloseButton`, `StateScreen`, `TextLink` and the `Body`
+and `Heading` type helpers; `components/video/` holds the player's pieces (D19, D20) and
+`components/series/` the Episodes sheet's and the chapter card's (D20). Design § 9 says which
+of them carry over and how; `docs/design-system.md` is the usage guide.
 
 - Components take data through props and do not fetch. Fetching lives in `hooks/`.
 - Every interactive component implements its full state set and has an accessibility
@@ -1023,6 +1028,43 @@ for SDK 58, and Apple allows only the latest Expo Go on a device.
   of a longer one ends at once. Seek to 0 first.
 - **The PC couldn't reach `svs.gsfc.nasa.gov`** (no answer to curl) while the phone could:
   test a candidate address from the phone (`fetch` with a `Range` header over CDP).
+
+**Learned on 2026-12-05 (D20's walk-through, the player driven from the PC):**
+- **Fast Refresh strips a route component's display name,** so a probe that found a screen
+  by its name lost it after an edit: find a screen by its module path (`nameOf()` reads
+  `./(tabs)/profile`, `./alerts`), with the bare name as a second match.
+- **The phone's clock runs about 1.2 s behind the PC's:** read a recorder's log from a few
+  seconds before the mark, and compare times from one clock only.
+- **A recorder's `describe` must never return `kind`:** the entry spreads its data over
+  `{ t, kind }`, so a `kind` in the data renamed the entry and the filter missed it.
+- **Gesture Handler is bundled from its `src/*.ts`,** so its event receiver is
+  `react-native-gesture-handler/src/handlers/gestures/eventReceiver.ts`. The receiver runs a
+  `runOnJS(true)` gesture's callbacks (the hold, the taps) and nothing of a worklet's: the
+  scrubber's pan stays a finger's.
+- **An iOS setting can be stood in for.** `AccessibilityInfo.isReduceMotionEnabled` and
+  `isScreenReaderEnabled` replaced with a function resolving true, then
+  `DeviceEventEmitter.emit("reduceMotionChanged" | "screenReaderChanged", true)`, reach
+  every hook that listens; `DeviceEventEmitter.emit("appStateDidChange", { app_state })`
+  is the background and the foreground; `onlineManager.setOnline()` (the `.js` copy) is
+  offline. Each is restored at the end, and the setting itself is never changed: the
+  record says "stood in for", never "seen".
+- **A page with no accessibility actions** (the locked page) moves with the list itself:
+  the `FlatList` fiber's `stateNode.scrollToIndex({ index, animated: true })`, the active
+  index read from the list's `extraData`.
+- **Never wrap React DevTools' `onCommitFiberRoot` with a fiber walk per commit:** the next
+  `Runtime.evaluate` timed out, the phone left `/json/list` and the app cold-started about
+  four minutes later. Poll over the socket instead.
+- **Apple's stand-in stream ends 3 to 13 s after a seek near its end,** so a check that
+  waits for `playToEnd` after a seek needs that long, or seeks earlier.
+- **A confirm is answered by wrapping `Alert.alert`** for the one press (the destructive
+  button, else the last), restored at once; the alerts sheet closes itself after "Notify
+  me", so read the result from Profile's row label and `push_tokens`, not from the sheet.
+- **The app's Clerk instance is the context provider fiber** (`tag === 10`) whose value has
+  `setActive` and `client`: `client.signIn.create({ strategy: "ticket", ticket })`, then
+  `setActive({ session })`, signs the phone in without typing. The ticket is minted in the
+  script and never printed.
+- **No backslash in a heredoc's content on this shell:** write the character as
+  `String.fromCharCode(92)`, a regex class as `[.]`, and search with `indexOf`.
 
 ### The Android phone
 
@@ -3219,6 +3261,335 @@ New entries go under a dated heading after the last one. A Decisions entry dated
     lines, as its own commit). The dashboard had nothing to commit. Both `main`s are
     untouched. D09's and D10's revised pages stay uncommitted: they are other sessions'
     work.
+
+---
+
+## Decisions — 2026-12-05
+
+- **D20 as built.** Run on 2026-12-04 and 05 at the owner's "Implement it", as reviewed on
+  2026-12-04 (`prompts/drama/D20 — Series player, Episodes sheet and Chapter card — The
+  series player, the Episodes sheet and auto-advance.md`). App code, and the dashboard's
+  `contact-support` function; no database, native, `app.json` or `eas.json` change, and no
+  new build. D20 went before D09, D10 and D12 (the page's first call): the walk-through
+  played three test series the agent made and removed, with Apple's stand-in streams
+  answered for `playback` in memory over Metro and the locked episodes answered locked with
+  no URL; the checks that need `playback` itself wait for D09. The owner said yes to the
+  test data, the function's deploy and the test message (owner task 1) and flipped none of
+  the page's calls. On 2026-12-05 the owner asked for the rest of the walk-through to run
+  from the PC alone ("full authority to control the phone"): what a finger or an iOS
+  setting would have done was driven over Metro's inspector, and each step below says
+  whether it was seen, driven or stood in for.
+  - **Part A, the rules** (`lib/video/rules.ts`, every *proposed* name kept, tested in
+    `rules.test.ts`): `nextEpisode()` (the next higher live number, never number + 1);
+    `afterEpisode()` (`countdown`, `locked`, `waiting`, `end_complete`, `end_ongoing`);
+    `COUNTDOWN_MS` 3,000 and `countdownAt(startedAt, now)`, the number and the moment it
+    next changes from the same two readings (the card takes both from `Date.now()`);
+    `RANGE_SIZE` 30 with `episodeRanges()` and `rangeIndexOf()`; `tileState()` (`playing`,
+    `locked`, `watched`, `unlocked`, `free`, and `isNew` on top) over `isOpen()`, the
+    display rule (free, an `episode_unlocks` row, or a plan; the server decides at play
+    time); `episodeAccessWord()` for the events; `episodesLine()`'s six sentences;
+    `PLAYER_SPEEDS` (0.75, 1, 1.25, 1.5, 2); `END_CARD_PICKS` 2 with `endCardPicks()`
+    (D19's `rankSeries()` with this series finished, so it is never offered and a pick
+    sharing its tags reads "Because you finished {Title}"); and `forNewViewer()` (below).
+    The tests cover skipped numbers, the sweep in 1 ms steps, 30 to 200 episodes and a gap,
+    every tile state in order and every sentence.
+  - **Part B, the pool** (`lib/video/pool.ts`): `PoolOwner` is `watch`, `series`,
+    `head-start` or `lab`; `holdPool(owner)`, and the newest hold owns the pool;
+    `showItems()`, `setPlaying()`, `setPlaybackRate()`, `seekCurrent()`, `replayCurrent()`
+    and `refreshCurrent()` take the owner first and do nothing for any other; the snapshot
+    carries `owner`; `usePlayerPool(owner)` and `usePlayWhenFocused(owner, …)` follow, and
+    the head start and the lab name themselves. The speed is the owner's visit's: each new
+    player on screen gets it, a neighbour stays paused at 1, and letting go gives the hold
+    before its own speed back (Watch's is 1). **The hand-over at 90%:** `useEpisodeEvents()`
+    gained `onFinished` (at `isFinished()`), where Watch reads the series' episodes, finds
+    `nextEpisode()` and its `playback` answer and shows it in the pool's `previous` slot;
+    when the countdown ends the series player takes the pool with that episode on screen,
+    and `assignPlayers()` keeps the player holding it. **Found on the iPhone and settled:**
+    an item that played to its end and comes on screen again starts over, not at its last
+    frame (a neighbour keeps its place off screen; D21 brings the viewer's own place).
+    Tests: two holders, the ignored caller, the hand-back and the free, the speed across a
+    role change and on a paused item, the kept player, the finished item.
+  - **Part C, the Episodes sheet** (`app/episodes/[seriesId].tsx`): `presentation:
+    "formSheet"`, `sheetAllowedDetents: [0.7, 1]`, `sheetInitialDetentIndex: 0`,
+    `sheetGrabberVisible: true`, `contentStyle` `raised`, inside the age check's guard and
+    outside `isSignedIn`; params `seriesId`, `playing` and `from` (`rail` or `title`).
+    **No `opener` param:** the pick is handed over in memory (`lib/series/hand-over.ts`,
+    `handOver()` and `takeHandOver(seriesId)`, read once) and whichever screen regains focus
+    for that series takes it as its focus returns, so the sheet needn't know who opened it.
+    Contents as the board, 20 from each side, "Episodes of {Title}": `SheetCloseButton`
+    (`components/ui/sheet-close-button.tsx`: a 30 disc of `muted` 22% with a 14 `closeSheet`
+    icon, 44 to touch, "Close"; D22–D26 reuse it); the title in Title 3 `champagne`;
+    `episodesLine()` in Subheadline with tabular figures; D16's `SegmentedControl` restyled
+    to the board (a 40 `bg` track, radius 12, the selected segment `muted` 25%, content
+    text to 2×, 5 of slop, scrolling sideways past five segments; "Episode range"); and
+    `EpisodeGrid` (`components/series/episode-grid.tsx`: `TILES_PER_ROW` 5, 10 apart, radius
+    12 with `borderCurve`, the number in Headline with the mark beneath it, the playing
+    tile's 2 pt `ember` ring and 10 pt play mark, a locked tile's 1 pt `muted` 25% outline,
+    the new dot `teal`; `LOADING_TILES` 30 for the skeleton; offline a locked tile says
+    ". Needs a connection" and is disabled; the group "Episodes 1 to 30"). Two icons:
+    `watched` (`checkmark`, `check`) and `openEpisodes` (`chevron.down`, `expand_more`).
+    Data: the series row, its live episodes, `useEntitlement()`, and the viewer's own
+    `episode_unlocks` rows through `unlocksBySeriesOptions(userId, seriesId)`
+    (`lib/queries/episode-unlocks.ts`, read only) under the new root `episodeUnlocks`
+    (`all(userId)`, `bySeries()`), persisted in the viewer's bucket
+    (`query-client.test.ts`); watched and new are `TODO(progress)`. Openers: Watch's rail
+    Episodes and its title (D19's `TODO(episodes)`), the player's rail Episodes and its
+    capsule; none while a sheet is up. Android draws the board's grabber (D32a).
+  - **Part D, the series player** (`app/series/[id].tsx`): `presentation:
+    "fullScreenModal"`, `animation` `slide_from_bottom`, or `fade` under Reduce Motion
+    (read live), `gestureEnabled: false`; params `id`, `episode` and `from` (`feed` or
+    `end_card`); without a live `episode` it opens episode 1 (`TODO(progress)`). A vertical
+    paging list as the feed's, keyed by episode id, holding the pool as `series`; the page
+    on screen and its neighbours are asked of `getPlayback()`, the next three of
+    `prefetchPlayback()` once the page has started (`PREFETCH_EPISODES`). `EpisodePicture`
+    (`components/video/episode-picture.tsx`) is D19's picture with its gestures and poster,
+    taken out of `FeedCardView` so Watch and the player share one; here its actions read
+    "Next episode" and "Previous episode". **A locked page** (the answer's `locked`, or the
+    display rule before it) draws the poster under `bg` 72%, a 34 pt lock and "Episode 13
+    is locked" in Title 3 `champagne`, with the top row and nothing else; settling on it
+    runs the lock moment once. **The overlay:** the top row `insets.top + 6` under the
+    status area and 16 from each side (`PlayerTopRow`, `components/video/player-top-
+    row.tsx`: Close; the glass capsule 36 tall and 44 to touch, "Episode 7 of 66" with a
+    16 pt chevron, "… Opens the episode list"; the captions toggle, `teal` when on through
+    `GlassControl`'s new `iconColor`; More); the rail 14 from the right with its last tag
+    18 above the scrubber, its likes read by series (`likedEpisodesBySeriesOptions()` in
+    `lib/queries/likes.ts`, key `likes.series(userId, seriesId)`,
+    `useLikedEpisodesBySeries()`); the title block 16 from the left with 87 clear for the
+    rail, the title in Title 1 on one line and one line of logline; the scrubber 16 from
+    each side at the home area with its new `expanded` state (the 4 pt line and thumb, and
+    8 beneath them the times row in Footnote medium `body` 85%, "0:42" at the left and
+    "1:18 left" at the right; `SCRUBBER_EXPANDED_HEIGHT` keeps its room while hidden); the
+    bottom scrim 360 tall (`videoScrimBottom.playerHeight`). **What hides** 3 s into
+    playback (`CONTROLS_HIDE_MS`), over 250 ms: the top row, the play button, the thumb and
+    the times; the rail, the title and the 2 pt line stay. Never while paused, scrubbing,
+    with the menu up or a screen reader on; hidden, they take no touches and leave the
+    accessibility tree. **More** is `MenuView` from `@expo/ui/community/menu`, drawn only
+    when `requireOptionalNativeModule("ExpoUI")` finds the module (D18's build has it):
+    Speed (0.75× to 2.0×, the current one `on`), Data saver (`on` with the setting) and,
+    for an account, Report a problem. **The lock moment** (`hooks/use-lock-moment.ts`):
+    `requireAccount("unlock")` for a guest, nothing for a member, `TODO(unlock)` for anyone
+    else (D26). The captions toggle flips `captionsOn`; the layer is `TODO(captions)`
+    (D29). Back (Close, Android back) returns to Watch at the same card.
+  - **Part E, the chapter card** (`components/series/chapter-card.tsx`, in the player and
+    on Watch in place of D19's "Play again"): at `playToEnd` the last frame dims to `bg`
+    72% over 250 ms, and a column 24 from each side, from 300/852 down and scrolling when
+    taller, holds the series name in Subheadline `body` 85%, "Episode 8" in Display
+    extrabold `champagne`, the ring 40 below, "Next episode in 3" 14 below with tabular
+    figures and "Stay here" 20 below (`Button`'s `text`). **The ring**
+    (`components/series/countdown-ring.tsx`, `RING_SIZE` 80): a `raised` 70% disc, a 4 pt
+    `body` 20% track on a 68 pt circle, a 30 pt `body` icon, and the `ember` arc drawn
+    without SVG: two half-rings turned on the UI thread by Reanimated (the right half for
+    the first half-turn, the left for the second), each clipped to its half, with two 4 pt
+    dots for the round ends, linear over `COUNTDOWN_MS`; not drawn under Reduce Motion. The
+    countdown counts only in `countdown` mode, not waiting, focused, in the foreground,
+    online and with no screen reader on; it starts over at 3 each time, one timer per second
+    from `countdownAt()`. At 0 or a tap on the ring: the next page (the list scrolls,
+    unanimated under Reduce Motion) and `autoplay_next { played }`; on Watch, the series
+    player at the next episode (`from: "feed"`). "Stay here" sends `cancelled` and leaves
+    two glass capsules 44 tall, "Replay" and "Play episode 8"; autoplay off shows them at
+    once; Watch shows them after a return from an auto-advanced player. Before a locked
+    episode the ring holds a lock, "Unlock episode 8", and the lock moment runs as the card
+    appears. **The end card:** "You've finished {Title}"; for `ongoing` "New episodes are
+    coming" and, unsaved, the My List disc (`TODO(my-list)`); two picks 120 wide with their
+    titles and reasons ("Watch {Title}", the reason as the hint); in the player an outlined
+    "Back to Watch". A pick is `router.replace` in the player and `router.push` on Watch.
+  - **Part F, Report a problem:** `SUPPORT_TOPICS` are `watching` ("Watching"), `coins`
+    ("Coins and Unlimited"), `account` and `other`; `isSupportTopic()`; `SupportEpisode`,
+    and the context's `seriesId` and `episodeNumber` (`lib/support.ts`,
+    `hooks/use-contact-support.ts`); `/support` takes `topic`, `seriesId` and `episode`,
+    opens on "Watching" with "About episode 7 of {Title}", and its box's placeholder reads
+    "What happened?". **The dashboard's `contact-support`** (version 11, deployed
+    `--no-verify-jwt --use-api` with the owner's yes): `TOPICS` gained `watching` and
+    `coins` and keeps `reading`, `downloads` and `subscription` for older builds;
+    `contextText()` reads a whole number as its digits; the context gained `seriesId` and
+    `episodeNumber`; the email gained an "Episode" row ("Series {id} · episode 7"), in HTML
+    and in text, when both are there (`email.ts` +9/−3, `index.ts` +16/−4; its AGENTS.md
+    lines follow). Its gates, run again on 2026-12-05: `deno check` (2.9.6 through `npx`),
+    the dashboard's `typecheck`, `lint` (0 errors, its 4 warnings) and `build`, all clean.
+  - **Part G, the events** (`lib/analytics.ts`): `EpisodeFrom` is `feed`, `series` or
+    `end_card` (a visit's first `episode_started` carries the player's `from`, the rest
+    `series`); `EpisodesSheetFrom` is `rail` or `title`; new are `autoplay_next { result }`,
+    `episodes_sheet_opened { series_id, from }` and `episode_picked { series_id, from,
+    number, access }`. `useEpisodeEvents(player, watched, status, callbacks, from)` runs in
+    the player as on Watch.
+  - **The states:** the player's loading is the poster under the picture's own look;
+    "No episodes yet" · "New episodes are on their way."; "This series isn't available" ·
+    "It isn't in Talebrim any more." with "Back to Watch"; "Couldn't load the episodes." ·
+    "Check your connection and try again." · "Try again"; offline, D19's words over the
+    picture, paused and playing on at the return; a page's own failure, D19's one-card
+    state. The sheet's: thirty `bg` tiles; "Couldn't load the episodes." with "Try again";
+    the gone series with the close button.
+  - **Gates:** `typecheck` and `lint` clean; 552 tests in 42 suites (492 in 41 before:
+    `lib/series/__tests__/hand-over.test.ts` is new; `rules`, `pool`, `use-player-pool`,
+    `query-client`, `support`, `auth-routing` and `contrast` grew). `rg` finds no
+    `TODO(episodes)` or `TODO(auto-advance)`. The route types were regenerated, and both
+    exports, one at a time, hold the two routes. `docs/design-system.md` lists the new and
+    restyled parts; § Component Creation Rule and § Tech Stack's `@expo/ui` line follow.
+    Run again after the last two fixes below (the lists' `scrollsToTop`, the menu's state):
+    `typecheck` and `lint` clean, 552 tests in 42 suites; neither touched a platform file,
+    so the exports stand.
+  - **Contrast:** `contrast.test.ts` pins D20's pairs over a white frame: the card's
+    `champagne`, `body` 85% and `body` on the 72% dim, the times row on the 70% scrim, the
+    ring's icon and arc on its disc, the playing tile's ring on `bg`, the new dot on
+    `raised` and the close button's icon on its disc, all passing. **One gap, for the
+    owner:** the ring's `ember` arc against its own `body` 20% track is 2.13:1 (the
+    progress line's kind of gap, D19); against the disc beneath them the arc passes.
+  - **The iPhone** (the XR on D18's build `8635ffdf`, over the second Metro on 8082, driven
+    from the PC. Three test series made in the live database with the service key: "Test
+    long series" (155 episodes, the first 5 free), "Test short series" (3) and "Test
+    ongoing series" (8, `ongoing`), two tags, three flat WebP posters, a `ready` video row
+    with a fake id for each of the 166 episodes, and reader B's unlock of episode 6 of the
+    long one; Apple's streams answered for `playback` through the stand-in, following the
+    account signed in; a recorder on the pool, the hand-over, the sign-in prompt, the
+    events, the lists' scroll calls and the players' status. Development-mode numbers on
+    the owner's Wi-Fi):
+    0. D19's leftovers, driven one layer under the finger (Gesture Handler's JavaScript
+       receiver fed the states its native recogniser reports): the hold set 2× with the
+       tick and 1× at its end; the scrubber's increment and decrement seeked 10 s each way
+       (its drag is a worklet, a finger's alone); TanStack offline paused in 1.2 s with the
+       offline state, online played on in 1.7 s; the card's label and four actions and the
+       rail's nine labels read as D19 wrote them. A real Airplane Mode and VoiceOver's
+       speech: not this time.
+    1. Watch's rail Episodes: the sheet over the paused card, its tiles "Episode 1, playing
+       now", "Episode 2, free", …; closing it played on (the page paused at 4.0 s under
+       the sheet, still 4.0 s two seconds later, playing again 1.0 s after Close and read at
+       4.4 s). The same from the title.
+    2. "long": six ranges ("1–30" to "151–155") on the playing range; free, locked, playing
+       and reader B's unlocked tile; "155 episodes. The first 5 are free."; with a member's
+       plan in memory, "155 episodes. All open with Talebrim Unlimited." and no lock.
+    3. A tile from Watch opened the player at that episode (`from: "feed"`), Watch's cards
+       drawing their posters; a tile from the player's capsule moved the page with the sheet
+       closed, one player on screen.
+    4. In the player, driven: a tap paused with the controls shown (`box-none`, read by
+       screen readers) and a tap played 577 ms later; 3.6 s on, the controls were hidden; a
+       double-tap drew the heart, "Unlike episode 2, 2 likes" and `episode_liked`; next and
+       previous moved (episode 3 in 976 ms, a cold episode 2 in 3.4 s, episode 1 in 614
+       ms) and previous on episode 1 stayed; Speed 1.5× held across a move and Watch read
+       1× after Close; Data saver turned the forward buffer 30 → 10 → 30 s with the
+       setting; Report a problem is step 12. The captions toggle flipped `captionsOn` true,
+       false, true with its selected state (its `teal` follows the setting in code). The
+       native menu opening itself: not seen (its actions were called).
+    5. An episode's end, five times: the dim, the ring, "Next episode in 3, 2, 1" and the
+       next page with no black frame; from the countdown's end to the new key 352–422 ms
+       and to the picture moving 422–616 ms in the three timed cycles (§ 5.3's 500 ms).
+       "Stay here" left Replay and "Play episode 5" with `autoplay_next { cancelled }`;
+       Replay started it again (`replayCurrent`); autoplay off showed them at once; "Play
+       episode 5" played it.
+    6. The Episodes sheet during the countdown stopped it (`running` false under the sheet)
+       and closing it started it from 3. The background, stood in for (`appStateDidChange`
+       emitted), stopped it in 433 ms with no autoplay for 4.5 s; the foreground started it
+       again from 3 in 109 ms. A real Home press: not this time.
+    7. Watch's own hand-over: the long series' episode 1 passed 90% (`episode_finished`),
+       episode 2 took the pool's `previous` slot, the card counted down, and the player
+       opened on episode 2 with the same player (`autoplay_next { played }`, `showItems
+       series`, `takeHandOver`): `episode_started` 0.83 s after the countdown's end and the
+       new view's first frame 1.9 s after. Closing returned to Watch on Replay and Next.
+    8. The lock moment: as a guest, the countdown from episode 5 into 6 opened the sign-in
+       sheet (`signin_prompt_shown { unlock }`, the player paused beneath it); reader B
+       signed in by email and code: back in the player on episode 5 with its params kept
+       (`episode=5`, `from=feed`), `signin_completed { unlock }`, then `autoplay_next
+       { played }` and episode 6 playing, unlocked, 3.4 s after the sign-in; episode 6's end
+       showed "Episode 7" with the lock, "Unlock episode 7", and ran no prompt (signed in:
+       `TODO(unlock)`); the move onto episode 7 showed the locked page ("Episode 7 is
+       locked", no player); a locked tile (Episode 9) closed the sheet and ran the lock
+       moment, which does nothing for reader B before D26.
+    9. The end card: "ongoing" at its last episode: "You've finished Test Ongoing Series",
+       "New episodes are coming", the My List disc, two picks each with "Because you
+       finished Test Ongoing Series", "Back to Watch"; a pick opened the long series at
+       episode 1 (`from: "end_card"`, one player screen); "short" at its end showed its two
+       picks, and "Back to Watch" closed the player.
+    10. Reduce Motion, stood in for (`AccessibilityInfo.isReduceMotionEnabled` answering
+        true and `reduceMotionChanged` emitted): the ring counted with no arc (four host
+        views, no transform), the move scrolled unanimated (`scrollToIndex { animated:
+        false }`) and the root's screens read `fade`. The screen reader, stood in for the
+        same way: the controls never hid (3.6 s), the card waited without "Next episode in"
+        (`running` false, "Play episode 6 now" and "Stay here"), no autoplay in 4 s, and
+        the ring's tap played episode 6. The fade itself and the real settings: not seen.
+    11. The largest text, read rather than set: 50 texts over the video capped at 1.5×, the
+        sheet's 76 at 2×, five tiles a row (67 wide, 10 apart, at the phone's 0.88); the
+        locked page's line is content text at 2×. The reflow itself: not seen.
+    12. Reader B's "Report a problem": `/support` on "Watching" with "About episode 6 of
+        Test Long Series", the message sent (`support_message_sent { watching }`, "Message
+        sent"); a made-up topic answered 400. The email with "Watching" and its Episode row
+        is the owner's to read in the support inbox.
+    13. Put back: reader B out through Profile's own Sign out (its confirm answered as a
+        finger would; `signed_out`); the owner's everyday Google account, the one with the
+        dashboard's admin role that D19's put-back used, in by a 60-second one-time ticket
+        handed to the app's Clerk instance; New chapter alerts on through Profile's row and
+        the sheet's "Notify me" (the row reads "New chapter alerts, On", and the one `ios`
+        row in `push_tokens`, written at 11:20 UTC, is that account's, matched by id without
+        printing it); the player settings at their defaults; every instrument, listener and
+        stand-in removed (no scratch key left on `globalThis`); the three series, 166
+        episodes, 166 videos, 2 tags, 6 links, 3 posters, reader B's unlock, 2 likes, 1
+        like-count row, 3 stats rows and 166 episode alerts removed, every count the same as
+        the start (1 draft series, 0 published, 0 episodes, 0 tags, 352 activity rows, 1 push
+        row), and the scratch file that held reader B's id deleted.
+  - **Fixed at the walk-through** (the first three with a test that failed before it; the
+    last two from a read of the code after the put-back, not seen on the phone):
+    1. The sign-in sheet returned the player to episode 1: `rememberSignInPrompt()` kept the
+       opener's path alone, and closing runs `popTo`, which replaces a screen's params with
+       the href's. `openerHref()` (`lib/auth-routing.ts`) keeps the search params and leaves
+       the path params out; `useRequireAccount()` reads path, params and segments as one.
+    2. After a guest signed in at the lock, episode 6 stayed locked: the player kept the
+       guest's `locked` answer. `forNewViewer()` (`lib/video/rules.ts`) keeps the free
+       episodes' answers only when the viewer changes, and the pages ask again.
+    3. A neighbour that had played to its end came back on screen at its last frame (Part B).
+    4. A tap on iOS's status bar scrolls a `FlatList` to its top (`scrollsToTop` is on by
+       default), which on a paged list is a jump to the first card or episode: Watch's list
+       and the player's now set `scrollsToTop={false}`.
+    5. The More menu's `menuOpen` kept the controls on screen after the menu was dismissed
+       without an action, since iOS reports no close (§ Tech Stack's `@expo/ui` line):
+       `onPlayPause`, the next tap on the picture, now clears it with the pause.
+  - **Different from the page:** no `opener` param (above); the card's two clock readings
+    are `Date.now()`; `episodes/[seriesId]` and `series/[id]` are registered beside
+    `sign-in` and `verify` inside the age guard; the end card's My List disc is a 52
+    `GlassControl`; Android's grabber is `muted` 50%; `episode_picked`'s `access` is
+    `episodeAccessWord()`'s; the Reduce Motion fade is the registration's own `animation`,
+    read live. Settled: the support box's placeholder, "What happened?".
+  - **Found, not changed:**
+    - A pick from the end card replaces the player screen, so the pool is released and held
+      again with three new players: on the stand-in's CDN the pick's first frame came 7.9 s
+      after the tap. Keeping the hold across the replace is a later prompt's.
+    - The Watch-to-player hand-over's view drew its first frame 1.9 s after the countdown's
+      end, though the picture moved at 0.83 s (the view is new; the player isn't).
+    - `episode_left_early` fires on every move (D19's note stands).
+    - The locked page has no next and previous accessibility actions (VoiceOver moves by
+      the list's own scroll); D26 redraws the page.
+    - A freshly mounted card reads Reduce Motion and the screen reader one render late: the
+      hooks start false and read the setting in an effect. Polled about 100 ms after a card
+      mounted under the screen-reader stand-in it was already waiting, so that render wasn't
+      caught; under Reduce Motion the arc's one commit is by code, not timed.
+    - "Episode 13 is locked" scales to 2× (content text) over the dimmed poster.
+    - The sheet's tiles are 67 × 54 at the phone's 0.88 size (the board's 56 at 1.0).
+  - **One drop in the run, the agent's probe:** a wrap of React DevTools' `onCommitFiberRoot`
+    that walked the fibers on every commit was followed by `Runtime.evaluate` timing out, the
+    phone leaving `/json/list` and a cold start about four minutes later (11:08 UTC), after
+    which the stand-in, the recorder and the wraps were reinstalled. The cause isn't known;
+    the phone notes say to poll over the socket instead.
+  - **New strings, copy for the owner's review:** the player's "Close", "Episode 7 of 66"
+    (and "Episode 7"), "Episode 7 of 66. Opens the episode list", "Captions", "More",
+    "Speed", "0.75×", "1.0×", "1.25×", "1.5×", "2.0×", "Data saver", "Report a problem",
+    "Play", "Next episode", "Previous episode", "{Title}, episode 7 of 66", "0:42", "1:18
+    left", "Episode 13 is locked", "No episodes yet", "New episodes are on their way.",
+    "This series isn't available", "It isn't in Talebrim any more.", "Back to Watch",
+    "Couldn't load the episodes."; the sheet's "Episodes", "Episodes of {Title}", "155
+    episodes. The first 5 are free.", "66 episodes. The first is free.", "66 episodes. 12
+    are free.", "66 episodes.", "66 episodes. All open with Talebrim Unlimited.", "1
+    episode.", "1–30", "Episode range", "Episodes 1 to 30", "Episode 13, locked", "Episode
+    7, playing now", "Episode 8, free", "Episode 1, watched", "Episode 9, unlocked", ",
+    new", ". Needs a connection"; the chapter card's "Episode 8", "Play episode 8 now",
+    "Next episode in 3", "Stay here", "Replay", "Play episode 8", "Unlock episode 8",
+    "You've finished {Title}", "New episodes are coming", "Add {Title} to My List", "Watch
+    {Title}", "Because you finished {Title}"; the support form's "Watching", "Coins and
+    Unlimited", "Account", "Something else", "About episode 7 of {Title}", "What
+    happened?"; the email's "Episode" row, "Series {id} · episode 7".
+  - **Committed and pushed** on 2026-12-05 at the owner's approval: two commits on
+    `micro-drama` (the player, the sheet, the chapter card, the pool's owners and the
+    support topics, with their tests and the design-system guide; this entry, with the
+    phone notes of 2026-12-05 and this file's `@expo/ui` and component lines) and two on
+    the dashboard's `dev` (`contact-support`'s topics and Episode row; its AGENTS.md
+    lines). Both `main`s are untouched. D09's and D10's revised pages stay uncommitted:
+    they are other sessions' work.
 
 ---
 
