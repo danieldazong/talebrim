@@ -8,6 +8,7 @@ export { MarqueeText } from "./marquee-text";
 export { ProgressBar } from "./progress-bar";
 export { Screen } from "./screen";
 export { SegmentedControl, type SegmentedOption } from "./segmented-control";
+export { SheetCloseButton } from "./sheet-close-button";
 export { Sheet } from "./sheet";
 export { StateScreen } from "./state-screen";
 export { TextLink } from "./text-link";

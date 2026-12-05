@@ -17,7 +17,7 @@ import {
   showItems,
   type PoolItem,
 } from "@/lib/video/pool";
-import { bufferOptionsFor, POOL_ROLES } from "@/lib/video/rules";
+import { bufferOptionsFor, FINISHED_AT, POOL_ROLES } from "@/lib/video/rules";
 import { usePlayerSettingsStore } from "@/store/player-settings-store";
 
 // The three-player pool (D18; architecture § 7.2, § 7.3, § 6.6 item 5), on
@@ -34,6 +34,7 @@ class MockPlayer {
   muted = false;
   loop = true;
   currentTime = 0;
+  duration = 0;
   timeUpdateEventInterval = 0;
   keepScreenOnWhilePlaying = false;
   audioMixingMode = "auto";
@@ -125,7 +126,7 @@ beforeEach(() => {
       },
     };
   }) as never);
-  letGo = holdPool();
+  letGo = holdPool("watch");
 });
 
 afterEach(() => {
@@ -146,7 +147,7 @@ describe("the players", () => {
   });
 
   it("makes them once for any number of screens, and releases them when the last lets go", () => {
-    const another = holdPool();
+    const another = holdPool("series");
     expect(mockPlayers).toHaveLength(3);
     another();
     expect(mockPlayers.some((player) => player.release.mock.calls.length > 0)).toBe(false);
@@ -163,7 +164,7 @@ describe("the players", () => {
     releasePool();
     for (const player of first) expect(player.release).toHaveBeenCalledTimes(1);
 
-    const second = holdPool();
+    const second = holdPool("watch");
     const fresh = mockPlayers.slice(3);
     expect(fresh).toHaveLength(3);
     letGo();
@@ -177,10 +178,10 @@ describe("moving through the items", () => {
   const items = ["a", "b", "c", "d", "e", "f"].map(item);
 
   it("never hands one player to two roles, through every kind of move", async () => {
-    setPlaying(true);
+    setPlaying("watch", true);
     const moves = [0, 1, 2, 1, 0, 3, 4, 5, 5, 4, 2, 0, 5, 1, 3, 2, 4, 1, 0, 2, 3];
     for (const active of moves) {
-      showItems(items, active);
+      showItems("watch", items, active);
       await flush();
       const snapshot = getPoolSnapshot();
       const players = POOL_ROLES.map((role) => snapshot.players[role]);
@@ -202,15 +203,47 @@ describe("moving through the items", () => {
     }
   });
 
-  it("keeps a paused item paused when its speed changes, and the next player stays paused", async () => {
-    showItems(items, 0);
+  it("starts a finished item over when it comes on screen again, and resumes an unfinished one", async () => {
+    setPlaying("watch", true);
+    showItems("watch", items, 1);
     await flush();
-    setPlaying(false);
-    setPlaybackRate(2);
+    const finished = playerOf("current");
+    // Played to its end, then paused by the screen (the chapter card is up).
+    finished.duration = 120;
+    finished.currentTime = 119.8;
+    finished.emit("timeUpdate", { currentTime: 119.8 });
+    setPlaying("watch", false);
+    // The next one, left midway.
+    showItems("watch", items, 2);
+    await flush();
+    const midway = playerOf("current");
+    midway.duration = 120;
+    midway.currentTime = 40;
+    midway.emit("timeUpdate", { currentTime: 40 });
+    setPlaying("watch", true);
+    // Back to the finished one, kept as a neighbour at its end: from its start.
+    showItems("watch", items, 1);
+    await flush();
+    expect(playerOf("current")).toBe(finished);
+    expect(finished.currentTime).toBe(0);
+    expect(finished.playing).toBe(true);
+    // The one left midway keeps its place.
+    showItems("watch", items, 2);
+    await flush();
+    expect(playerOf("current")).toBe(midway);
+    expect(midway.currentTime).toBe(40);
+    expect(midway.playing).toBe(true);
+  });
+
+  it("keeps a paused item paused when its speed changes, and the next player stays paused", async () => {
+    showItems("watch", items, 0);
+    await flush();
+    setPlaying("watch", false);
+    setPlaybackRate("watch", 2);
     expect(playerOf("current").playing).toBe(false);
     expect(playerOf("current").playbackRate).toBe(2);
     // The one at 2× moves off screen: back to normal speed, and paused.
-    showItems(items, 1);
+    showItems("watch", items, 1);
     await flush();
     expect(playerOf("previous").playbackRate).toBe(1);
     expect(playerOf("previous").playing).toBe(false);
@@ -218,8 +251,8 @@ describe("moving through the items", () => {
   });
 
   it("plays on when the app comes back, while the screen still wants it playing", async () => {
-    setPlaying(true);
-    showItems(items, 0);
+    setPlaying("watch", true);
+    showItems("watch", items, 0);
     await flush();
     const player = playerOf("current");
     if (appStateListener === null) throw new Error("the pool listens to AppState while it is open");
@@ -229,7 +262,7 @@ describe("moving through the items", () => {
     expect(player.playing).toBe(true);
 
     // Paused by the viewer: a return changes nothing.
-    setPlaying(false);
+    setPlaying("watch", false);
     appStateListener("active");
     expect(player.playing).toBe(false);
 
@@ -239,13 +272,13 @@ describe("moving through the items", () => {
   });
 
   it("loads only the new neighbour when moving forward, with replaceAsync", async () => {
-    showItems(items, 1);
+    showItems("watch", items, 1);
     await flush();
     const loads = () => mockPlayers.reduce((sum, player) => sum + player.replaceAsync.mock.calls.length, 0);
     const before = loads();
     const [previous, current, next] = [playerOf("previous"), playerOf("current"), playerOf("next")];
 
-    showItems(items, 2);
+    showItems("watch", items, 2);
     await flush();
     expect(loads()).toBe(before + 1);
     expect(playerOf("previous")).toBe(current);
@@ -255,18 +288,18 @@ describe("moving through the items", () => {
   });
 
   it("changes nothing when shown the same place again", async () => {
-    showItems(items, 2);
+    showItems("watch", items, 2);
     await flush();
     const snapshot = getPoolSnapshot();
     const loads = mockPlayers.map((player) => player.replaceAsync.mock.calls.length);
-    showItems(items, 2);
+    showItems("watch", items, 2);
     await flush();
     expect(getPoolSnapshot()).toBe(snapshot);
     expect(mockPlayers.map((player) => player.replaceAsync.mock.calls.length)).toEqual(loads);
   });
 
   it("gives each role its buffers, and the data saver shortens them at once", async () => {
-    showItems(items, 1);
+    showItems("watch", items, 1);
     await flush();
     expect(playerOf("current").bufferOptions).toEqual(bufferOptionsFor("current", false));
     expect(playerOf("next").bufferOptions).toEqual(bufferOptionsFor("next", false));
@@ -280,14 +313,14 @@ describe("moving through the items", () => {
 
   it("measures time to first frame from the move", async () => {
     const clock = jest.spyOn(Date, "now").mockReturnValue(1_000);
-    showItems(items, 0);
+    showItems("watch", items, 0);
     await flush();
     clock.mockReturnValue(1_240);
     firstFrameRendered(getPoolSnapshot().players.current as never);
     expect(qualityOf("a")?.timeToFirstFrameMs).toBe(240);
 
     clock.mockReturnValue(5_000);
-    showItems(items, 1);
+    showItems("watch", items, 1);
     // Kept once "a" leaves the screen.
     expect(qualityOf("a")?.timeToFirstFrameMs).toBe(240);
     expect(qualityOf("b")?.timeToFirstFrameMs).toBeNull();
@@ -302,8 +335,8 @@ describe("a player error", () => {
   });
 
   it("gets one fresh source at the same second, then the error state", async () => {
-    setPlaying(true);
-    showItems(items, 0);
+    setPlaying("watch", true);
+    showItems("watch", items, 0);
     await flush();
     const player = playerOf("current");
     player.emit("timeUpdate", { currentTime: 42.5 });
@@ -324,14 +357,14 @@ describe("a player error", () => {
     expect(player.playing).toBe(false);
 
     // Try again: one fresh source more.
-    refreshCurrent();
+    refreshCurrent("watch");
     await flush();
     expect(items[0].refresh).toHaveBeenCalledTimes(2);
     expect(getPoolSnapshot().failed).toBe(false);
   });
 
   it("waits for the connection before asking for the fresh source", async () => {
-    showItems(items, 0);
+    showItems("watch", items, 0);
     await flush();
     onlineManager.setOnline(false);
     playerOf("current").emit("statusChange", { status: "error", error: { message: "offline" } });
@@ -345,7 +378,7 @@ describe("a player error", () => {
 
   it("is the error state at once when there is no fresh source", async () => {
     const locked = { ...item("x"), refresh: jest.fn(async () => null) };
-    showItems([locked], 0);
+    showItems("watch", [locked], 0);
     await flush();
     playerOf("current").emit("statusChange", { status: "error", error: { message: "refused" } });
     await flush();
@@ -358,12 +391,12 @@ describe("a seek, a replay and a gap", () => {
   const items = ["a", "b", "c"].map(item);
 
   it("moves the item on screen, and a fresh source after an error resumes from there", async () => {
-    setPlaying(true);
-    showItems(items, 0);
+    setPlaying("watch", true);
+    showItems("watch", items, 0);
     await flush();
     const player = playerOf("current");
     player.emit("timeUpdate", { currentTime: 12 });
-    seekCurrent(30);
+    seekCurrent("watch", 30);
     expect(player.currentTime).toBe(30);
 
     player.emit("statusChange", { status: "error", error: { message: "refused" } });
@@ -373,52 +406,180 @@ describe("a seek, a replay and a gap", () => {
   });
 
   it("ignores a seek while the item loads, after it failed, and to a time that isn't one", async () => {
-    showItems(items, 0);
+    showItems("watch", items, 0);
     const player = playerOf("current");
     // `replaceAsync` hasn't finished.
-    seekCurrent(10);
+    seekCurrent("watch", 10);
     expect(player.currentTime).toBe(0);
     await flush();
-    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, -1]) seekCurrent(bad);
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, -1]) seekCurrent("watch", bad);
     expect(player.currentTime).toBe(0);
 
     const locked = { ...item("x"), refresh: jest.fn(async () => null) };
-    showItems([locked], 0);
+    showItems("watch", [locked], 0);
     await flush();
     playerOf("current").emit("statusChange", { status: "error", error: { message: "refused" } });
     await flush();
-    seekCurrent(10);
+    seekCurrent("watch", 10);
     expect(playerOf("current").currentTime).toBe(0);
   });
 
   it("replays an item that has ended from its start, playing", async () => {
-    setPlaying(true);
-    showItems(items, 0);
+    setPlaying("watch", true);
+    showItems("watch", items, 0);
     await flush();
     const player = playerOf("current");
     player.emit("timeUpdate", { currentTime: 118 });
     // The picture stopped on its last frame, and the screen no longer asks it to play.
     player.playing = false;
-    setPlaying(false);
+    setPlaying("watch", false);
 
-    replayCurrent();
+    replayCurrent("watch");
     expect(player.currentTime).toBe(0);
     expect(player.playing).toBe(true);
     // Moving on and back: the replay is the screen's wish, kept.
-    showItems(items, 1);
+    showItems("watch", items, 1);
     await flush();
     expect(playerOf("current").playing).toBe(true);
   });
 
   it("holds nothing for a place whose source isn't known yet, and loads it once it is", async () => {
-    showItems([items[0], null], 0);
+    showItems("watch", [items[0], null], 0);
     await flush();
     expect(getPoolSnapshot().keys).toEqual({ previous: null, current: "a", next: null });
     expect(playerOf("next").replaceAsync).not.toHaveBeenCalled();
 
-    showItems(items, 0);
+    showItems("watch", items, 0);
     await flush();
     expect(getPoolSnapshot().keys.next).toBe("b");
     expect(playerOf("next").replaceAsync).toHaveBeenLastCalledWith(items[1].source);
+  });
+});
+
+// One owner, and a speed for the visit (D20, Part B).
+describe("one owner", () => {
+  const items = ["a", "b", "c", "d"].map(item);
+
+  it("follows the newest hold's calls and ignores the other screen's", async () => {
+    setPlaying("watch", true);
+    showItems("watch", items, 0);
+    await flush();
+    expect(getPoolSnapshot().owner).toBe("watch");
+
+    const letSeriesGo = holdPool("series");
+    expect(getPoolSnapshot().owner).toBe("series");
+    // Watch's calls do nothing while the series player is up.
+    showItems("watch", items, 2);
+    await flush();
+    expect(getPoolSnapshot().keys.current).toBe("a");
+    setPlaying("watch", false);
+    expect(playerOf("current").playing).toBe(true);
+    setPlaybackRate("watch", 2);
+    expect(playerOf("current").playbackRate).toBe(1);
+    seekCurrent("watch", 30);
+    expect(playerOf("current").currentTime).toBe(0);
+    refreshCurrent("watch");
+    await flush();
+    expect(items[0].refresh).not.toHaveBeenCalled();
+    // The series player's do.
+    showItems("series", items, 2);
+    await flush();
+    expect(getPoolSnapshot().keys.current).toBe("c");
+    setPlaying("series", false);
+    expect(playerOf("current").playing).toBe(false);
+
+    letSeriesGo();
+    expect(getPoolSnapshot().owner).toBe("watch");
+    showItems("watch", items, 3);
+    await flush();
+    expect(getPoolSnapshot().keys.current).toBe("d");
+  });
+
+  it("hands the pool back to the hold before, and the last to let go frees the players", () => {
+    const letSeriesGo = holdPool("series");
+    const letLabGo = holdPool("lab");
+    expect(getPoolSnapshot().owner).toBe("lab");
+    // A hold that isn't the newest lets go: the newest still owns.
+    letSeriesGo();
+    expect(getPoolSnapshot().owner).toBe("lab");
+    letLabGo();
+    expect(getPoolSnapshot().owner).toBe("watch");
+    expect(mockPlayers.some((player) => player.release.mock.calls.length > 0)).toBe(false);
+    letGo();
+    expect(getPoolSnapshot().owner).toBeNull();
+    for (const player of mockPlayers) expect(player.release).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the speed for the owner's visit, gives it to each new player on screen, and gives the screen before its own speed back", async () => {
+    showItems("watch", items, 0);
+    await flush();
+    const letSeriesGo = holdPool("series");
+    setPlaying("series", true);
+    showItems("series", items, 1);
+    await flush();
+    setPlaybackRate("series", 1.5);
+    expect(playerOf("current").playbackRate).toBe(1.5);
+    expect(playerOf("current").playing).toBe(true);
+
+    // A role change at 1.5×: the player coming on screen takes the speed; the one leaving goes back to 1, paused.
+    const leaving = playerOf("current");
+    showItems("series", items, 2);
+    await flush();
+    expect(playerOf("current").playbackRate).toBe(1.5);
+    expect(playerOf("current").playing).toBe(true);
+    expect(leaving).toBe(playerOf("previous"));
+    expect(leaving.playbackRate).toBe(1);
+    expect(leaving.playing).toBe(false);
+    expect(playerOf("next").playbackRate).toBe(1);
+    expect(playerOf("next").playing).toBe(false);
+
+    // The series player lets go: Watch's own speed, 1, not the visit's.
+    letSeriesGo();
+    expect(getPoolSnapshot().owner).toBe("watch");
+    expect(playerOf("current").playbackRate).toBe(1);
+
+    // Watch's 2× (a finger holding) is Watch's own: a new visit starts at 1 and gives the 2× back when it ends.
+    setPlaying("watch", true);
+    setPlaybackRate("watch", 2);
+    expect(playerOf("current").playbackRate).toBe(2);
+    const letAgain = holdPool("series");
+    expect(playerOf("current").playbackRate).toBe(1);
+    letAgain();
+    expect(playerOf("current").playbackRate).toBe(2);
+  });
+
+  it("keeps a paused item paused when the owner changes its speed, and ignores a speed that isn't one", async () => {
+    showItems("watch", items, 0);
+    await flush();
+    setPlaying("watch", false);
+    setPlaybackRate("watch", 1.25);
+    expect(playerOf("current").playbackRate).toBe(1.25);
+    expect(playerOf("current").playing).toBe(false);
+    for (const bad of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) setPlaybackRate("watch", bad);
+    expect(playerOf("current").playbackRate).toBe(1.25);
+  });
+
+  // The hand-over at 90% (Part B, step 5): Watch shows the next episode in its
+  // `previous` slot once the card passes `FINISHED_AT`; the series player then
+  // takes the pool with that episode on screen, in the player that holds it.
+  it("keeps the player that already holds the next episode when the series player takes the pool", async () => {
+    expect(FINISHED_AT).toBe(0.9);
+    const b2 = item("b2");
+    const b3 = item("b3");
+    // Watch, card b on screen: its next episode b2 in the previous slot, the next card in the next.
+    showItems("watch", [b2, items[1], items[2]], 1);
+    await flush();
+    expect(getPoolSnapshot().keys).toEqual({ previous: "b2", current: "b", next: "c" });
+    const holder = playerOf("previous");
+    expect(holder.replaceAsync).toHaveBeenCalledTimes(1);
+
+    const letSeriesGo = holdPool("series");
+    showItems("series", [items[1], b2, b3], 1);
+    await flush();
+    expect(playerOf("current")).toBe(holder);
+    // Never reloaded: it plays on from its buffer.
+    expect(holder.replaceAsync).toHaveBeenCalledTimes(1);
+    expect(getPoolSnapshot().keys).toEqual({ previous: "b", current: "b2", next: "b3" });
+    letSeriesGo();
   });
 });

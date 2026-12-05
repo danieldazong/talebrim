@@ -1,5 +1,8 @@
-import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native";
+
+import { CONTENT_MAX_FONT_SCALE } from "@/constants/accessibility";
+import { colors } from "@/theme";
 
 export type SegmentedOption<T extends string> = {
   value: T;
@@ -11,55 +14,67 @@ type SegmentedControlProps<T extends string> = {
   /** The current value. The control always opens on it. */
   value: T;
   onChange: (value: T) => void;
-  /** Names the group for screen readers, e.g. "Theme". */
+  /** Names the group for screen readers, e.g. "Episode range". */
   accessibilityLabel: string;
-  /**
-   * The track. `bg` (default) sits on a `raised` sheet, as in M5's settings.
-   * `surface`, with a `raised` hairline, sits on a `bg` screen, where a `bg`
-   * track would vanish: M9's sort toggle (material/5.png).
-   */
-  track?: "bg" | "surface";
-  /** Layout classes only (width, flex). Never restyle. */
-  className?: string;
+  /** Layout only (margins, width). Never restyle. */
+  style?: StyleProp<ViewStyle>;
 };
 
-const TRACK_CLASS = {
-  bg: "bg-bg",
-  surface: "border border-raised bg-surface",
-} as const;
+/** The track (design § 9, "Segmented control"; the [Episodes sheet] board): 40 tall, radius 12, 3 inside and between. */
+const TRACK_HEIGHT = 40;
+const TRACK_RADIUS = 12;
+const PADDING = 3;
+const SEGMENT_RADIUS = 9;
+/** Above and below each segment, to a 44 touch target. */
+const SLOP = (44 - (TRACK_HEIGHT - 2 * PADDING)) / 2;
+/** Up to this many segments share the width; past it the control scrolls sideways. */
+const SHARED = 5;
+/** A scrolling segment is its label's width plus this on each side (*proposed*). */
+const SEGMENT_SIDE = 16;
+/** The selected segment's fill: `muted` at 25% (design § 3.1). */
+const SELECTED_FILL = `${colors.muted}40`;
 
 /**
- * Pill segmented control — AGENTS.md § Component Creation Rule. M5's reading
- * settings, M9's sort and M7's Books / Audiobooks.
+ * The segmented control (design § 9), as the [Episodes sheet] board draws it
+ * (D16's control, restyled in D20 rather than a second one): a `bg` track,
+ * the selected segment filled `muted` 25% with a Subheadline semibold `body`
+ * label, the others clear with `muted` Subheadline medium labels, tabular
+ * figures. A radio group; each segment is 44 to touch.
  *
- * The SELECTED option is the filled one: a `muted/25` pill, clearly lighter
- * than the `bg` track, with a `body` label. Several design frames fill the
- * wrong segment, a known defect (AGENTS.md § Known design-file defects), so
- * the fill is derived from `value` and nothing else.
+ * Up to five segments share the width. Past five, or when a label no longer
+ * fits its share (the largest text sizes), the control scrolls sideways in a
+ * `ScrollView` at least 44 tall, so the slop stays inside it (AGENTS.md
+ * § Accessibility), each segment its label's width plus 16 a side, scrolled
+ * to the selected one.
  *
- * 44dp tall: a track with 4dp of padding around the segments, each given 5dp
- * of hit slop above and below to reach the 44dp touch target. The `bg` track
- * leaves 36dp segments (46dp with the slop), the `surface` track's 1dp border
- * leaves 34dp (44dp with it: 4dp left M7's and M9's controls 2dp short).
+ * No className on the Pressables: the pressed look is a plain style object
+ * (AGENTS.md § Style Exception Rules).
  */
-export function SegmentedControl<T extends string>({
-  options,
-  value,
-  onChange,
-  accessibilityLabel,
-  track = "bg",
-  className = "",
-}: SegmentedControlProps<T>) {
-  // Which segment a finger is on. Plain state, not a style function: beside a
-  // className a style function never renders (`hooks/use-pressed.ts`).
+export function SegmentedControl<T extends string>({ options, value, onChange, accessibilityLabel, style }: SegmentedControlProps<T>) {
   const [pressedValue, setPressedValue] = useState<T | null>(null);
+  // A shared segment whose label filled its whole width was cut: then every segment takes its label's width and the control scrolls.
+  const [overflowing, setOverflowing] = useState(false);
+  const scrolls = options.length > SHARED || overflowing;
+  const scrollRef = useRef<ScrollView>(null);
+  const positions = useRef(new Map<T, { x: number; width: number }>());
+  const [viewport, setViewport] = useState(0);
 
-  return (
-    <View
-      accessibilityRole="radiogroup"
-      accessibilityLabel={accessibilityLabel}
-      className={`h-11 flex-row rounded-pill p-1 ${TRACK_CLASS[track]} ${className}`}
-    >
+  // The selected segment in view, centred where the content allows.
+  useEffect(() => {
+    if (!scrolls || viewport <= 0) return;
+    const at = positions.current.get(value);
+    if (at === undefined) return;
+    scrollRef.current?.scrollTo({ x: Math.max(0, at.x + at.width / 2 - viewport / 2), animated: false });
+  }, [scrolls, value, viewport]);
+
+  const segmentWidths = useRef(new Map<T, number>());
+  function checkFit(option: T, textWidth: number) {
+    const segmentWidth = segmentWidths.current.get(option);
+    if (segmentWidth !== undefined && textWidth >= segmentWidth - 2 * PADDING - 1) setOverflowing(true);
+  }
+
+  const track = (
+    <View accessibilityRole="radiogroup" accessibilityLabel={accessibilityLabel} style={[styles.track, scrolls ? styles.trackFitted : styles.trackShared]}>
       {options.map((option) => {
         const selected = option.value === value;
         return (
@@ -68,22 +83,33 @@ export function SegmentedControl<T extends string>({
             accessibilityRole="radio"
             accessibilityLabel={option.label}
             accessibilityState={{ selected }}
-            hitSlop={{ top: 5, bottom: 5 }}
+            hitSlop={{ top: SLOP, bottom: SLOP }}
             onPress={() => {
               if (!selected) onChange(option.value);
             }}
             onPressIn={() => setPressedValue(option.value)}
             onPressOut={() => setPressedValue(null)}
-            className={`flex-1 items-center justify-center rounded-pill px-1 ${selected ? "bg-muted/25" : ""}`}
-            style={{ opacity: pressedValue === option.value && !selected ? 0.7 : 1 }}
+            onLayout={(event: LayoutChangeEvent) => {
+              const { x, width } = event.nativeEvent.layout;
+              positions.current.set(option.value, { x, width });
+              segmentWidths.current.set(option.value, width);
+            }}
+            style={[
+              styles.segment,
+              scrolls ? styles.segmentFitted : styles.segmentShared,
+              selected ? styles.segmentSelected : null,
+              { opacity: pressedValue === option.value && !selected ? 0.7 : 1 },
+            ]}
           >
-            {/* Shrinks rather than truncates at large system text sizes. */}
             <Text
-              className={`font-ui-medium text-sm ${selected ? "text-body" : "text-muted"}`}
+              className={
+                selected
+                  ? "type-subheadline font-ui-semibold text-body tabular-nums"
+                  : "type-subheadline font-ui-medium text-muted tabular-nums"
+              }
               numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.8}
-              maxFontSizeMultiplier={1.3}
+              maxFontSizeMultiplier={CONTENT_MAX_FONT_SCALE}
+              onLayout={scrolls ? undefined : (event) => checkFit(option.value, event.nativeEvent.layout.width)}
             >
               {option.label}
             </Text>
@@ -92,4 +118,44 @@ export function SegmentedControl<T extends string>({
       })}
     </View>
   );
+
+  if (!scrolls) return <View style={style}>{track}</View>;
+  return (
+    <ScrollView
+      ref={scrollRef}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={[styles.scroll, style]}
+      contentContainerStyle={styles.scrollContent}
+      onLayout={(event) => setViewport(event.nativeEvent.layout.width)}
+    >
+      {track}
+    </ScrollView>
+  );
 }
+
+const styles = StyleSheet.create({
+  track: {
+    height: TRACK_HEIGHT,
+    flexDirection: "row",
+    padding: PADDING,
+    gap: PADDING,
+    borderRadius: TRACK_RADIUS,
+    borderCurve: "continuous",
+    backgroundColor: colors.bg,
+  },
+  trackShared: { alignSelf: "stretch" },
+  trackFitted: { alignSelf: "flex-start" },
+  segment: {
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: SEGMENT_RADIUS,
+    borderCurve: "continuous",
+  },
+  segmentShared: { flex: 1, paddingHorizontal: 4 },
+  segmentFitted: { paddingHorizontal: SEGMENT_SIDE },
+  segmentSelected: { backgroundColor: SELECTED_FILL },
+  // At least 44 tall, the track centred, so each segment's slop stays inside the scroll view.
+  scroll: { flexGrow: 0 },
+  scrollContent: { paddingVertical: SLOP - PADDING },
+});

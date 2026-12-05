@@ -1,9 +1,9 @@
 /// <reference types="jest" />
 
-import { act, createElement, type ReactElement } from "react";
+import { act, createElement, useEffect, type ReactElement } from "react";
 
-import { usePlayerPool } from "@/hooks/use-player-pool";
-import { getPoolSnapshot, releasePool } from "@/lib/video/pool";
+import { usePlayerPool, type PoolView } from "@/hooks/use-player-pool";
+import { getPoolSnapshot, releasePool, type PoolOwner } from "@/lib/video/pool";
 
 // A screen's hold on the three-player pool (D18's `lib/video/pool.ts`; D19).
 // Rendered with `react-test-renderer`, as `use-announce.test.ts` is.
@@ -46,12 +46,18 @@ jest.mock("expo-video", () => ({
   }),
 }));
 
-function Screen() {
-  usePlayerPool();
+function Screen({ owner = "watch" }: { owner?: PoolOwner }) {
+  const view = usePlayerPool(owner);
+  // Read after the commit (an effect), as a component may not write outside itself while rendering.
+  useEffect(() => {
+    views[owner] = view;
+  });
   return null;
 }
 
 const mounted: ReturnType<typeof create>[] = [];
+/** What each screen last read from the hook. */
+const views: Partial<Record<PoolOwner, PoolView>> = {};
 
 function render(element: ReactElement) {
   let renderer!: ReturnType<typeof create>;
@@ -66,6 +72,7 @@ afterEach(() => {
   for (const renderer of mounted.splice(0)) act(() => renderer.unmount());
   releasePool();
   players.splice(0);
+  for (const owner of Object.keys(views) as PoolOwner[]) delete views[owner];
 });
 
 describe("usePlayerPool", () => {
@@ -95,5 +102,33 @@ describe("usePlayerPool", () => {
     mounted.splice(0);
     for (const player of fresh) expect(player.release).toHaveBeenCalledTimes(1);
     expect(getPoolSnapshot().players.current).toBeNull();
+  });
+});
+
+// One owner (D20, Part B): the newest hold owns the pool, and a screen that
+// doesn't own it sees no player, so its `VideoView`s render with `player={null}`.
+describe("usePlayerPool with two screens", () => {
+  it("gives the players to the newest hold, none to the other, and hands them back when it unmounts", () => {
+    render(createElement(Screen, { owner: "watch" }));
+    expect(views.watch?.owns).toBe(true);
+    expect(views.watch?.players.current).toBe(players[0]);
+
+    const series = render(createElement(Screen, { owner: "series" }));
+    expect(getPoolSnapshot().owner).toBe("series");
+    expect(views.series?.owns).toBe(true);
+    expect(views.series?.players.current).toBe(players[0]);
+    expect(views.watch?.owns).toBe(false);
+    expect(views.watch?.players.current).toBeNull();
+    expect(views.watch?.keys.current).toBeNull();
+    expect(views.watch?.owner).toBe("series");
+    // Still three players: one pool.
+    expect(players).toHaveLength(3);
+
+    act(() => series.unmount());
+    mounted.splice(mounted.indexOf(series), 1);
+    expect(getPoolSnapshot().owner).toBe("watch");
+    expect(views.watch?.owns).toBe(true);
+    expect(views.watch?.players.current).toBe(players[0]);
+    for (const player of players) expect(player.release).not.toHaveBeenCalled();
   });
 });

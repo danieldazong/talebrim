@@ -42,3 +42,18 @@ export async function unlikeEpisode(episodeId: string): Promise<void> {
   const { error } = await supabase.from("episode_likes").delete().eq("episode_id", episodeId);
   if (error) throw error;
 }
+
+/**
+ * The viewer's own likes in one series, in one request on
+ * `episode_likes.series_id`: the series player's rail (D20), whatever page is
+ * on screen. Under `likes.series(userId, seriesId)`, in the viewer's bucket.
+ */
+export const likedEpisodesBySeriesOptions = (userId: string, seriesId: string) =>
+  queryOptions({
+    queryKey: queryKeys.likes.series(userId, seriesId),
+    queryFn: async (): Promise<string[]> => {
+      const { data, error } = await supabase.from("episode_likes").select("episode_id").eq("series_id", seriesId);
+      if (error) throw error;
+      return data.map((row) => row.episode_id);
+    },
+  });

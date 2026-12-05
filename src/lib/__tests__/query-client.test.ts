@@ -48,11 +48,21 @@ describe("shouldPersistQuery", () => {
     expect(persisted(queryKeys.episodes.bySeries("series_a"))).toBe(true);
     expect(persisted(queryKeys.episodes.first())).toBe(true);
     expect(persisted(queryKeys.config.all())).toBe(true);
-    for (const root of [queryKeys.likes, queryKeys.progress, queryKeys.follows, queryKeys.tastes, queryKeys.rewards]) {
+    for (const root of [
+      queryKeys.likes,
+      queryKeys.episodeUnlocks,
+      queryKeys.progress,
+      queryKeys.follows,
+      queryKeys.tastes,
+      queryKeys.rewards,
+    ]) {
       expect(persisted(root.all("user_a"))).toBe(true);
     }
     // A viewer's likes, by the episodes on screen (D19): their own rows, kept.
     expect(persisted(queryKeys.likes.episodes("user_a", ["e1", "e2"]))).toBe(true);
+    // A viewer's likes and unlocks in one series (D20): their own rows, kept.
+    expect(persisted(queryKeys.likes.series("user_a", "series_a"))).toBe(true);
+    expect(persisted(queryKeys.episodeUnlocks.bySeries("user_a", "series_a"))).toBe(true);
     // The read-and-listen keys, until D22 and D24.
     expect(persisted(queryKeys.catalog.byTab("discover", null))).toBe(true);
     expect(persisted(queryKeys.appSettings.all())).toBe(true);

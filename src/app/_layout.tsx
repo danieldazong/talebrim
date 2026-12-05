@@ -130,6 +130,33 @@ function RootNavigator() {
           {/* Sign-in, a modal over whatever opened it (`requireAccount()`). */}
           <Stack.Screen name="sign-in" options={{ presentation: "modal" }} />
           <Stack.Screen name="verify" options={{ presentation: "modal" }} />
+          {/* The Episodes sheet (D20): a native form sheet over Watch or the
+              series player, at 70% of the screen, then full height. A guest
+              browses it. Never a transparent background: on iOS 26 that makes
+              the sheet Liquid Glass, which design § 5.3 keeps off sheet
+              content. The corner radius stays the system's (design § 5.2). */}
+          <Stack.Screen
+            name="episodes/[seriesId]"
+            options={{
+              presentation: "formSheet",
+              sheetAllowedDetents: [0.7, 1],
+              sheetInitialDetentIndex: 0,
+              sheetGrabberVisible: true,
+              contentStyle: { backgroundColor: colors.raised },
+            }}
+          />
+          {/* The series player (D20): a full-screen modal over the tabs, up
+              from the bottom (a fade under Reduce Motion: a screen's own
+              animation wins over the root's). A downward swipe is the previous
+              episode, never a dismiss. A guest watches the free episodes. */}
+          <Stack.Screen
+            name="series/[id]"
+            options={{
+              presentation: "fullScreenModal",
+              animation: reduceMotion ? "fade" : "slide_from_bottom",
+              gestureEnabled: false,
+            }}
+          />
 
           <Stack.Protected guard={Boolean(isSignedIn)}>
             <Stack.Screen name="subscription" />

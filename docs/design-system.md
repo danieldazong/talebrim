@@ -130,10 +130,10 @@ rail's 52). The tab bar is `h-14` (56).
 
 ## Components
 
-From `components/ui/` (design § 9), and the Watch feed's pieces from
-`components/video/` (D19). Later prompts add the episode tile and the sheets
-(D20), the comment row and composer (D23), and the pill and the list row with
-their first screens.
+From `components/ui/` (design § 9), the Watch feed's and the series player's
+pieces from `components/video/` (D19, D20), and the Episodes sheet's and the
+chapter card's from `components/series/` (D20). Later prompts add the comment
+row and composer (D23), and the pill and the list row with their first screens.
 
 | Component | What it is |
 |---|---|
@@ -141,13 +141,20 @@ their first screens.
 | `Chip` | 32 visible in both variants, 44 to touch; outlined `muted/40`, `filled` on `surface`; selected is a blush fill with ink text |
 | `ProgressBar` | 2dp of ember on a `body/20` track (the `progress` utility); a plain bar for lists and sheets |
 | `GlassSurface`, `GlassControl` | `components/ui/glass.tsx`. The surface is the glass: real Liquid Glass on iOS 26 (`clear` adds a 35% `bg` dim under it), a blur on `raised` 70% before it, and `raised` 70% on Android, with a `body` 18% rim. The control is a round glass button (44, 52 on the rail, 72 for the play button) with a `body` icon; `fill` makes it a solid disc with an `ink` icon (a toggle that is on). `expo-blur` is required here only |
-| `ProgressScrubber` | `components/video/progress-scrubber.tsx`: the 2dp ember line over video that follows the player's `timeUpdate` with a linear tween, 4dp with a 14 rimmed thumb while a finger drags it, 44 to touch; an `adjustable` element that steps 10 s |
+| `ProgressScrubber` | `components/video/progress-scrubber.tsx`: the 2dp ember line over video that follows the player's `timeUpdate` with a linear tween, 4dp with a 14 rimmed thumb while a finger drags it, 44 to touch; an `adjustable` element that steps 10 s. `expanded` (the series player, while its controls show) keeps the 4dp line and the thumb and adds a times row 8 beneath: the time played and the time left, Footnote medium `body` 85% with tabular figures |
 | `ActionRail` | `components/video/action-rail.tsx`: Like, Share, Comments, Episodes, My List as five 52 glass controls 12 apart, each with a Caption tag on `bg` 70% beneath; Like fills blush and My List teal when on |
-| `StoryBlock`, `DoubleTapHeart`, `FeedCardView` | `components/video/`: the title, episode line, logline with More, and tag chips over the bottom scrim; the heart a double-tap leaves; one card of the feed with its gestures |
+| `EpisodePicture` | `components/video/episode-picture.tsx`: the episode edge to edge with its gestures (tap, double-tap, hold), its poster and signed thumbnail until the first frame, and the card's accessibility actions; one for Watch's card and the series player's page. Every control is its sibling, never its child |
+| `StoryBlock`, `DoubleTapHeart`, `FeedCardView` | `components/video/`: the title, episode line, logline with More, and tag chips over the bottom scrim; the heart a double-tap leaves; one card of the feed with its gestures, which takes `endCard` (the chapter card) in place of its rail, story block and scrubber |
+| `PlayerTopRow` | `components/video/player-top-row.tsx`: the series player's top row: Close (`closeModal`), the glass capsule "Episode 7 of 66" with a chevron that opens the Episodes sheet (36 tall, 44 to touch), the captions toggle (its icon `teal` when on) and More, a native menu (`@expo/ui`'s `MenuView`: Speed, Data saver, Report a problem). With the chapter card up, Close alone |
+| `EpisodeGrid`, `EpisodeTile` | `components/series/episode-grid.tsx`: five tiles a row, 10 apart, radius 12, the number in Subheadline and a 10–11 mark beneath it: free (`bg` fill), playing (`bg` fill, a 2 ember ring, an ember play mark), watched (`muted` number, a check), unlocked (an open lock), locked (no fill, a 1 `muted/40` outline, a lock); a 6 teal dot for a new episode. A locked tile offline is disabled, "needs a connection". `EpisodeGridSkeleton` is thirty `bg` tiles |
+| `SegmentedControl` | Restyled in D20 as the [Episodes sheet] board: a 40 `bg` track, radius 12, the selected segment `muted` 25% with a Subheadline semibold `body` label, the rest `muted` medium; a radio group, 44 to touch. Past five segments, or when a label no longer fits, it scrolls sideways, each segment its label's width plus 16 a side, scrolled to the selected one |
+| `SheetCloseButton` | `components/ui/sheet-close-button.tsx`: the 30 disc at a sheet's top right (`muted` 22% with a 14 `closeSheet` icon in `body`), 44 to touch, labelled "Close" |
+| `CountdownRing` | `components/series/countdown-ring.tsx`: an 80 button: a `raised` 70% disc, a 4 `body` 20% track on a 68 circle, an ember arc with round ends filling clockwise over 3 s on the UI thread (two half-rings turned by Reanimated and two 4 dots: no SVG), a 30 `body` icon. Under Reduce Motion, or when not running, the track alone |
+| `ChapterCard` | `components/series/chapter-card.tsx`: what follows an episode's last frame, in the player and on Watch: the 72% `bg` dim, a column 24 from each side from 300/852 down: the series name (Subheadline `body` 85%), "Episode 8" (Display extrabold `champagne`), the ring (or a lock, or "Replay" and "Play episode 8" as two 44 glass capsules), "Next episode in 2" and "Stay here" (a text button); or the end card: "You've finished {Title}" (Title 1 `champagne`), "New episodes are coming" and My List for an ongoing series, two picks (2:3 posters 120 wide with title and reason), and in the player "Back to Watch" (outlined) |
 | `StateScreen` | Empty, error and offline: a 34 `Icon` in muted, a Headline title, one Subheadline line, at most one action; a polite live region; text to 200% |
 | `Icon` | Above |
 | `Heading`, `Body` | Large title in champagne; Body in muted |
-| `Screen`, `Sheet`, `SegmentedControl`, `Cover`, `Badge`, `TextLink`, `MarqueeText` | As built; restyled by the prompts that first draw them |
+| `Screen`, `Sheet`, `Cover`, `Badge`, `TextLink`, `MarqueeText` | As built; restyled by the prompts that first draw them |
 | Tab bar | `components/nav/tab-bar.tsx`: the floating glass capsule with the sliding ember circle, four tabs |
 
 Compose a utility with its modifiers: `className="btn btn--primary"`.

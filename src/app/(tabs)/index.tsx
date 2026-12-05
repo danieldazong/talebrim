@@ -1,6 +1,7 @@
+import { useAuth } from "@clerk/expo";
 import { useQuery } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { useBottomTabBarHeight } from "expo-router/tabs";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -14,17 +15,21 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ChapterCard } from "@/components/series/chapter-card";
 import { GlassControl } from "@/components/ui/glass";
 import { StateScreen } from "@/components/ui/state-screen";
 import type { HeartBurst } from "@/components/video/double-tap-heart";
 import { FeedCardView, type FeedCardActions } from "@/components/video/feed-card";
+import { useEntitlement } from "@/hooks/use-entitlement";
 import { useEpisodeEvents } from "@/hooks/use-episode-events";
 import { useEpisodeLike, useLikedEpisodes, type LikedEpisodes } from "@/hooks/use-episode-like";
 import { useFeed } from "@/hooks/use-feed";
 import { useIsOnline } from "@/hooks/use-is-online";
+import { useLockMoment } from "@/hooks/use-lock-moment";
 import { usePlayWhenFocused } from "@/hooks/use-play-when-focused";
-import { usePlayerPool } from "@/hooks/use-player-pool";
-import { track } from "@/lib/analytics";
+import { usePlayerPool, type PoolView } from "@/hooks/use-player-pool";
+import { useScreenReaderEnabled } from "@/hooks/use-screen-reader-enabled";
+import { track, type EpisodesSheetFrom } from "@/lib/analytics";
 import type { FeedCard } from "@/lib/feed/cards";
 import { releaseHeadStart } from "@/lib/feed/head-start";
 import { poolItemFor } from "@/lib/feed/playback";
@@ -33,17 +38,23 @@ import { titleCase } from "@/lib/format";
 import { lightTick } from "@/lib/haptics";
 import { posterUrl } from "@/lib/posters";
 import { readerConfigOptions } from "@/lib/queries/config";
-import { refreshCurrent, replayCurrent, seekCurrent, setPlaybackRate, showItems, type PoolSnapshot } from "@/lib/video/pool";
-import { needsFreshUrl } from "@/lib/video/rules";
+import { unlocksBySeriesOptions } from "@/lib/queries/episode-unlocks";
+import { episodesBySeriesOptions } from "@/lib/queries/series";
+import { takeHandOver } from "@/lib/series/hand-over";
+import { refreshCurrent, replayCurrent, seekCurrent, setPlaybackRate, showItems } from "@/lib/video/pool";
+import { afterEpisode, isOpen, needsFreshUrl, nextEpisode } from "@/lib/video/rules";
 import { getPlayback, peekPlayback, prefetchPlayback, type Playback } from "@/lib/video/tokens";
 import { usePlayerSettingsStore } from "@/store/player-settings-store";
 import { colors, videoScrimTop } from "@/theme";
-import { parseSeriesTags, type ReaderConfig } from "@/types/series";
+import { parseSeriesTags, type EpisodeRow, type ReaderConfig, type SeriesRow } from "@/types/series";
 
 // The Watch feed (architecture § 3.1, § 7.2, § 7.3, § 12.1; design § 10.2;
 // D19): the first tab, and the one the app opens on. One series per card,
 // its episode 1 playing edge to edge; a swipe up is the next series. The
-// pool's three players follow the card on screen and its neighbours.
+// pool's three players follow the card on screen and its neighbours. At 90%
+// of the episode the series' next episode takes the `previous` player, so
+// the chapter card's countdown (D20's Part E) opens the series player on an
+// episode already buffered.
 
 /** `playback`'s answer for an episode, or the call's failure: the one-card failure state. */
 type PlaybackEntry = Playback | "failed";
@@ -68,7 +79,7 @@ export default function Watch() {
   const [active, setActive] = useState(0);
   const feed = useFeed(active);
   const { cards } = feed;
-  const snapshot = usePlayerPool();
+  const snapshot = usePlayerPool("watch");
   // The pool's player on screen, whichever item it holds: a new one means the
   // pool opened again (a sign-out released it from under this tab), and the
   // items and the wish to play are told to it again.
@@ -80,8 +91,17 @@ export default function Watch() {
   const isOnline = useIsOnline();
   const config = useQuery(readerConfigOptions()).data ?? null;
   const pictureInPicture = usePlayerSettingsStore((state) => state.pictureInPicture);
+  const autoplay = usePlayerSettingsStore((state) => state.autoplayNext);
+  const screenReader = useScreenReaderEnabled();
+  const { userId } = useAuth();
   const [paused, setPaused] = useState(false);
   const [ended, setEnded] = useState(false);
+  /** The episode on screen passed 90%: its series' next episode is read and buffered (Part B, step 5). */
+  const [nearEnd, setNearEnd] = useState(false);
+  /** "Stay here" was tapped: Replay and Next in the ring's place. */
+  const [stayed, setStayed] = useState(false);
+  /** The ring opened the series player: back on this card, Replay and Next (step 21). */
+  const [advanced, setAdvanced] = useState(false);
   const [playback, setPlayback] = useState<Record<string, PlaybackEntry>>({});
   const listRef = useRef<FlatList<FeedCard>>(null);
   const mounted = useRef(true);
@@ -115,10 +135,6 @@ export default function Watch() {
       }),
     [cards, known],
   );
-
-  useEffect(() => {
-    showItems(items, active);
-  }, [items, active, poolPlayer]);
 
   // The card on screen and its neighbours (the pool's three) are asked for
   // once each (an answer already in memory comes back at once, with no
@@ -173,17 +189,80 @@ export default function Watch() {
     activeEntry === undefined || activeEntry === "failed" || activeEntry.urls === null ? null : activeEntry;
   const currentPlayer =
     activeCard !== null && snapshot.keys.current === activeCard.episode.id ? snapshot.players.current : null;
-  // TODO(auto-advance): D20 plays on to the next episode here when "Autoplay
-  // next" is on; the feed stops on the last frame, and a tap replays (§ 7.7).
+
+  // The series' next episode (D20, Part B step 5 and Part E), read once the
+  // episode on screen passes 90%: from the cache when it can. Its lock follows
+  // its `playback` answer once there is one, else the display rule (the
+  // viewer's own unlocks for the series, and a member's plan).
+  const activeSeriesId = activeCard?.series.id ?? "";
+  const seriesEpisodes = useQuery({
+    ...episodesBySeriesOptions(activeSeriesId),
+    enabled: nearEnd && activeSeriesId !== "",
+  });
+  const unlocks = useQuery({
+    ...unlocksBySeriesOptions(userId ?? "", activeSeriesId),
+    enabled: nearEnd && Boolean(userId) && activeSeriesId !== "",
+  });
+  const member = useEntitlement().data?.active === true;
+  const unlockedIds = useMemo(() => new Set(unlocks.data ?? []), [unlocks.data]);
+  const nextRow: EpisodeRow | null = useMemo(() => {
+    if (!nearEnd || activeCard === null || seriesEpisodes.data === undefined) return null;
+    return nextEpisode(seriesEpisodes.data, activeCard.episode.number ?? 1);
+  }, [nearEnd, activeCard, seriesEpisodes.data]);
+  const nextEntry: PlaybackEntry | undefined =
+    nextRow === null ? undefined : (playback[nextRow.id] ?? peekPlayback(nextRow.id) ?? undefined);
+  const nextLocked =
+    nextRow !== null &&
+    (nextEntry !== undefined && nextEntry !== "failed"
+      ? nextEntry.status === "locked"
+      : !isOpen(nextRow, { unlockedIds, member }));
+  // The next episode's URL, asked for once it is known to be open (and again near its expiry).
+  const nextId = nextRow !== null && !nextLocked ? nextRow.id : null;
+  useEffect(() => {
+    if (nextId === null) return;
+    const entry = playback[nextId];
+    if (entry === "failed" || (entry !== undefined && entry.urls === null)) return;
+    if (entry !== undefined && !needsFreshUrl(entry.urls.expiresAt, Date.now())) return;
+    getPlayback([nextId]).then(
+      (answers) => {
+        if (!mounted.current) return;
+        setPlayback((previous) => {
+          const next = { ...previous };
+          for (const answer of answers) next[answer.episodeId] = answer;
+          return next;
+        });
+      },
+      () => {
+        if (!mounted.current) return;
+        setPlayback((previous) => (previous[nextId] === undefined ? { ...previous, [nextId]: "failed" } : previous));
+      },
+    );
+  }, [nextId, playback]);
+  // Playable: it takes the `previous` player, and the card before loses its buffer.
+  const nextItem = useMemo(
+    () =>
+      nextId !== null && nextEntry !== undefined && nextEntry !== "failed" && nextEntry.urls !== null
+        ? poolItemFor(nextEntry)
+        : null,
+    [nextId, nextEntry],
+  );
+
+  useEffect(() => {
+    if (nextItem !== null) showItems("watch", [nextItem, items[active] ?? null, items[active + 1] ?? null], 1);
+    else showItems("watch", items, active);
+  }, [items, active, poolPlayer, nextItem]);
+
   const onPlayToEnd = useCallback(() => setEnded(true), []);
+  // 90% of the episode (`isFinished()`): the next episode is read and buffered from here.
+  const onFinished = useCallback(() => setNearEnd(true), []);
   // Once the card on screen has started, the URLs of the next five are fetched ahead (§ 7.3).
   const onStarted = useCallback(() => {
     prefetchPlayback(cards.slice(active + 1, active + 1 + PREFETCH_CARDS).map((card) => card.episode.id));
   }, [cards, active]);
-  useEpisodeEvents(currentPlayer, activeCard, activeAnswer?.status ?? null, { onStarted, onPlayToEnd });
+  useEpisodeEvents(currentPlayer, activeCard, activeAnswer?.status ?? null, { onStarted, onFinished, onPlayToEnd });
 
   const wantsToPlay = !paused && !ended && isOnline && activeAnswer !== null;
-  const focused = usePlayWhenFocused(wantsToPlay, poolPlayer);
+  const focused = usePlayWhenFocused("watch", wantsToPlay, poolPlayer);
 
   // `feed_card_viewed`, once per card per visit (Part F).
   const viewed = useRef(new Set<string>());
@@ -201,15 +280,33 @@ export default function Watch() {
     });
   }, [active, activeCard, focused]);
 
+  // What the chapter card does when this card's episode ends (Part E), and
+  // whether its countdown is running: a swipe away then sends `cancelled`.
+  const mode =
+    ended && activeCard !== null
+      ? afterEpisode({ next: nextRow, nextLocked, autoplay, releaseStatus: activeCard.series.release_status })
+      : null;
+  const waiting = stayed || advanced;
+  const counting = mode === "countdown" && !waiting && focused && !screenReader && isOnline;
+
+  /** The viewer leaves the card on screen: its state goes back to the start. */
+  const leaveCard = useCallback(() => {
+    if (counting) track("autoplay_next", { result: "cancelled" });
+    setPaused(false);
+    setEnded(false);
+    setNearEnd(false);
+    setStayed(false);
+    setAdvanced(false);
+  }, [counting]);
+
   const goTo = useCallback(
     (index: number) => {
       if (index < 0 || index >= cards.length || index === active) return;
       listRef.current?.scrollToIndex({ index, animated: true });
       setActive(index);
-      setPaused(false);
-      setEnded(false);
+      leaveCard();
     },
-    [cards.length, active],
+    [cards.length, active, leaveCard],
   );
 
   /** The swipe has settled: the card it landed on is the one on screen. */
@@ -220,34 +317,67 @@ export default function Watch() {
       const index = Math.round(offset / height);
       // A drag that ends between two cards snaps on, and its momentum end reports the landing.
       if (exactOnly && Math.abs(offset - index * height) > 1) return;
-      const next = Math.max(0, Math.min(cards.length - 1, index));
-      if (next === active) return;
-      setActive(next);
-      setPaused(false);
-      setEnded(false);
+      const landed = Math.max(0, Math.min(cards.length - 1, index));
+      if (landed === active) return;
+      setActive(landed);
+      leaveCard();
     },
-    [height, cards.length, active],
+    [height, cards.length, active, leaveCard],
   );
 
+  // The chapter card's Replay: the episode from its start, the card gone.
+  const onReplay = useCallback(() => {
+    setEnded(false);
+    setPaused(false);
+    setStayed(false);
+    setAdvanced(false);
+    replayCurrent("watch");
+  }, []);
   const onPlayPause = useCallback(() => {
     if (ended) {
-      setEnded(false);
-      setPaused(false);
-      replayCurrent();
+      onReplay();
       return;
     }
     setPaused((value) => !value);
-  }, [ended]);
+  }, [ended, onReplay]);
+
+  // The chapter card's ways on (Part E, steps 20 to 24): the series player at
+  // the next episode, already buffered; the lock moment before a locked one;
+  // a pick from the end card.
+  const openNext = useCallback(() => {
+    if (activeCard === null || nextRow === null || nextRow.number === null) return;
+    setAdvanced(true);
+    router.push({
+      pathname: "/series/[id]",
+      params: { id: activeCard.series.id, episode: String(nextRow.number), from: "feed" },
+    });
+  }, [activeCard, nextRow]);
+  const onPlayNext = useCallback(() => {
+    track("autoplay_next", { result: "played" });
+    openNext();
+  }, [openNext]);
+  const onStay = useCallback(() => {
+    track("autoplay_next", { result: "cancelled" });
+    setStayed(true);
+  }, []);
+  const lockMoment = useLockMoment();
+  const onLockNext = useCallback(() => {
+    if (activeCard === null || nextRow === null || nextRow.number === null) return;
+    lockMoment({ episodeId: nextRow.id, seriesId: activeCard.series.id, number: nextRow.number });
+  }, [activeCard, nextRow, lockMoment]);
+  const onPick = useCallback((pick: SeriesRow) => {
+    router.push({ pathname: "/series/[id]", params: { id: pick.id, episode: "1", from: "end_card" } });
+  }, []);
 
   const onHoldStart = useCallback(() => {
-    setPlaybackRate(HOLD_RATE);
+    setPlaybackRate("watch", HOLD_RATE);
     lightTick();
   }, []);
-  const onHoldEnd = useCallback(() => setPlaybackRate(1), []);
+  const onHoldEnd = useCallback(() => setPlaybackRate("watch", 1), []);
 
   const onRetry = useCallback(
     (episodeId: string, isActiveCard: boolean) => {
-      if (isActiveCard && snapshot.failed) refreshCurrent();
+      if (isActiveCard && snapshot.failed) refreshCurrent("watch");
       setPlayback((previous) => {
         if (!(episodeId in previous)) return previous;
         const { [episodeId]: _dropped, ...rest } = previous;
@@ -255,6 +385,34 @@ export default function Watch() {
       });
     },
     [snapshot.failed],
+  );
+
+  // The Episodes sheet (D20, Part C): from the rail or the title. Nothing
+  // while a sheet is up (§ 11.5): the tab isn't focused then.
+  const openEpisodes = useCallback(
+    (card: FeedCard, from: EpisodesSheetFrom) => {
+      if (!focused) return;
+      router.push({
+        pathname: "/episodes/[seriesId]",
+        params: { seriesId: card.series.id, playing: String(card.episode.number ?? 1), from },
+      });
+    },
+    [focused],
+  );
+
+  // The sheet's pick, taken as focus returns (D20, Part C, step 9): a playable
+  // episode opens the series player there; a locked one runs the lock moment.
+  useFocusEffect(
+    useCallback(() => {
+      if (activeCard === null) return;
+      const pick = takeHandOver(activeCard.series.id);
+      if (pick === null) return;
+      if (pick.kind === "play") {
+        router.push({ pathname: "/series/[id]", params: { id: pick.seriesId, episode: String(pick.number), from: "feed" } });
+        return;
+      }
+      lockMoment(pick);
+    }, [activeCard, lockMoment]),
   );
 
   const onShare = useCallback((card: FeedCard) => {
@@ -274,11 +432,27 @@ export default function Watch() {
     paused,
     ended,
     pictureInPicture,
+    chapter: {
+      // The card waits for the series' episodes, so it never shows the end card before the next episode is known.
+      ready: seriesEpisodes.data !== undefined,
+      next: nextRow,
+      nextLocked,
+      autoplay,
+      waiting,
+      focused,
+      onPlayNext,
+      onNext: openNext,
+      onStay,
+      onReplay,
+      onLock: onLockNext,
+      onPick,
+    },
     onPlayPause,
     onHoldStart,
     onHoldEnd,
     onRetry,
     onShare,
+    onEpisodes: openEpisodes,
     onNext: () => goTo(active + 1),
     onPrevious: () => goTo(active - 1),
   };
@@ -295,6 +469,8 @@ export default function Watch() {
           keyExtractor={(card) => card.series.id}
           renderItem={({ item, index }) => <Card card={item} index={index} shared={shared} />}
           getItemLayout={(_data, index) => ({ length: height, offset: height * index, index })}
+          // A tap on iOS's status bar scrolls a list to its top; a paged list must never change its card that way.
+          scrollsToTop={false}
           pagingEnabled
           disableIntervalMomentum
           decelerationRate="fast"
@@ -360,18 +536,34 @@ type Shared = {
   active: number;
   height: number;
   tabBarHeight: number;
-  snapshot: PoolSnapshot;
+  snapshot: PoolView;
   known: Record<string, PlaybackEntry>;
   config: ReaderConfig | null;
   likes: LikedEpisodes;
   paused: boolean;
   ended: boolean;
   pictureInPicture: boolean;
+  /** The chapter card's inputs and ways on, for the card on screen at its episode's end. */
+  chapter: {
+    ready: boolean;
+    next: EpisodeRow | null;
+    nextLocked: boolean;
+    autoplay: boolean;
+    waiting: boolean;
+    focused: boolean;
+    onPlayNext: () => void;
+    onNext: () => void;
+    onStay: () => void;
+    onReplay: () => void;
+    onLock: () => void;
+    onPick: (series: SeriesRow) => void;
+  };
   onPlayPause: () => void;
   onHoldStart: () => void;
   onHoldEnd: () => void;
   onRetry: (episodeId: string, isActiveCard: boolean) => void;
   onShare: (card: FeedCard) => void;
+  onEpisodes: (card: FeedCard, from: EpisodesSheetFrom) => void;
   onNext: () => void;
   onPrevious: () => void;
 };
@@ -405,7 +597,8 @@ function Card({ card, index, shared }: { card: FeedCard; index: number; shared: 
   const expanded = opened && isActive;
 
   const tags = useMemo(() => parseSeriesTags(card.series.tags), [card.series.tags]);
-  const { onPlayPause, onShare, onRetry } = shared;
+  const { onPlayPause, onShare, onRetry, chapter } = shared;
+  const ended = isActive && shared.ended;
 
   const actions: FeedCardActions = {
     onTap: () => {
@@ -424,16 +617,12 @@ function Card({ card, index, shared }: { card: FeedCard; index: number; shared: 
     onComments: () => {
       // TODO(comments): D23 opens the Comments sheet for the episode on screen.
     },
-    onEpisodes: () => {
-      // TODO(episodes): D20 opens the Episodes sheet.
-    },
+    onEpisodes: () => shared.onEpisodes(card, "rail"),
     onMyList: () => {
       // TODO(my-list): D22 adds the series to My List, and fills the disc teal.
     },
-    onSeek: isActive ? seekCurrent : () => undefined,
-    onTitlePress: () => {
-      // TODO(episodes): D20 opens the Episodes sheet from the title too.
-    },
+    onSeek: isActive ? (seconds) => seekCurrent("watch", seconds) : () => undefined,
+    onTitlePress: () => shared.onEpisodes(card, "title"),
     onTagPress: () => {
       // TODO(discover): D24 opens Discover on the tag.
     },
@@ -453,7 +642,7 @@ function Card({ card, index, shared }: { card: FeedCard; index: number; shared: 
       thumbnailUri={answer?.urls.thumbnailUrl ?? null}
       posterUri={posterUrl(shared.config?.poster_cdn_domain ?? null, card.series.poster_path)}
       paused={isActive && shared.paused}
-      ended={isActive && shared.ended}
+      ended={ended}
       failed={failed}
       liked={liked}
       likeCount={card.episode.like_count ?? 0}
@@ -463,6 +652,31 @@ function Card({ card, index, shared }: { card: FeedCard; index: number; shared: 
       pictureInPicture={shared.pictureInPicture}
       burst={burst}
       expanded={expanded}
+      endCard={
+        ended && chapter.ready ? (
+          <ChapterCard
+            series={card.series}
+            next={chapter.next}
+            nextLocked={chapter.nextLocked}
+            autoplay={chapter.autoplay}
+            waiting={chapter.waiting}
+            focused={chapter.focused}
+            height={shared.height}
+            inPlayer={false}
+            // TODO(my-list): D22 reads whether the series is on My List.
+            saved={false}
+            onPlayNext={chapter.onPlayNext}
+            onNext={chapter.onNext}
+            onStay={chapter.onStay}
+            onReplay={chapter.onReplay}
+            onLock={chapter.onLock}
+            onPick={chapter.onPick}
+            onMyList={() => {
+              // TODO(my-list): D22 adds the series to My List from the end card.
+            }}
+          />
+        ) : null
+      }
       actions={actions}
     />
   );

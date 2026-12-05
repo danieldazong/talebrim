@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { useQuery } from "@tanstack/react-query";
+import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -23,8 +24,12 @@ import {
   SUPPORT_SENT,
   SUPPORT_TOPICS,
   canSendMessage,
+  isSupportTopic,
+  type SupportEpisode,
   type SupportTopic,
 } from "@/lib/support";
+import { titleCase } from "@/lib/format";
+import { seriesDetailOptions } from "@/lib/queries/series";
 import { colors, fonts, layout } from "@/theme";
 
 // Contact support — M11's Help (the owner's request, 2026-10-01): a message
@@ -37,6 +42,10 @@ import { colors, fonts, layout } from "@/theme";
 //
 // The screen names no address, neither the inbox's nor the reader's: the
 // reply goes to the email on the account, which it says in words.
+//
+// From the series player's "Report a problem" (D20, Part F) it opens on
+// "Watching" with the episode named, and sends the episode with the message;
+// the viewer never types it.
 
 function goBack() {
   if (router.canGoBack()) router.back();
@@ -44,8 +53,15 @@ function goBack() {
 }
 
 export default function SupportRoute() {
+  const params = useLocalSearchParams<{ topic?: string; seriesId?: string; episode?: string }>();
+  const episodeNumber = Number(params.episode);
+  const episode: SupportEpisode | null =
+    params.seriesId && Number.isInteger(episodeNumber) && episodeNumber > 0
+      ? { seriesId: params.seriesId, episodeNumber }
+      : null;
+  const series = useQuery({ ...seriesDetailOptions(episode?.seriesId ?? ""), enabled: episode !== null });
   const { online, sending, sent, line, send } = useContactSupport();
-  const [topic, setTopic] = useState<SupportTopic | null>(null);
+  const [topic, setTopic] = useState<SupportTopic | null>(isSupportTopic(params.topic) ? params.topic : null);
   const [message, setMessage] = useState("");
 
   const length = message.trim().length;
@@ -84,6 +100,11 @@ export default function SupportRoute() {
             <Text className="font-ui text-muted text-[15px] leading-[22px]" maxFontSizeMultiplier={1.5}>
               {SUPPORT_INTRO}
             </Text>
+            {episode !== null && series.data ? (
+              <Text className="font-ui-medium text-body mt-3 text-[15px] leading-[22px]" maxFontSizeMultiplier={1.5}>
+                {`About episode ${episode.episodeNumber} of ${titleCase(series.data.title ?? "")}`}
+              </Text>
+            ) : null}
 
             <Text className="font-ui-medium text-body mt-6 text-[15px]" maxFontSizeMultiplier={1.3}>
               What&apos;s it about?
@@ -112,7 +133,7 @@ export default function SupportRoute() {
                 editable={!sending}
                 multiline
                 maxLength={SUPPORT_MESSAGE_MAX}
-                placeholder="What happened, and on which story or chapter?"
+                placeholder="What happened?"
                 placeholderTextColor={colors.muted}
                 accessibilityLabel="Your message"
                 accessibilityLabelledBy="support-message-label"
@@ -145,7 +166,7 @@ export default function SupportRoute() {
               label="Send message"
               loading={sending}
               disabled={!canSend}
-              onPress={() => void send(topic, message)}
+              onPress={() => void send(topic, message, episode)}
               className="mt-6 h-12"
             />
           </ScrollView>

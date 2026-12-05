@@ -57,7 +57,8 @@ export const controlGlass = {
  * 70% or more (design § 3.2). The top one: 65% under the status area, gone
  * 130pt down. The bottom one, 440pt tall and anchored to the foot: nothing at
  * its top, 70% where the story block's title starts (40% of the way down) and
- * 88% at the foot; with Increase Contrast, 92% (design § 3.3).
+ * 88% at the foot; with Increase Contrast, 92% (design § 3.3). The series
+ * player's is 360 tall (`playerHeight`; design § 5.3, D20) with the same stops.
  */
 export const videoScrimTop = {
   colors: [`${colors.bg}A6`, `${colors.bg}00`],
@@ -70,6 +71,7 @@ export const videoScrimBottom = {
   contrastColors: [`${colors.bg}00`, `${colors.bg}B3`, `${colors.bg}EB`],
   locations: [0, 0.4, 1],
   height: 440,
+  playerHeight: 360,
 } as const;
 
 /**

@@ -9,6 +9,7 @@ import {
   SUPPORT_TOPICS,
   canSendMessage,
   supportOutcome,
+  isSupportTopic,
   supportPayload,
   type SupportContext,
 } from "@/lib/support";
@@ -25,8 +26,17 @@ const CONTEXT: SupportContext = {
 };
 
 describe("SUPPORT_TOPICS", () => {
-  it("matches the function's topics, in the form's order", () => {
-    expect(SUPPORT_TOPICS.map((topic) => topic.value)).toEqual(["account", "reading", "downloads", "subscription", "other"]);
+  it("matches the function's topics, in the form's order (D20's words)", () => {
+    expect(SUPPORT_TOPICS.map((topic) => topic.value)).toEqual(["watching", "coins", "account", "other"]);
+    expect(SUPPORT_TOPICS.map((topic) => topic.label)).toEqual(["Watching", "Coins and Unlimited", "Account", "Something else"]);
+  });
+
+  it("knows its own topics and nothing else", () => {
+    expect(isSupportTopic("watching")).toBe(true);
+    expect(isSupportTopic("other")).toBe(true);
+    expect(isSupportTopic("reading")).toBe(false);
+    expect(isSupportTopic(undefined)).toBe(false);
+    expect(isSupportTopic(42)).toBe(false);
   });
 });
 
@@ -46,10 +56,19 @@ describe("canSendMessage", () => {
 
 describe("supportPayload", () => {
   it("sends the trimmed message, the topic and the context", () => {
-    expect(supportPayload("downloads", "  It stopped at 30%.  ", CONTEXT)).toEqual({
-      topic: "downloads",
+    expect(supportPayload("watching", "  It stopped at 30%.  ", CONTEXT)).toEqual({
+      topic: "watching",
       message: "It stopped at 30%.",
       context: CONTEXT,
+    });
+  });
+
+  it("carries the episode a report is about, when there is one", () => {
+    const context: SupportContext = { ...CONTEXT, seriesId: "series_a", episodeNumber: 7 };
+    expect(supportPayload("watching", "No sound.", context).context).toEqual({
+      ...CONTEXT,
+      seriesId: "series_a",
+      episodeNumber: 7,
     });
   });
 

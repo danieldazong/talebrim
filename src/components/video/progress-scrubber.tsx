@@ -1,11 +1,13 @@
 import type { VideoPlayer } from "expo-video";
 import { useEffect, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
-import { formatDurationSpoken } from "@/lib/format";
+import { OVER_VIDEO_MAX_FONT_SCALE } from "@/constants/accessibility";
+import { useReduceMotionEnabled } from "@/hooks/use-reduce-motion-enabled";
+import { formatDuration, formatDurationSpoken } from "@/lib/format";
 import { colors } from "@/theme";
 
 /** The line: 2 pt at rest, 4 pt under a finger (design § 9, "Progress line"). */
@@ -20,6 +22,17 @@ export const SCRUBBER_HEIGHT = 10;
  * it (AGENTS.md § Accessibility), and the rest is above the line.
  */
 export const SCRUBBER_HIT_SLOP = { top: 44 - SCRUBBER_HEIGHT - 6, bottom: 6 } as const;
+/**
+ * The series player's times row (D20, Part D, step 14): 8 beneath the line,
+ * Footnote 13/18. Its room is kept while the controls are hidden, so the line
+ * never moves.
+ */
+const TIMES_GAP = 8;
+const TIMES_LINE = 18;
+/** The scrubber with its times row, for what sits above it (D20). */
+export const SCRUBBER_EXPANDED_HEIGHT = SCRUBBER_HEIGHT + TIMES_GAP + TIMES_LINE;
+/** The controls' fade (design § 6, `fade`). */
+const FADE_MS = 250;
 /** A screen reader's increment and decrement, in seconds (*proposed*). */
 const STEP_SECONDS = 10;
 /** The pool reports the time every 0.5 s: the line glides to each report (Part C, step 5). */
@@ -49,6 +62,15 @@ type ProgressScrubberProps = {
   /** The catalogue's length, until the player knows its own. Null is no measured length: no scrubbing. */
   durationSeconds: number | null;
   onSeek: (seconds: number) => void;
+  /**
+   * The series player's shown state (D20): the 4 pt line with its thumb, and
+   * the times row beneath, "0:42" and "1:18 left". Absent (Watch), the line
+   * alone, 2 pt at rest. False fades the thumb and the times out with the
+   * controls; their room stays.
+   */
+  expanded?: boolean;
+  /** A finger is dragging the line (true) or has let go (false): the player keeps its controls shown meanwhile. */
+  onScrubbing?: (dragging: boolean) => void;
 };
 
 /** The player's time as a screen reader hears it, re-read when the whole second changes. */
@@ -73,8 +95,13 @@ function fractionOf(position: number, length: number | null): number {
  *
  * Screen readers get an adjustable control whose increment and decrement move
  * 10 seconds, so it is operable without dragging.
+ *
+ * In the series player (`expanded`), the line is 4 pt with its thumb while the
+ * controls show, and a times row sits 8 beneath it (D20, Part D, step 14).
  */
-export function ProgressScrubber({ player, durationSeconds, onSeek }: ProgressScrubberProps) {
+export function ProgressScrubber({ player, durationSeconds, onSeek, expanded, onScrubbing }: ProgressScrubberProps) {
+  const reduceMotion = useReduceMotionEnabled();
+  const hasTimes = expanded !== undefined;
   // A new player starts the time over, during the render that brings it
   // (React's "adjusting state when a prop changes"), never in an effect.
   const [tracked, setTracked] = useState<Tracked>({ player, position: 0, duration: durationSeconds });
@@ -90,6 +117,13 @@ export function ProgressScrubber({ player, durationSeconds, onSeek }: ProgressSc
   const trackWidth = useSharedValue(0);
   const dragging = useSharedValue(false);
   const dragFraction = useSharedValue(0);
+  // The shown state, faded on the UI thread: 1 while the controls show.
+  const shown = useSharedValue(expanded === true ? 1 : 0);
+  useEffect(() => {
+    const to = expanded === true ? 1 : 0;
+    if (reduceMotion) shown.set(to);
+    else shown.set(withTiming(to, { duration: FADE_MS }));
+  }, [expanded, reduceMotion, shown]);
 
   useEffect(() => {
     if (player === null) {
@@ -129,6 +163,7 @@ export function ProgressScrubber({ player, durationSeconds, onSeek }: ProgressSc
     .onStart((event) => {
       dragging.set(true);
       dragFraction.set(fractionAt(event.x, trackWidth.get()));
+      if (onScrubbing) scheduleOnRN(onScrubbing, true);
     })
     .onUpdate((event) => {
       dragFraction.set(fractionAt(event.x, trackWidth.get()));
@@ -141,6 +176,7 @@ export function ProgressScrubber({ player, durationSeconds, onSeek }: ProgressSc
     })
     .onFinalize(() => {
       dragging.set(false);
+      if (onScrubbing) scheduleOnRN(onScrubbing, false);
     });
 
   // A tap along the line seeks too, as the read-and-listen app's did.
@@ -158,26 +194,31 @@ export function ProgressScrubber({ player, durationSeconds, onSeek }: ProgressSc
   const gesture = Gesture.Race(pan, tap);
 
   // Heights, widths and positions are run-time values (AGENTS.md § Style Exception Rules).
+  // The line is 4 pt under a finger, or while the player's controls show.
   const trackStyle = useAnimatedStyle(() => {
-    const height = dragging.get() ? LINE_DRAGGING : LINE;
+    const height = dragging.get() || shown.get() > 0.5 ? LINE_DRAGGING : LINE;
     return { height, top: (SCRUBBER_HEIGHT - height) / 2, borderRadius: height / 2 };
   });
   const fillStyle = useAnimatedStyle(() => {
-    const height = dragging.get() ? LINE_DRAGGING : LINE;
+    const height = dragging.get() || shown.get() > 0.5 ? LINE_DRAGGING : LINE;
     const at = dragging.get() ? dragFraction.get() : progress.get();
     return { height, top: (SCRUBBER_HEIGHT - height) / 2, borderRadius: height / 2, width: at * trackWidth.get() };
   });
-  const thumbStyle = useAnimatedStyle(() => ({
-    opacity: dragging.get() ? 1 : 0,
-    transform: [{ translateX: dragFraction.get() * trackWidth.get() - THUMB / 2 }],
-  }));
+  const thumbStyle = useAnimatedStyle(() => {
+    const at = dragging.get() ? dragFraction.get() : progress.get();
+    return {
+      opacity: dragging.get() ? 1 : shown.get(),
+      transform: [{ translateX: at * trackWidth.get() - THUMB / 2 }],
+    };
+  });
+  const timesStyle = useAnimatedStyle(() => ({ opacity: shown.get() }));
 
   const spoken =
     duration === null
       ? formatDurationSpoken(current.position)
       : `${formatDurationSpoken(current.position)} of ${formatDurationSpoken(duration)}`;
 
-  return (
+  const line = (
     <GestureDetector gesture={gesture}>
       <View
         accessible
@@ -200,10 +241,36 @@ export function ProgressScrubber({ player, durationSeconds, onSeek }: ProgressSc
       </View>
     </GestureDetector>
   );
+  if (!hasTimes) return line;
+
+  // The time played and the time left, from the same second the spoken time
+  // uses. Hidden with the controls, they take no touches and aren't read.
+  const left = duration === null ? null : Math.max(0, duration - current.position);
+  return (
+    <View>
+      {line}
+      <Animated.View
+        style={[styles.times, timesStyle]}
+        pointerEvents="none"
+        accessibilityElementsHidden={expanded !== true}
+        importantForAccessibility={expanded === true ? "auto" : "no-hide-descendants"}
+      >
+        <Text className="type-footnote font-ui-medium text-body/85 tabular-nums" maxFontSizeMultiplier={OVER_VIDEO_MAX_FONT_SCALE}>
+          {formatDuration(current.position)}
+        </Text>
+        {left !== null ? (
+          <Text className="type-footnote font-ui-medium text-body/85 tabular-nums" maxFontSizeMultiplier={OVER_VIDEO_MAX_FONT_SCALE}>
+            {`${formatDuration(left)} left`}
+          </Text>
+        ) : null}
+      </Animated.View>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
   scrubber: { height: SCRUBBER_HEIGHT },
+  times: { height: TIMES_LINE, marginTop: TIMES_GAP, flexDirection: "row", justifyContent: "space-between" },
   track: { position: "absolute", left: 0, right: 0, backgroundColor: TRACK },
   fill: { position: "absolute", left: 0, backgroundColor: colors.ember },
   thumb: {

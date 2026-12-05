@@ -14,15 +14,42 @@ export function isSignInReason(value: unknown): value is SignInReason {
 }
 
 /**
- * The prompt waiting for its sign-in, in memory only: its reason, and the
- * path of the screen it was asked from. Read from here, so nothing has to be
- * threaded through `/verify`.
+ * The address of the screen a prompt is asked from: its path, then its search
+ * params as a query (encoded as expo-router encodes its own). A route's params
+ * hold its path params too (`id` of `/series/[id]`), which the path already
+ * carries, so a param named by a `[segment]` or `[...segment]` stays out.
  */
-let pending: { reason: SignInReason; openerPath: string } | null = null;
+export function openerHref(
+  pathname: string,
+  params: Record<string, string | string[]>,
+  segments: readonly string[],
+): string {
+  const query = Object.entries(params)
+    .filter(([key]) => !segments.includes(`[${key}]`) && !segments.includes(`[...${key}]`))
+    .flatMap(([key, value]) =>
+      (Array.isArray(value) ? value : [value]).map((item) => `${encodeURIComponent(key)}=${encodeURIComponent(item)}`),
+    )
+    .join("&");
+  return query === "" ? pathname : `${pathname}?${query}`;
+}
 
-/** `requireAccount()` asked a guest to sign in, from the screen at `openerPath`. */
-export function rememberSignInPrompt(reason: SignInReason, openerPath: string): void {
-  pending = { reason, openerPath };
+/**
+ * The prompt waiting for its sign-in, in memory only: its reason, and the
+ * address of the screen it was asked from. Read from here, so nothing has to
+ * be threaded through `/verify`.
+ */
+let pending: { reason: SignInReason; openerHref: string } | null = null;
+
+/**
+ * `requireAccount()` asked a guest to sign in, from the screen at `openerHref`:
+ * its path with its search params (`/series/<id>?episode=5&from=feed`), never
+ * the path alone. Closing runs React Navigation's `popTo`, which replaces the
+ * screen's params with the href's rather than merging them: given the bare
+ * path, the series player lost its `episode` and fell back to the first one
+ * (found on the iPhone, D20).
+ */
+export function rememberSignInPrompt(reason: SignInReason, openerHref: string): void {
+  pending = { reason, openerHref };
 }
 
 /**
@@ -33,9 +60,9 @@ export function rememberSignInPrompt(reason: SignInReason, openerPath: string): 
  * dismissal only after the next render, so a loop on `canDismiss()` would
  * never end.
  */
-export function closeSignIn(openerPath: string | null): void {
-  // A path `usePathname()` gave: a route this app has.
-  if (openerPath !== null) router.dismissTo(openerPath as Href);
+export function closeSignIn(openerHref: string | null): void {
+  // An address the router gave for a screen of this app, search params included.
+  if (openerHref !== null) router.dismissTo(openerHref as Href);
   else if (router.canDismiss()) router.dismissAll();
   else router.replace("/");
 }
@@ -62,5 +89,5 @@ export function routeAfterAuth(sessionId: string | null): void {
   const prompt = pending;
   pending = null;
   if (prompt !== null) track("signin_completed", { reason: prompt.reason });
-  closeSignIn(prompt?.openerPath ?? null);
+  closeSignIn(prompt?.openerHref ?? null);
 }

@@ -13,7 +13,7 @@
 // - the catalogue, the same for every viewer, persisted 24 hours: `series`,
 //   `episodes`, `config`;
 // - one viewer's rows, keyed by the Clerk user id and persisted in that
-//   viewer's bucket: `likes` (D19), `progress` (D21), `follows` (D22),
+//   viewer's bucket: `likes` (D19), `episodeUnlocks` (D20), `progress` (D21), `follows` (D22),
 //   `tastes` (D25), `rewards` (D28);
 // - never persisted (`NEVER_PERSISTED`, lib/query-client.ts): `billing`,
 //   `coins` and `unlockQuote` (D26), `comments` (D23).
@@ -49,6 +49,15 @@ export const queryKeys = {
     /** The viewer's own likes among `episodeIds` (`likedEpisodesOptions()`, D19): the feed's episodes, or a series'. */
     episodes: (userId: string, episodeIds: readonly string[]) =>
       [...queryKeys.likes.all(userId), "episodes", [...episodeIds].sort()] as const,
+    /** The viewer's own likes in one series (`likedEpisodesBySeriesOptions()`, D20): the series player's rail. */
+    series: (userId: string, seriesId: string) => [...queryKeys.likes.all(userId), "series", seriesId] as const,
+  },
+
+  /** The viewer's own `episode_unlocks` rows, read-only (D20); D26 refetches them after an unlock. */
+  episodeUnlocks: {
+    all: (userId: string) => ["episodeUnlocks", userId] as const,
+    /** The rows for one series (`unlocksBySeriesOptions()`): the Episodes sheet's display rule. */
+    bySeries: (userId: string, seriesId: string) => [...queryKeys.episodeUnlocks.all(userId), "bySeries", seriesId] as const,
   },
 
   progress: {

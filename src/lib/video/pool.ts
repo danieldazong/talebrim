@@ -19,6 +19,9 @@
 // - A player error gets one fresh source, loaded at the same second; a second
 //   error is the screen's error state. With no network, the fresh source waits
 //   for `onlineManager` (§ 6.6, item 5; § 7.8).
+// - One owner (D20, Part B): every hold names its screen, the newest hold owns
+//   the pool, and a driving call from any other screen does nothing. Letting
+//   go gives the pool back to the hold before, with that screen's own speed.
 import { onlineManager } from "@tanstack/react-query";
 import { createVideoPlayer, type VideoPlayer, type VideoPlayerStatus, type VideoSource } from "expo-video";
 import { AppState, type NativeEventSubscription } from "react-native";
@@ -47,6 +50,9 @@ export type PoolItem = {
   refresh: () => Promise<VideoSource | null>;
 };
 
+/** The screens that hold the pool (D20, Part B): the newest hold owns it. */
+export type PoolOwner = "watch" | "series" | "head-start" | "lab";
+
 /** What a screen draws from the pool. */
 export type PoolSnapshot = {
   /** Each role's player; null for every role while no screen holds the pool. */
@@ -55,6 +61,8 @@ export type PoolSnapshot = {
   readonly keys: Readonly<Record<PoolRole, string | null>>;
   /** The item on screen failed again after its fresh source: the screen's error state. */
   readonly failed: boolean;
+  /** The screen whose calls the pool follows; null while no screen holds it. */
+  readonly owner: PoolOwner | null;
 };
 
 /** One player as the owner's lab shows it (`app/player-lab.tsx`). */
@@ -89,15 +97,24 @@ type Slot = {
   quality: QualityRecord | null;
 };
 
+/** A screen's hold on the pool, and the speed it chose for its visit (Part B, step 4). */
+type Hold = { readonly owner: PoolOwner; speed: number };
+
 /** How often the player on screen reports its time: a fresh source resumes within the same second. */
 const TIME_UPDATE_SECONDS = 0.5;
+/** Within this many seconds of its end, an item has finished (§ 7.7): on screen again, it starts over. */
+const END_MARGIN_SECONDS = 0.5;
+
+/** Normal speed: every hold starts at it, and a neighbour always has it. */
+const NORMAL_SPEED = 1;
 
 const NO_ROLES: Readonly<Record<PoolRole, null>> = { previous: null, current: null, next: null };
-const RELEASED: PoolSnapshot = { players: NO_ROLES, keys: NO_ROLES, failed: false };
+const RELEASED: PoolSnapshot = { players: NO_ROLES, keys: NO_ROLES, failed: false, owner: null };
 
 let slots: Slot[] | null = null;
 let roles: Record<PoolRole, number> = { current: 0, next: 1, previous: 2 };
-let holds = 0;
+/** The holds in the order taken: the last owns the pool. */
+let holds: Hold[] = [];
 /** Bumped by each release: a hold taken before it has nothing left to let go of. */
 let epoch = 0;
 /** The screen wants the item on screen playing. */
@@ -109,13 +126,31 @@ const listeners = new Set<() => void>();
 /** The numbers of each item that left the screen, for the lab. */
 const measured = new Map<string, QualitySummary>();
 
+/** The hold that owns the pool now. */
+function ownerHold(): Hold | null {
+  return holds[holds.length - 1] ?? null;
+}
+
+/** Whether a call from `owner` is followed: the newest hold's, and no other's. */
+function owns(owner: PoolOwner): boolean {
+  return slots !== null && ownerHold()?.owner === owner;
+}
+
 /**
  * Holds the pool for a screen, making the three players on the first hold.
- * The answer lets go: the last to let go releases them.
+ * The newest hold owns the pool: its screen's calls drive the players, and
+ * every other screen's are ignored (Part B, step 3). The answer lets go: the
+ * pool goes back to the hold before, at that screen's own speed, and the last
+ * to let go releases the players.
  */
-export function holdPool(): () => void {
+export function holdPool(owner: PoolOwner): () => void {
+  const hold: Hold = { owner, speed: NORMAL_SPEED };
+  holds.push(hold);
   if (slots === null) open();
-  holds += 1;
+  else {
+    applyRoles();
+    publish();
+  }
   const heldIn = epoch;
   let held = true;
   return () => {
@@ -123,8 +158,15 @@ export function holdPool(): () => void {
     held = false;
     // Released meanwhile, at a sign-out: nothing left to let go of.
     if (heldIn !== epoch) return;
-    holds -= 1;
-    if (holds === 0) releasePool();
+    const index = holds.indexOf(hold);
+    if (index !== -1) holds.splice(index, 1);
+    if (holds.length === 0) {
+      releasePool();
+      return;
+    }
+    // Given back to the hold before: its own speed, not 1 (Watch's is 1, the player's is its visit's).
+    applyRoles();
+    publish();
   };
 }
 
@@ -136,7 +178,7 @@ export function releasePool(): void {
   if (slots === null) return;
   const released = slots;
   slots = null;
-  holds = 0;
+  holds = [];
   epoch += 1;
   playing = false;
   stopSettings?.();
@@ -169,10 +211,11 @@ export function getPoolSnapshot(): PoolSnapshot {
  * Puts `items[active]` on screen and its neighbours either side. A player
  * that already holds one of the three keeps it; the others load theirs. A
  * null item is a place whose source isn't known yet (the feed is still
- * asking `playback`): its player holds nothing until it is.
+ * asking `playback`): its player holds nothing until it is. Only the owner's
+ * call is followed.
  */
-export function showItems(items: readonly (PoolItem | null)[], active: number): void {
-  if (slots === null) return;
+export function showItems(owner: PoolOwner, items: readonly (PoolItem | null)[], active: number): void {
+  if (!owns(owner) || slots === null) return;
   const pool = slots;
   const indices = roleIndices(active, items.length);
   const wanted = (role: PoolRole): PoolItem | null => {
@@ -205,23 +248,27 @@ export function showItems(items: readonly (PoolItem | null)[], active: number): 
   publish();
 }
 
-/** Plays or pauses the item on screen; an item still loading plays once it has. */
-export function setPlaying(play: boolean): void {
+/** Plays or pauses the item on screen; an item still loading plays once it has. The owner's call only. */
+export function setPlaying(owner: PoolOwner, play: boolean): void {
+  if (!owns(owner) || slots === null) return;
   playing = play;
-  if (slots === null) return;
   const current = slots[roles.current];
   if (play) playIfCurrent(current);
   else current.player.pause();
 }
 
-/** The speed of the item on screen. `preservesPitch` is on by default: voices keep their pitch. */
-export function setPlaybackRate(rate: number): void {
-  if (slots === null) return;
-  const current = slots[roles.current];
-  current.player.playbackRate = rate;
-  // On iOS a new speed also plays (`expo-video` sets AVPlayer's `rate`): an
-  // item that isn't playing stays paused.
-  if (!playing || !current.loaded || current.failed) current.player.pause();
+/**
+ * The speed of the item on screen, kept for the owner's visit: each new player
+ * on screen gets it (`applyRoles()`), and a hold's end gives the screen before
+ * its own speed back (Part B, step 4). `preservesPitch` is on by default:
+ * voices keep their pitch. A speed that isn't one is ignored.
+ */
+export function setPlaybackRate(owner: PoolOwner, rate: number): void {
+  const hold = ownerHold();
+  if (!owns(owner) || slots === null || hold === null) return;
+  if (!Number.isFinite(rate) || rate <= 0) return;
+  hold.speed = rate;
+  applySpeed(slots[roles.current], rate);
 }
 
 /**
@@ -229,8 +276,8 @@ export function setPlaybackRate(rate: number): void {
  * fresh source after an error resumes from here. Nothing while the item still
  * loads or has failed, and nothing for a time that isn't one.
  */
-export function seekCurrent(seconds: number): void {
-  if (slots === null) return;
+export function seekCurrent(owner: PoolOwner, seconds: number): void {
+  if (!owns(owner) || slots === null) return;
   const current = slots[roles.current];
   if (!current.loaded || current.failed || current.item === null) return;
   if (!Number.isFinite(seconds) || seconds < 0) return;
@@ -239,9 +286,9 @@ export function seekCurrent(seconds: number): void {
 }
 
 /** A tap on an episode that has ended: from its start, playing (D19; § 7.7). */
-export function replayCurrent(): void {
-  seekCurrent(0);
-  setPlaying(true);
+export function replayCurrent(owner: PoolOwner): void {
+  seekCurrent(owner, 0);
+  setPlaying(owner, true);
 }
 
 /** The view's `onFirstFrameRender`: the end of time to first frame. */
@@ -258,8 +305,8 @@ export function firstFrameRendered(player: VideoPlayer): void {
  * path a player error takes: Try again from the error state, or the lab's
  * forced refresh.
  */
-export function refreshCurrent(): void {
-  if (slots === null) return;
+export function refreshCurrent(owner: PoolOwner): void {
+  if (!owns(owner) || slots === null) return;
   const current = slots[roles.current];
   current.failed = false;
   current.refreshes = 0;
@@ -338,24 +385,35 @@ function createSlot(): Slot {
   return slot;
 }
 
-/** Mute, buffers and time updates by role; the neighbours paused at normal speed. */
+/**
+ * Mute, buffers, time updates and speed by role: the item on screen at the
+ * owner's speed, the neighbours paused at normal speed.
+ */
 function applyRoles(): void {
   if (slots === null) return;
   const { dataSaver } = usePlayerSettingsStore.getState();
+  const speed = ownerHold()?.speed ?? NORMAL_SPEED;
   for (const role of POOL_ROLES) {
     const slot = slots[roles[role]];
     const onScreen = role === "current";
     slot.player.muted = !onScreen;
     slot.player.bufferOptions = bufferOptionsFor(role, dataSaver);
     slot.player.timeUpdateEventInterval = onScreen ? TIME_UPDATE_SECONDS : 0;
-    if (!onScreen) {
-      // On iOS, `expo-video` sets AVPlayer's `rate` with the speed, and any
-      // rate above 0 plays (seen on the iPhone, D18): normal speed first, only
-      // when it isn't already, then the pause.
-      if (slot.player.playbackRate !== 1) slot.player.playbackRate = 1;
-      slot.player.pause();
-    }
+    applySpeed(slot, onScreen ? speed : NORMAL_SPEED);
+    if (!onScreen) slot.player.pause();
   }
+}
+
+/**
+ * Sets a player's speed, only when it differs: on iOS, `expo-video` sets
+ * AVPlayer's `rate` with the speed, and any rate above 0 plays (seen on the
+ * iPhone, D18), so an item that shouldn't be playing is paused again at once.
+ */
+function applySpeed(slot: Slot, speed: number): void {
+  if (slot.player.playbackRate === speed) return;
+  slot.player.playbackRate = speed;
+  const onScreen = slots !== null && slot === slots[roles.current];
+  if (!onScreen || !playing || !slot.loaded || slot.failed || slot.item === null) slot.player.pause();
 }
 
 async function load(slot: Slot, item: PoolItem | null): Promise<void> {
@@ -385,7 +443,16 @@ async function load(slot: Slot, item: PoolItem | null): Promise<void> {
 
 function playIfCurrent(slot: Slot): void {
   if (slots === null || slot !== slots[roles.current]) return;
-  if (playing && slot.loaded && !slot.failed && slot.item !== null) slot.player.play();
+  if (!playing || !slot.loaded || slot.failed || slot.item === null) return;
+  // An item that played to its end and comes on screen again plays from its
+  // start, not from its last frame: a neighbour keeps its place while it is off
+  // screen (seen on the iPhone, D20). D21 brings the viewer's own place.
+  const { currentTime, duration } = slot.player;
+  if (Number.isFinite(duration) && duration > 0 && currentTime >= duration - END_MARGIN_SECONDS) {
+    slot.player.currentTime = 0;
+    slot.lastTime = 0;
+  }
+  slot.player.play();
 }
 
 function onStatus(slot: Slot, status: VideoPlayerStatus, message: string | null): void {
@@ -473,6 +540,7 @@ function publish(): void {
   const next = slots === null ? RELEASED : snapshotOf(slots);
   const same =
     next.failed === snapshot.failed &&
+    next.owner === snapshot.owner &&
     POOL_ROLES.every((role) => next.players[role] === snapshot.players[role] && next.keys[role] === snapshot.keys[role]);
   if (same) return;
   snapshot = next;
@@ -489,5 +557,6 @@ function snapshotOf(pool: Slot[]): PoolSnapshot {
       next: slot("next").item?.key ?? null,
     },
     failed: slot("current").failed,
+    owner: ownerHold()?.owner ?? null,
   };
 }

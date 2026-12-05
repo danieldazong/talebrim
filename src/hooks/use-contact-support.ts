@@ -13,6 +13,7 @@ import {
   supportOutcome,
   supportPayload,
   type SupportContext,
+  type SupportEpisode,
   type SupportOutcome,
   type SupportTopic,
 } from "@/lib/support";
@@ -22,14 +23,15 @@ function log(...args: unknown[]) {
   if (__DEV__) console.log("[support]", ...args);
 }
 
-/** The installed app and the phone, for the reply: never a name or an email. */
-function appContext(): SupportContext {
+/** The installed app and the phone, and the episode a report is about, for the reply: never a name or an email. */
+function appContext(episode: SupportEpisode | null): SupportContext {
   return {
     appVersion: Application.nativeApplicationVersion,
     appBuild: Application.nativeBuildVersion,
     platform: Platform.OS,
     osVersion: Device.osVersion,
     deviceModel: Device.modelName,
+    ...(episode === null ? {} : { seriesId: episode.seriesId, episodeNumber: episode.episodeNumber }),
   };
 }
 
@@ -65,13 +67,13 @@ export function useContactSupport() {
   // A second tap lands before the re-render that disables the button.
   const busy = useRef(false);
 
-  async function send(topic: SupportTopic | null, message: string) {
+  async function send(topic: SupportTopic | null, message: string, episode: SupportEpisode | null = null) {
     if (busy.current || !canSendMessage(message) || !onlineManager.isOnline()) return;
     busy.current = true;
     setSending(true);
     setProblem(null);
 
-    const outcome = await sendToSupport(supportPayload(topic, message, appContext()));
+    const outcome = await sendToSupport(supportPayload(topic, message, appContext(episode)));
     busy.current = false;
     setSending(false);
     if (outcome === "sent") {

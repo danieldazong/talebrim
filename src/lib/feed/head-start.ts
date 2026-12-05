@@ -39,8 +39,8 @@ export async function prepareFirstCard(): Promise<void> {
     if (started !== generation || answer === undefined) return;
     const item = poolItemFor(answer);
     if (item === null) return;
-    letGo = holdPool();
-    showItems([item], 0);
+    letGo = holdPool("head-start");
+    showItems("head-start", [item], 0);
   } catch {
     // No head start: Watch loads the card itself.
   } finally {

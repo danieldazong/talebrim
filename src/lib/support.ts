@@ -4,17 +4,24 @@
 // hooks, no JSX (AGENTS.md § lib/). Tested in `lib/__tests__/support.test.ts`.
 //
 // The function (the dashboard repo) keeps its own copy of the topics and the
-// length limit: change both together.
+// length limit: change both together. D20's Part F gave the topics the
+// micro-drama app's words (the function still accepts the reader app's, for
+// older builds) and the context an episode, filled by the series player's
+// "Report a problem" and never typed by the viewer.
 
 export const SUPPORT_TOPICS = [
+  { value: "watching", label: "Watching" },
+  { value: "coins", label: "Coins and Unlimited" },
   { value: "account", label: "Account" },
-  { value: "reading", label: "Reading & listening" },
-  { value: "downloads", label: "Downloads" },
-  { value: "subscription", label: "Subscription" },
   { value: "other", label: "Something else" },
 ] as const;
 
 export type SupportTopic = (typeof SUPPORT_TOPICS)[number]["value"];
+
+/** A topic the form knows, from a route param or anywhere else untrusted. */
+export function isSupportTopic(value: unknown): value is SupportTopic {
+  return SUPPORT_TOPICS.some((topic) => topic.value === value);
+}
 
 /** The longest message the function accepts. */
 export const SUPPORT_MESSAGE_MAX = 4000;
@@ -38,7 +45,13 @@ export type SupportContext = {
   platform: string;
   osVersion: string | null;
   deviceModel: string | null;
+  /** The episode "Report a problem" was pressed on (D20): the series' id and the episode's number. */
+  seriesId?: string;
+  episodeNumber?: number;
 };
+
+/** The episode a report is about, from the series player's More menu. */
+export type SupportEpisode = { seriesId: string; episodeNumber: number };
 
 /** The request's body. No topic chosen is "Something else". */
 export function supportPayload(topic: SupportTopic | null, message: string, context: SupportContext) {

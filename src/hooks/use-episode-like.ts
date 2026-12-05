@@ -8,7 +8,7 @@ import { track } from "@/lib/analytics";
 import type { FeedEpisode } from "@/lib/feed/cards";
 import { lightTick } from "@/lib/haptics";
 import { withLikeCount, withLiked } from "@/lib/likes";
-import { likedEpisodesOptions, likeEpisode, unlikeEpisode } from "@/lib/queries/likes";
+import { likedEpisodesBySeriesOptions, likedEpisodesOptions, likeEpisode, unlikeEpisode } from "@/lib/queries/likes";
 import { queryKeys } from "@/lib/query-keys";
 import type { EpisodeRow } from "@/types/series";
 
@@ -39,6 +39,20 @@ export function useLikedEpisodes(episodeIds: readonly string[]): LikedEpisodes {
   const { userId } = useAuth();
   const options = likedEpisodesOptions(userId ?? "", episodeIds);
   const query = useQuery({ ...options, enabled: Boolean(userId) && episodeIds.length > 0 });
+  const data = userId ? query.data : undefined;
+  const liked = useMemo(() => (data === undefined ? NONE : new Set(data)), [data]);
+  return { liked, queryKey: options.queryKey };
+}
+
+/**
+ * The viewer's own likes in one series, in one request
+ * (`likedEpisodesBySeriesOptions()`; D20's Part D): the series player's rail,
+ * whatever page is on screen. A guest asks nothing.
+ */
+export function useLikedEpisodesBySeries(seriesId: string): LikedEpisodes {
+  const { userId } = useAuth();
+  const options = likedEpisodesBySeriesOptions(userId ?? "", seriesId);
+  const query = useQuery({ ...options, enabled: Boolean(userId) && seriesId !== "" });
   const data = userId ? query.data : undefined;
   const liked = useMemo(() => (data === undefined ? NONE : new Set(data)), [data]);
   return { liked, queryKey: options.queryKey };

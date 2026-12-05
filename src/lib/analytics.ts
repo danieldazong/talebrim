@@ -20,10 +20,19 @@ import type { FeedReasonWord } from "@/lib/feed/rank";
 import { isUuid } from "@/lib/ids";
 import type { SubscriptionFrom } from "@/lib/plans";
 import type { SupportTopic } from "@/lib/support";
+import type { EpisodeAccessWord } from "@/lib/video/rules";
 import type { PlaybackStatus } from "@/lib/video/tokens";
 
-/** Where an episode played from: the feed (D19); D20 adds the series player. */
-export type EpisodeFrom = "feed";
+/**
+ * Where an episode played from: the feed (D19), the series player or its end
+ * card (D20). A visit to the player sends its own `from` with the first
+ * `episode_started`, and `series` with each later one. D21, D22 and D24 add
+ * theirs.
+ */
+export type EpisodeFrom = "feed" | "series" | "end_card";
+
+/** What opened the Episodes sheet: the rail's Episodes, or the title (Watch's story block, the player's capsule). */
+export type EpisodesSheetFrom = "rail" | "title";
 
 /**
  * An episode's events share these (architecture § 13.2): ids, its number,
@@ -66,6 +75,14 @@ type AnalyticsEvents = {
   episode_unliked: { series_id: string; episode_id: string; from: "button" };
   /** The share sheet opened; nothing about where it went. */
   share_tapped: { series_id: string };
+  // The series player, the chapter card and the Episodes sheet (D20;
+  // architecture § 13.2). § 13.2 has no event for speed, captions or the menu.
+  /** The chapter card's countdown reached 0 or its ring was tapped (`played`), or "Stay here" or a swipe away stopped it (`cancelled`). */
+  autoplay_next: { result: "played" | "cancelled" };
+  /** The Episodes sheet opened, once per open. */
+  episodes_sheet_opened: { series_id: string; from: EpisodesSheetFrom };
+  /** A tile was tapped; `access` is the tile's word. */
+  episode_picked: { series_id: string; from: EpisodesSheetFrom; number: number; access: EpisodeAccessWord };
   /** Once the server confirms, never at the optimistic change. */
   my_list_added: { book_id: string };
   my_list_removed: { book_id: string };

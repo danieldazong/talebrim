@@ -2,9 +2,12 @@ import type { VideoPlayer } from "expo-video";
 import { useEffect, useRef } from "react";
 
 import { track, type EpisodeFrom } from "@/lib/analytics";
-import type { FeedCard } from "@/lib/feed/cards";
+import type { FeedEpisode } from "@/lib/feed/cards";
 import { isFinished } from "@/lib/video/rules";
 import type { PlaybackStatus } from "@/lib/video/tokens";
+
+/** The episode on screen and its series: a Watch card, or the series player's page. */
+export type WatchedEpisode = { series: { id: string }; episode: FeedEpisode };
 
 type Base = {
   series_id: string;
@@ -25,6 +28,8 @@ type Watching = {
 export type EpisodeEventCallbacks = {
   /** The episode has started on screen: its picture is moving. */
   onStarted: () => void;
+  /** 90% of its length (`isFinished()`), or its end: Watch readies the next episode here (D20). */
+  onFinished?: () => void;
   /** The episode played to its end. */
   onPlayToEnd: () => void;
 };
@@ -40,19 +45,24 @@ export type EpisodeEventCallbacks = {
  *
  * `player` is the pool's current player while it holds the card's episode,
  * else null, so the events follow the pool's own switch between cards.
+ *
+ * `from` is read when an episode's tracking starts (D20, Part G): the series
+ * player passes its own `from` until its first episode has started, then
+ * `series`, so a change never restarts the episode under way.
  */
 export function useEpisodeEvents(
   player: VideoPlayer | null,
-  card: FeedCard | null,
+  card: WatchedEpisode | null,
   access: PlaybackStatus | null,
   callbacks: EpisodeEventCallbacks,
+  from: EpisodeFrom = "feed",
 ): void {
-  // The latest card and callbacks for the effect below, which starts over only
-  // when the episode changes, not on every refresh of the card's rows. This
-  // effect is declared first, so it runs first in every commit.
-  const latest = useRef({ card, callbacks });
+  // The latest card, callbacks and origin for the effect below, which starts
+  // over only when the episode changes, not on every refresh of the card's
+  // rows. This effect is declared first, so it runs first in every commit.
+  const latest = useRef({ card, callbacks, from });
   useEffect(() => {
-    latest.current = { card, callbacks };
+    latest.current = { card, callbacks, from };
   });
   const episodeId = card?.episode.id ?? null;
 
@@ -64,7 +74,7 @@ export function useEpisodeEvents(
         series_id: current.series.id,
         episode_id: current.episode.id,
         number: current.episode.number ?? 1,
-        from: "feed",
+        from: latest.current.from,
         access,
       },
       position: 0,
@@ -77,6 +87,7 @@ export function useEpisodeEvents(
       if (state.finished) return;
       state.finished = true;
       track("episode_finished", { ...state.base, seconds_watched: Math.round(state.position) });
+      latest.current.callbacks.onFinished?.();
     };
     const time = player.addListener("timeUpdate", ({ currentTime }) => {
       if (Number.isFinite(currentTime) && currentTime >= 0) state.position = currentTime;

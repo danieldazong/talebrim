@@ -157,7 +157,7 @@ export default function PlayerLab() {
 }
 
 function Lab() {
-  const pool = usePlayerPool();
+  const pool = usePlayerPool("lab");
   const insets = useSafeAreaInsets();
   const network = useNetInfo();
   const dataSaver = usePlayerSettingsStore((state) => state.dataSaver);
@@ -178,11 +178,11 @@ function Lab() {
   const ready = player !== null;
 
   useEffect(() => {
-    if (ready && items.length > 0) showItems(items, Math.min(active, items.length - 1));
+    if (ready && items.length > 0) showItems("lab", items, Math.min(active, items.length - 1));
   }, [ready, items, active]);
 
   useEffect(() => {
-    if (ready) setPlaying(!paused);
+    if (ready) setPlaying("lab", !paused);
   }, [ready, paused]);
 
   // Read on a timer, never while rendering: the players change on their own.
@@ -221,7 +221,7 @@ function Lab() {
   }
 
   function toggleFast() {
-    setPlaybackRate(fast ? 1 : 2);
+    setPlaybackRate("lab", fast ? 1 : 2);
     setFast(!fast);
   }
 
@@ -246,7 +246,7 @@ function Lab() {
       {pool.failed ? (
         <View style={StyleSheet.absoluteFill} className="items-center justify-center bg-bg px-8">
           <Text className="type-body font-ui text-center text-body">{"Couldn't play this video."}</Text>
-          <Button label="Try again" variant="secondary" className="mt-4 w-40" onPress={refreshCurrent} />
+          <Button label="Try again" variant="secondary" className="mt-4 w-40" onPress={() => refreshCurrent("lab")} />
         </View>
       ) : null}
 
@@ -299,7 +299,7 @@ function Lab() {
             selected={pictureInPicture}
             onPress={() => updateSettings({ pictureInPicture: !pictureInPicture })}
           />
-          <Chip label="Fresh source" onPress={refreshCurrent} />
+          <Chip label="Fresh source" onPress={() => refreshCurrent("lab")} />
         </View>
       </View>
     </View>

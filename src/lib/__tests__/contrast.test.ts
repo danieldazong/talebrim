@@ -64,6 +64,10 @@ const SCRIM_85 = over(C.bg, 0.85, WHITE);
 const BACKING_70 = over(C.bg, 0.7, WHITE);
 /** Glass controls over video: `raised` at 70%. */
 const GLASS_70 = over(C.raised, 0.7, WHITE);
+/** The chapter card's dim and the locked page: `bg` at 72% (D20). */
+const DIM_72 = over(C.bg, 0.72, WHITE);
+/** The countdown ring's disc: `raised` at 70% over the dim. */
+const RING_DISC = over(C.raised, 0.7, DIM_72);
 
 type Pair = { name: string; fg: Rgb; bg: Rgb; min: number };
 
@@ -118,6 +122,12 @@ text("body/85 on bg/70 over a white frame (\"Episode 1 of 66\" at the scrim's st
 // A state screen over a card's picture sits on `bg` at 92% (D19).
 text("body on bg/92 over a white frame (a state screen's title over a card)", C.body, over(C.bg, 0.92, WHITE));
 text("muted on bg/92 over a white frame (a state screen's line over a card)", C.muted, over(C.bg, 0.92, WHITE));
+// D20's chapter card and locked page, on the 72% dim over a white frame.
+text("champagne on bg/72 over a white frame (\"Episode 8\" on the chapter card; \"Episode 13 is locked\")", C.champagne, DIM_72);
+text("body/85 on bg/72 over a white frame (the card's series name and \"Next episode in 2\")", over(C.body, 0.85, DIM_72), DIM_72);
+text("body on bg/72 over a white frame (\"Stay here\", the end card's lines)", C.body, DIM_72);
+// D20's series player: the scrubber's times row sits where the bottom scrim is at least 70%.
+text("body/85 on bg/70 over a white frame (the scrubber's times row)", over(C.body, 0.85, BACKING_70), BACKING_70);
 
 // Placeholders in M1's field (raised), M8's field and Support's message (surface).
 text("muted on raised (M1's placeholder)", C.muted, C.raised);
@@ -148,6 +158,12 @@ mark("blush on raised (a liked comment's heart)", C.blush, C.raised);
 mark("body on raised/70 over a white frame (a glass control's icon: the rail, Search, the play button)", C.body, GLASS_70);
 mark("muted on bg/92 over a white frame (a state screen's symbol over a card)", C.muted, over(C.bg, 0.92, WHITE));
 mark("ember on bg/88 over a white frame (the progress line against the scrim's foot)", C.ember, over(C.bg, 0.88, WHITE));
+// D20's chapter card, Episodes sheet and series player.
+mark("body on raised/70 over the dim (the countdown ring's play icon on its disc)", C.body, RING_DISC);
+mark("ember on raised/70 over the dim (the countdown ring's arc on its disc)", C.ember, RING_DISC);
+mark("ember on bg (the playing tile's ring on its fill)", C.ember, C.bg);
+mark("teal on raised (a locked tile's new dot on the sheet)", C.teal, C.raised);
+mark("body on muted/22 over raised (the sheet close button's icon on its disc)", C.body, over(C.muted, 0.22, C.raised));
 
 describe("colour contrast", () => {
   it("measures a ratio the way WCAG does", () => {
@@ -190,6 +206,12 @@ describe("colour contrast", () => {
     const trackAtFoot = over(C.body, 0.2, over(C.bg, 0.88, WHITE));
     expect(ratio(C.ember, trackAtFoot)).toBeLessThan(NON_TEXT);
     expect(ratio(C.ember, over(C.bg, 0.88, WHITE))).toBeGreaterThanOrEqual(NON_TEXT);
+    // The countdown ring's ember arc against its own `body` 20% track on the
+    // disc (D20): the same kind of gap as the progress line's. Against the disc
+    // itself the arc passes (above). Reported to the owner by D20.
+    const ringTrack = over(C.body, 0.2, RING_DISC);
+    expect(ratio(C.ember, ringTrack)).toBeCloseTo(2.13, 2);
+    expect(ratio(C.ember, ringTrack)).toBeLessThan(NON_TEXT);
   });
 
   it.each(pairs.map((pair) => [pair.name, pair] as const))("%s", (_name, { fg, bg, min }) => {

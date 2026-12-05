@@ -121,6 +121,12 @@ type GlassControlProps = {
    * rail"): Like's `blush`, My List's `teal`.
    */
   fill?: string | null;
+  /**
+   * The icon's colour on glass when it isn't `body`: the series player's
+   * captions toggle turns its icon `teal` while captions are on (design § 9,
+   * § 10.3; D20). Ignored while `fill` is set, where the icon is `ink`.
+   */
+  iconColor?: string;
   accessibilityState?: AccessibilityState;
   accessibilityHint?: string;
 };
@@ -145,6 +151,7 @@ export function GlassControl({
   onPress,
   size = 44,
   fill = null,
+  iconColor = colors.body,
   accessibilityState,
   accessibilityHint,
 }: GlassControlProps) {
@@ -166,7 +173,7 @@ export function GlassControl({
       ) : (
         <View style={[StyleSheet.absoluteFill, { borderRadius: radius, backgroundColor: fill }]} />
       )}
-      <Icon name={icon} size={iconSizeFor(size)} color={fill === null ? colors.body : colors.ink} />
+      <Icon name={icon} size={iconSizeFor(size)} color={fill === null ? iconColor : colors.ink} />
     </Pressable>
   );
 }

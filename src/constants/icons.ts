@@ -45,6 +45,10 @@ export const ICONS = {
   copy: { ios: "doc.on.doc", android: "content_copy" },
   closeSheet: { ios: "xmark", android: "close" },
   episodes: { ios: "square.grid.3x3", android: "apps" },
+  /** The Episodes sheet's watched tile (D20): the same glyph as `inMyList`, another meaning. */
+  watched: { ios: "checkmark", android: "check" },
+  /** The series player's "Episode 7 of 66" capsule, which opens the Episodes sheet (D20). */
+  openEpisodes: { ios: "chevron.down", android: "expand_more" },
   share: { ios: "arrowshape.turn.up.right", android: "reply", mirrorOnAndroid: true },
   more: { ios: "ellipsis", android: "more_horiz" },
   captions: { ios: "captions.bubble", android: "closed_caption" },

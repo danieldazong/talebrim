@@ -40,6 +40,28 @@ describe("isSignInReason", () => {
   });
 });
 
+describe("openerHref", () => {
+  it("is the path alone when the screen has no search params", () => {
+    const { openerHref } = load();
+    expect(openerHref("/", {}, ["(tabs)"])).toBe("/");
+    expect(openerHref("/profile", {}, ["(tabs)", "profile"])).toBe("/profile");
+  });
+
+  it("carries the search params and leaves the path params to the path", () => {
+    const { openerHref } = load();
+    expect(openerHref("/series/abc", { id: "abc", episode: "5", from: "feed" }, ["series", "[id]"])).toBe(
+      "/series/abc?episode=5&from=feed",
+    );
+    expect(openerHref("/a/b/c", { rest: ["b", "c"], q: "x" }, ["a", "[...rest]"])).toBe("/a/b/c?q=x");
+  });
+
+  it("encodes each value and repeats a key for a list", () => {
+    const { openerHref } = load();
+    expect(openerHref("/search", { q: "a b&c" }, ["search"])).toBe("/search?q=a%20b%26c");
+    expect(openerHref("/discover", { tag: ["x", "y"] }, ["(tabs)", "discover"])).toBe("/discover?tag=x&tag=y");
+  });
+});
+
 describe("routeAfterAuth", () => {
   it("sends signin_completed with the prompt's reason and closes back to the screen that asked", () => {
     const { rememberSignInPrompt, routeAfterAuth } = load();
@@ -87,5 +109,15 @@ describe("routeAfterAuth", () => {
     routeAfterAuth(null);
     expect(mockTrack).toHaveBeenCalledWith("signin_completed", { reason: "unlock" });
     expect(mockRouter.dismissTo).toHaveBeenCalledWith("/series/abc");
+  });
+
+  it("closes to the screen's full address, search params included, so the series player keeps its episode (D20)", () => {
+    // `dismissTo` runs `popTo`, which replaces the screen's params with the href's: the
+    // bare path would leave the player on episode 1 with its end card still up.
+    const { rememberSignInPrompt, routeAfterAuth } = load();
+    rememberSignInPrompt("unlock", "/series/abc?episode=5&from=feed");
+    routeAfterAuth("sess_1");
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith("/series/abc?episode=5&from=feed");
+    expect(mockRouter.dismissAll).not.toHaveBeenCalled();
   });
 });
